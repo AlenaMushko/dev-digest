@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PKGS = ("server", "client", "reviewer-core", "e2e")
+PKGS = ("server", "client", "reviewer-core", "e2e", "mcp")
 SCHEMA = 1
 
 

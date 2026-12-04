@@ -44,7 +44,32 @@ actionable cold.
 **Rule:** ALWAYS present recommendations, trade-offs and sources first and wait for approval before planning — because the plan builds on a decision the user has not yet made.
 **Evidence:** user correction during MCP evaluation (2026-12-04); see also memory `staged-work-approval`
 
+### 2026-12-04 — Confirm an ambiguous write by a new resource id, not old results
+**Insight:** After a timed-out review start the PR may already hold an older finished review or run for the same agent. Treating it as confirmation hides a lost or duplicated paid run.
+**Rule:** ALWAYS snapshot the ids of existing runs for the same PR and agent before a paid write, and after an ambiguous failure accept only a run id absent from the snapshot — because an old finished result looks identical to a fresh one.
+**Evidence:** `server/src/modules/reviews/service.ts` → `runReview()` (creates runs and returns run ids)
+
+### 2026-12-04 — [REVIEW NEEDED] Budgeted pagination must always advance
+**Insight:** When a page is cut by an output budget and one item alone exceeds it, dropping what does not fit returns zero items with the same next_offset, so a client loops forever.
+**Rule:** ALWAYS return at least one field-capped item per page with a strictly increasing next_offset, and test a single oversize item — because otherwise paging never terminates.
+**Evidence:** user requirement during MCP design (2026-12-04); test planned in `mcp/test/findings-view.test.ts`, not yet implemented
+
+### 2026-12-04 — Never point an error at an automatic paid re-run
+**Insight:** Error texts like "call run_agent_on_pr again" make agents retry a token-spending write on their own.
+**Rule:** NEVER put an unconditional re-run of a paid tool in an error's next step; tell the agent to check state with a read tool and ask the user first — because agents follow "Next:" hints literally.
+**Evidence:** user requirement during MCP design (2026-12-04)
+
 ## Codebase Patterns
+
+### 2026-12-04 — Derive MCP tool annotations from the real call graph
+**Insight:** A route that looks like a read, GET /repos/:id/pulls, syncs from GitHub and upserts into the DB, so a tool built on it is neither readOnly nor closed-world.
+**Rule:** ALWAYS set readOnlyHint/openWorldHint from what every API call in the handler really does, and keep idempotentHint only after confirming the state converges — because route names hide side effects and clients base permission prompts on the hints.
+**Evidence:** `server/src/modules/pulls/service.ts` → `PullsService.list()`, `backfillDiffStats()`; `server/src/modules/pulls/repository.ts` → `upsertFromList()`
+
+### 2026-12-04 — Read tools return failed or cancelled runs as data, not errors
+**Insight:** A read tool that reports a run which ended failed or cancelled has succeeded at reading. Marking it isError makes agents treat the lookup as broken and retry, while the write tool that waited for the run fails its own goal and keeps isError.
+**Rule:** ALWAYS return an observed failed/cancelled run from a read tool as OK data with status and cause, and reserve isError for the tool itself failing — because isError triggers retry behaviour in agents.
+**Evidence:** user decision during MCP tool design (2026-12-04)
 
 ## Tool & Library Notes
 
