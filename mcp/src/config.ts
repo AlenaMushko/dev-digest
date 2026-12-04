@@ -71,7 +71,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiUrl: parseApiUrl(env.DEVDIGEST_API_URL?.trim() || DEFAULT_API_URL),
     requestTimeoutMs: 15_000,
     wait: {
-      defaultSeconds: 300,
+      // Below the 60 s default request timeout of the MCP SDK client: a client-side timeout looks
+      // like a user cancel and would cancel the run this call created. Longer: pass max_wait_seconds
+      // (or DEVDIGEST_DEFAULT_WAIT_SECONDS) when the client's tool timeout allows it.
+      defaultSeconds: intFromEnv(env, 'DEVDIGEST_DEFAULT_WAIT_SECONDS', 45, 10, 900),
       minSeconds: 10,
       maxSeconds: intFromEnv(env, 'DEVDIGEST_MAX_WAIT_SECONDS', 900, 10, 3600),
     },

@@ -79,6 +79,10 @@ install_if_needed server
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
 
+# mcp/ is the optional stdio MCP server (.mcp.json); it is not needed to run the stack, so a
+# missing install is only a hint, never an install-on-boot.
+[ -d mcp/node_modules ] || log "mcp/ deps not installed (only needed for Claude Code's devdigest MCP server): cd mcp && npm ci"
+
 # --- migrate + seed ----------------------------------------------------------
 log "applying migrations"
 (cd server && pnpm db:migrate)

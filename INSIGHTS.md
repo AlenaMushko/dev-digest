@@ -59,6 +59,11 @@ actionable cold.
 **Rule:** NEVER put an unconditional re-run of a paid tool in an error's next step; tell the agent to check state with a read tool and ask the user first — because agents follow "Next:" hints literally.
 **Evidence:** user requirement during MCP design (2026-12-04)
 
+### 2026-12-04 — Plan once, deadline once: pass one absolute deadline through every phase
+**Insight:** A fix that bounds one phase (poll loop) while another phase (start recovery) keeps its own fixed sleeps passes review and tests until someone checks total wall time.
+**Rule:** ALWAYS define the time budget of a tool call as one absolute deadline at the top and thread it into every phase — because per-phase timers add up and the verifier only sees the sum when a test asserts it.
+**Evidence:** `mcp/src/core/launch.ts`, `mcp/src/tools/run-agent.ts` → `deadlineAt`
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph

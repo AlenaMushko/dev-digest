@@ -8,7 +8,8 @@ Inherits the root `AGENTS.md`; only MCP-specific rules here.
 ## Layout
 - `src/config.ts` — env → `Config` (loopback-only `DEVDIGEST_API_URL`, wait limits, output budgets)
 - `src/api/` — `DevDigestApi` port (`types.ts`), HTTP adapter (`client.ts`), minimal runtime schemas (`schemas.ts`), errors
-- `src/core/` — tool building blocks, no I/O except through the `DevDigestApi` port: `schemas.ts` (shared Zod args/results, `DEFAULTS`), `errors.ts` (`ToolError`, `ok`/`fail`, `toToolError`), `resolvers.ts` (repo/PR/agent), `budget.ts` (caps + `fitPage`), `findings-view.ts` (review selection + projection)
+- `src/core/` — tool building blocks, no I/O except through the `DevDigestApi` port: `schemas.ts` (shared Zod args/results, `DEFAULTS`), `errors.ts` (`ToolError`, `ok`/`fail`, `toToolError`), `resolvers.ts` (repo/PR/agent), `budget.ts` (caps + `fitPage`), `findings-view.ts` (review selection + projection), `launch.ts` (single-flight start/join + ambiguous-POST recovery), `wait.ts` (deadline polling), `clock.ts`, `run-results.ts` (per-status results)
+- `src/tools/` — one file per tool (`ToolDef`: flat args, `outputSchema`, annotations, handler); wired to the SDK in `server.ts` (`createServer`: ONE `LaunchGuard` per process); `src/index.ts` = stdio entry, `bin/devdigest-mcp.sh` = launcher used by `/.mcp.json`
 - `test/` — vitest; fakes / `fetch` stubs only, never a real LLM
 
 ## Conventions
@@ -22,5 +23,5 @@ Inherits the root `AGENTS.md`; only MCP-specific rules here.
 - `server/**` and both `vendor/shared` copies from here (no API / contract changes in this package's tasks).
 
 ## Read when
-- Design / decisions → `~/.claude/plans/devdigest-mcp-plan.md` (outside the repo), later `specs/SPEC.md`
+- Design / decisions → `~/.claude/plans/devdigest-mcp-plan.md` (outside the repo), behaviours and acceptance criteria in `specs/SPEC.md`
 - Before finishing → append new lessons to `INSIGHTS.md` (append-only)

@@ -52,7 +52,7 @@ export function createHttpApi(opts: HttpApiOptions): DevDigestApi {
     const signal = callOpts.signal ? AbortSignal.any([callOpts.signal, timeout]) : timeout;
 
     const headers: Record<string, string> = { accept: 'application/json' };
-    const init: RequestInit = { method, headers, signal };
+    const init: RequestInit = { method, headers, signal, redirect: 'error' }; // never leave the validated loopback origin
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(body);

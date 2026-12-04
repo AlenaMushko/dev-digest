@@ -24,7 +24,27 @@ actionable cold.
 
 ## What Doesn't Work
 
+### 2026-12-04 — Recovery after an ambiguous POST must share the call deadline
+**Insight:** `recover()` re-listed runs with a fixed 2 s gap and a 15 s request cap, outside the wait deadline, so a call could overrun its `max_wait` by the recovery time; the plan said "inside the deadline" but the deadline was only computed after the launch.
+**Rule:** ALWAYS compute ONE absolute deadline before the first side-effecting step and pass it to every later retry, recovery and poll (the first check always runs, later ones and sleeps are clamped to the time left) — because a phase with its own timer silently adds to the wall time the client is willing to wait.
+**Evidence:** `mcp/src/core/launch.ts` → `recover()`; `mcp/test/run-agent.test.ts` → "recovery stays inside the call deadline"
+
 ## Codebase Patterns
+
+### 2026-12-04 — Do not reuse toToolError for a failed startReview
+**Insight:** `toToolError` marks 429 and 5xx as `retryable:true` ("retry the read-only call"). For the paid POST that is wrong: a 5xx/timeout is ambiguous (the run may exist) and a 429/4xx means nothing started but a re-run still costs tokens. 4xx = definite refusal, 5xx / unreachable / unreadable 2xx = ambiguous.
+**Rule:** ALWAYS map `startReview` failures inside `launch.ts` (refused → `retryable:false`; ambiguous → recover via run-list snapshot, else `start_unconfirmed`) — because `toToolError` is written for read-only calls and would invite a paid retry.
+**Evidence:** `src/core/launch.ts` → `startRefused()`, `isAmbiguousStartFailure()` | `test/run-agent.test.ts` "startReview failures are never retryable"
+
+### 2026-12-04 — The single-flight guard only works if all calls share one LaunchGuard
+**Insight:** Concurrency tests that built a fresh context (and so a fresh `LaunchGuard`) per call saw 2 `startReview` calls: the guard is per-instance, in-process state, not global.
+**Rule:** ALWAYS create exactly one `LaunchGuard` per server process (Stage 3 `createServer`) and pass it to every tool call; in tests share it explicitly — because separate guards silently disable the double-spend protection.
+**Evidence:** `src/core/launch.ts` → `LaunchGuard` | `test/run-agent.test.ts` "2 parallel calls, same PR + agent"
+
+### 2026-12-04 — startReview must not receive the abort signal
+**Insight:** If the client aborts while the paid POST is in flight, the run may already exist; passing the signal to the POST would drop the response and leak a run that nobody cancels or reports.
+**Rule:** ALWAYS let the POST finish, then apply the cancel rule (created by this call, not recovered, no other waiter) — because a lost response means an orphaned paid run.
+**Evidence:** `src/core/launch.ts` → `doLaunch` (no signal on `startReview`) | `src/tools/run-agent.ts` → `abortedResult`
 
 ## Tool & Library Notes
 
@@ -37,6 +57,16 @@ actionable cold.
 **Insight:** In `@modelcontextprotocol/sdk` 1.32.2 the server skips output validation for `isError` results, but `Client.callTool` still validates a present `structuredContent` against the tool's `outputSchema` and throws `-32602`. A tool whose advertised schema lacks the error shape therefore throws on the client side for its own error results, while an error result without `structuredContent` passes.
 **Rule:** ALWAYS include the error variant (`status:'error'` + `error{}`) in the single advertised `outputSchema` object — because error results carry `structuredContent` and strict clients validate it.
 **Evidence:** in-memory `InMemoryTransport` spike: `shape` tool mode `error_invalid` → client throws, `error_missing` → ok; `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js` line ~247 (`if (result.isError)`)
+
+### 2026-12-04 — Default max_wait must sit below the weakest client's request timeout (60 s), not 300 s
+**Insight:** The MCP SDK client's `DEFAULT_REQUEST_TIMEOUT_MSEC` is 60000 and progress only resets it if the caller opts in; a client timeout aborts `extra.signal` like a user cancel, so a 300 s default wait would make such a client cancel the paid run this call created. Claude Code's own default was not confirmed (a 70 s call passed with the variable unset).
+**Rule:** ALWAYS keep `config.wait.defaultSeconds` < 60 (now 45, env `DEVDIGEST_DEFAULT_WAIT_SECONDS`) and let callers raise it via `max_wait_seconds` — because `still_running` + `get_findings` is cheap, a cancelled paid run is not.
+**Evidence:** `src/config.ts` → `wait.defaultSeconds` | `test/server.mcp.test.ts` "default wait stays below the 60 s default client timeout" | `node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js:8`
+
+### 2026-12-04 — Loopback-only URL needs `redirect: 'error'` on fetch
+**Insight:** Validating the base URL at startup does not stop a 3xx from the API sending Node's fetch (default `redirect: 'follow'`) to another host.
+**Rule:** ALWAYS pass `redirect: 'error'` for an adapter that is pinned to one validated origin — because the startup check only covers the first hop.
+**Evidence:** `mcp/src/api/client.ts` → `init`
 
 ## Recurring Errors & Fixes
 

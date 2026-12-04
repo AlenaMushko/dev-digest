@@ -32,7 +32,7 @@ describe('loadConfig', () => {
   it('defaults to the local API and the documented limits', () => {
     const c = loadConfig({});
     expect(c.apiUrl).toBe('http://127.0.0.1:3001');
-    expect(c.wait).toEqual({ defaultSeconds: 300, minSeconds: 10, maxSeconds: 900 });
+    expect(c.wait).toEqual({ defaultSeconds: 45, minSeconds: 10, maxSeconds: 900 });
     expect(c.requestTimeoutMs).toBe(15_000);
     expect(c.outputBudgetChars).toEqual({ concise: 8000, full: 24000 });
   });
