@@ -8,6 +8,7 @@ Inherits the root `AGENTS.md`; only MCP-specific rules here.
 ## Layout
 - `src/config.ts` — env → `Config` (loopback-only `DEVDIGEST_API_URL`, wait limits, output budgets)
 - `src/api/` — `DevDigestApi` port (`types.ts`), HTTP adapter (`client.ts`), minimal runtime schemas (`schemas.ts`), errors
+- `src/core/` — tool building blocks, no I/O except through the `DevDigestApi` port: `schemas.ts` (shared Zod args/results, `DEFAULTS`), `errors.ts` (`ToolError`, `ok`/`fail`, `toToolError`), `resolvers.ts` (repo/PR/agent), `budget.ts` (caps + `fitPage`), `findings-view.ts` (review selection + projection)
 - `test/` — vitest; fakes / `fetch` stubs only, never a real LLM
 
 ## Conventions
