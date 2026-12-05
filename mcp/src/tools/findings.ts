@@ -7,6 +7,9 @@ import { resolveAgent, resolvePull, resolveRepo } from '../core/resolvers.js';
 import { DetailArg, FindingsFilterArgs, PaginationArgs, PrArg, RepoArg, RunOutput } from '../core/schemas.js';
 import { guarded, tool } from './types.js';
 
+/** Form-based clients (Inspector) send "" or " " for an untouched optional field: treat it as not set. */
+const blankToUndefined = (v: string | undefined) => (v === undefined || v.trim() === '' ? undefined : v.trim());
+
 const ms = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0);
 const newestActive = (runs: ActiveRun[]) => [...runs].sort((a, b) => ms(b.ran_at) - ms(a.ran_at) || (a.run_id < b.run_id ? 1 : -1))[0];
 
@@ -31,15 +34,17 @@ export const getFindings = tool({
       const call = ctx.signal ? { signal: ctx.signal } : undefined;
       const repo = await resolveRepo(ctx.api, args.repo, call);
       const pull = await resolvePull(ctx.api, repo, args.pr, call);
-      const agent = args.agent === undefined ? null : await resolveAgent(ctx.api, args.agent, call);
+      const agentArg = blankToUndefined(args.agent);
+      const runIdArg = blankToUndefined(args.run_id);
+      const agent = agentArg === undefined ? null : await resolveAgent(ctx.api, agentArg, call);
       const budgetChars = ctx.config.outputBudgetChars;
       const view = { detail: args.detail, min_severity: args.min_severity, limit: args.limit, offset: args.offset };
       const reviews = await ctx.api.listReviews(pull.id, call);
       const pollAfterSeconds = ctx.config.pollAfterSeconds;
       const base = { repo: repo.full_name, prNumber: pull.number };
 
-      if (args.run_id !== undefined) {
-        const runId = args.run_id;
+      if (runIdArg !== undefined) {
+        const runId = runIdArg;
         const review = selectReview(reviews, { runId, agentId: agent?.id });
         if (review) return doneResult({ ...base, review, pull, args: view, budgetChars });
 

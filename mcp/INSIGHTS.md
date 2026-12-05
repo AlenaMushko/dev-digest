@@ -75,6 +75,11 @@ actionable cold.
 
 ## Recurring Errors & Fixes
 
+### 2026-12-05 — Inspector sends "" for cleared optional string args; `!== undefined` treats it as a value
+**Insight:** In the Inspector form, an optional field that was filled and then cleared arrives as `""`. `get_findings` checked `args.run_id !== undefined`, so `""` became a run lookup: `run_not_found` with a message `Run  does not exist` (double space), while the same call without the agent worked.
+**Rule:** ALWAYS normalise optional string args with `blankToUndefined` (trim, empty → unset) in the handler before using them — because form-based clients send blanks, and the advertised schema must stay a plain `string` (no input-schema change).
+**Evidence:** `mcp/src/tools/findings.ts` → `blankToUndefined` | test `test/findings-tool.test.ts` "blank run_id / agent … mean not set"
+
 ## Session Notes
 
 ## Open Questions

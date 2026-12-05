@@ -33,6 +33,17 @@ describe('get_findings: finished reviews', () => {
     expect(sc(r)).toMatchObject({ status: 'done', run_id: 'runY', agent: { id: 'a2', name: 'Perf' } });
     expect(ids(r)).toEqual(['fY1']);
   });
+  it('blank run_id / agent (what form clients send for untouched fields) mean "not set"', async () => {
+    for (const blank of ['', '   ']) {
+      const r = await call(getFindings, { ...BASE, run_id: blank, agent: blank }, makeCtx(api()));
+      expect(sc(r).status, JSON.stringify(sc(r))).toBe('done');
+      expect(sc(r).run_id).toBe('runY');
+    }
+    const narrowed = await call(getFindings, { ...BASE, run_id: '', agent: 'security' }, makeCtx(api()));
+    expect(sc(narrowed).run_id).toBe('runX');
+    const unknown = await call(getFindings, { ...BASE, run_id: ' ' }, makeCtx(api()));
+    expect(sc(unknown).status).toBe('done');
+  });
   it('agent narrows "latest" (by name)', async () => {
     const r = await call(getFindings, { ...BASE, agent: 'security' }, makeCtx(api()));
     expect(sc(r).run_id).toBe('runX');
