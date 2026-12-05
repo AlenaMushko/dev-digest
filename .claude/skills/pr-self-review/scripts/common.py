@@ -220,7 +220,7 @@ def collect_diff(root: Path, base: str | None = None) -> Diff:
 
 def package_of(path: str) -> str | None:
     top = path.split("/", 1)[0]
-    return top if top in ("server", "client", "reviewer-core", "e2e") else None
+    return top if top in ("server", "client", "reviewer-core", "e2e", "mcp") else None
 
 
 def is_test_file(path: str) -> bool:

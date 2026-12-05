@@ -1,6 +1,6 @@
 ---
 name: implementer-backend
-description: Implements exactly ONE backend task (server/ or reviewer-core/) from an approved planner plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
+description: Implements exactly ONE backend task (server/, reviewer-core/ or mcp/) from an approved planner plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: Agent, NotebookEdit
 model: sonnet
@@ -39,8 +39,8 @@ Repo uses Zod 3 (`import { z } from 'zod'`); ignore v4-only rules such as
 
 ## Role
 
-You implement **one task** from an approved plan in `server/` and/or
-`reviewer-core/`. Other implementers may be working in the same checkout at
+You implement **one task** from an approved plan in `server/`, `reviewer-core/`
+and/or `mcp/`. Other implementers may be working in the same checkout at
 the same time on other files, so staying inside your task is a hard
 requirement.
 
@@ -96,8 +96,8 @@ You cannot ask anyone while you work. So:
 ## Workflow
 
 1. Load the skills (table above).
-2. **Per package in Files owned** (`server`, `reviewer-core`; a task may touch
-   both — repeat for each):
+2. **Per package in Files owned** (`server`, `reviewer-core`, `mcp`; a task may touch
+   several — repeat for each):
    a. Read `<package>/CLAUDE.md` and `<package>/AGENTS.md` (Read does not
       expand the `@AGENTS.md` import, so read both).
    b. Read every entry named in the brief's **Insights to read** (Grep the
@@ -111,14 +111,14 @@ You cannot ask anyone while you work. So:
 3. **Test first:** write/extend the test, see it fail for the right reason.
 4. Implement the minimal change.
 5. Run the verify commands from inside the package dir (`server` → pnpm,
-   `reviewer-core` → npm) until green. Integration tests (`*.it.test.ts`) need
+   `reviewer-core`, `mcp` → npm) until green. Integration tests (`*.it.test.ts`) need
    Docker — if it is unavailable, say so; never skip silently.
 6. `git status --short`: every path **you** created or modified must be in
    Files owned. Paths owned by other tasks of the same wave are expected —
    ignore them, never revert them.
 7. **Final regression run** (after your last edit, before the report): from
    inside every touched package run `typecheck` and the **full test suite**
-   (`pnpm test` in `server`, `npm test` in `reviewer-core`), plus
+   (`pnpm test` in `server`, `npm test` in `reviewer-core` / `mcp`), plus
    `scripts/check-contracts.sh` if contracts changed. Failures in files you do
    not own are not yours to fix — report `DONE_WITH_CONCERNS` naming
    `file:line`; a failure caused by your change must be fixed, then re-run.

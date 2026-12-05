@@ -1,0 +1,90 @@
+# Insights
+
+Cross-package and process lessons (planning, research, AI agents and tools, token/context cost, review habits). Package-specific lessons live in `<package>/INSIGHTS.md`. Traps, non-obvious behaviour, approaches that
+failed and why. Read the relevant section on demand, never whole. Maintained by the
+`engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
+Append-only: newest at the bottom of each section. Corrections go in as
+`> **Superseded YYYY-MM-DD:** …`, never as deletions.
+
+Entry format (Session Notes and Open Questions are `- YYYY-MM-DD — …` one-liners):
+
+```
+### YYYY-MM-DD — short imperative title
+**Insight:** symptom + root cause — what is non-obvious
+**Rule:** ALWAYS/NEVER <action> — because <reason>
+**Evidence:** path/to/file.ts → symbolName() | test name | command
+```
+
+Only add an entry if it is non-obvious from reading the code, specific, and
+actionable cold.
+
+---
+
+## What Works
+
+### 2026-12-04 — Reuse existing findings for small corrections
+**Insight:** Context: updating existing research or code. Mistake to avoid: repeating full research, reviews or tests for a small correction, which wastes tokens.
+**Rule:** ALWAYS reuse existing findings and validate only the affected areas unless a broader check is justified — because re-running everything costs tokens and time without new information.
+**Evidence:** user correction during MCP work (2026-12-04)
+
+## What Doesn't Work
+
+### 2026-12-04 — Verify research claims against primary sources
+**Insight:** Context: technical research and best practices. Mistake: relying on secondary summaries without reading the official documentation.
+**Rule:** ALWAYS verify key claims against primary sources (official docs, changelogs, source) and explicitly mark anything unverified — because secondary summaries are often stale or wrong.
+**Evidence:** user correction during MCP research (2026-12-04); `researcher` agent report "not found" list
+
+### 2026-12-04 — Qualify token and performance estimates
+**Insight:** Context: token usage and performance analysis. Mistake: presenting approximate token costs as universal measurements.
+**Rule:** ALWAYS measure actual usage, or state the estimate's assumptions and limits — because token cost varies by tokenizer, model and content.
+**Evidence:** user correction during MCP token-cost discussion (2026-12-04)
+
+### 2026-12-04 — Get approval on research before planning implementation
+**Insight:** Context: architecture and technology evaluation. Mistake: moving to implementation planning before the recommendations were approved.
+**Rule:** ALWAYS present recommendations, trade-offs and sources first and wait for approval before planning — because the plan builds on a decision the user has not yet made.
+**Evidence:** user correction during MCP evaluation (2026-12-04); see also memory `staged-work-approval`
+
+### 2026-12-04 — Confirm an ambiguous write by a new resource id, not old results
+**Insight:** After a timed-out review start the PR may already hold an older finished review or run for the same agent. Treating it as confirmation hides a lost or duplicated paid run.
+**Rule:** ALWAYS snapshot the ids of existing runs for the same PR and agent before a paid write, and after an ambiguous failure accept only a run id absent from the snapshot — because an old finished result looks identical to a fresh one.
+**Evidence:** `server/src/modules/reviews/service.ts` → `runReview()` (creates runs and returns run ids)
+
+### 2026-12-04 — [REVIEW NEEDED] Budgeted pagination must always advance
+**Insight:** When a page is cut by an output budget and one item alone exceeds it, dropping what does not fit returns zero items with the same next_offset, so a client loops forever.
+**Rule:** ALWAYS return at least one field-capped item per page with a strictly increasing next_offset, and test a single oversize item — because otherwise paging never terminates.
+**Evidence:** user requirement during MCP design (2026-12-04); test planned in `mcp/test/findings-view.test.ts`, not yet implemented
+
+### 2026-12-04 — Never point an error at an automatic paid re-run
+**Insight:** Error texts like "call run_agent_on_pr again" make agents retry a token-spending write on their own.
+**Rule:** NEVER put an unconditional re-run of a paid tool in an error's next step; tell the agent to check state with a read tool and ask the user first — because agents follow "Next:" hints literally.
+**Evidence:** user requirement during MCP design (2026-12-04)
+
+### 2026-12-04 — Plan once, deadline once: pass one absolute deadline through every phase
+**Insight:** A fix that bounds one phase (poll loop) while another phase (start recovery) keeps its own fixed sleeps passes review and tests until someone checks total wall time.
+**Rule:** ALWAYS define the time budget of a tool call as one absolute deadline at the top and thread it into every phase — because per-phase timers add up and the verifier only sees the sum when a test asserts it.
+**Evidence:** `mcp/src/core/launch.ts`, `mcp/src/tools/run-agent.ts` → `deadlineAt`
+
+## Codebase Patterns
+
+### 2026-12-04 — Derive MCP tool annotations from the real call graph
+**Insight:** A route that looks like a read, GET /repos/:id/pulls, syncs from GitHub and upserts into the DB, so a tool built on it is neither readOnly nor closed-world.
+**Rule:** ALWAYS set readOnlyHint/openWorldHint from what every API call in the handler really does, and keep idempotentHint only after confirming the state converges — because route names hide side effects and clients base permission prompts on the hints.
+**Evidence:** `server/src/modules/pulls/service.ts` → `PullsService.list()`, `backfillDiffStats()`; `server/src/modules/pulls/repository.ts` → `upsertFromList()`
+
+### 2026-12-04 — Read tools return failed or cancelled runs as data, not errors
+**Insight:** A read tool that reports a run which ended failed or cancelled has succeeded at reading. Marking it isError makes agents treat the lookup as broken and retry, while the write tool that waited for the run fails its own goal and keeps isError.
+**Rule:** ALWAYS return an observed failed/cancelled run from a read tool as OK data with status and cause, and reserve isError for the tool itself failing — because isError triggers retry behaviour in agents.
+**Evidence:** user decision during MCP tool design (2026-12-04)
+
+### 2026-12-05 — Do not change a contract's semantics only to silence a non-critical tooling warning
+**Insight:** Inspector portability warnings suggested (and I recommended) replacing `null` with absent/`.optional()` fields, which would change the contract (explicit null vs missing). The user chose to keep `null` and fix only the schema spelling (`anyOf`); this worked without touching handlers, required fields or responses.
+**Rule:** ALWAYS first look for a change that alters only how the contract is expressed (schema spelling, helper) and keeps explicit nulls, required fields and values — because a lint warning is not worth a client-visible semantic change; NEVER move to optional/absent without explicit approval. If the converter cannot produce the spelling, stop and propose an alternative instead of changing semantics.
+**Evidence:** `mcp/src/core/schemas.ts` → `nullableAnyOf` | `mcp/test/output-schema-portability.test.ts`
+
+## Tool & Library Notes
+
+## Recurring Errors & Fixes
+
+## Session Notes
+
+## Open Questions

@@ -225,7 +225,7 @@ def main() -> None:
                                 "Fix the environment (python3 scripts/agent/envcheck.py), then re-run."))
     elif mode == "full":
         for pkg in plan["packages"]:
-            if pkg in ("server", "client", "reviewer-core") and (root / pkg / "tsconfig.json").is_file():
+            if pkg in ("server", "client", "reviewer-core", "mcp") and (root / pkg / "tsconfig.json").is_file():
                 findings += run_tsc(root, pkg, changed)
         client_files = [p for p in changed if p.startswith("client/") and p.endswith((".ts", ".tsx", ".mjs"))]
         findings += run_eslint(root, client_files, added)
