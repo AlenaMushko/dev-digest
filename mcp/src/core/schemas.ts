@@ -37,7 +37,11 @@ export const FIELD_CAPS = { title: 200, text: 600, snippet: 300, summary: 1500, 
 export const nullableAnyOf = <T extends z.ZodTypeAny>(schema: T) => z.union([z.lazy(() => schema), z.null()]);
 
 // ---- args ----
-export const RepoArg = z.string().describe('Repository as "owner/name"; it must already exist in DevDigest');
+/** Two flat, optional args; handlers require EXACTLY ONE (see `resolveRepoRef`). */
+export const RepoArgs = {
+  repo: z.string().optional().describe('GitHub-style "owner/name", e.g. AlenaMushko/dev-digest. Give this OR repo_id (exactly one); the repo must already exist in DevDigest'),
+  repo_id: z.string().optional().describe('DevDigest repository id (UUID), the part after /repos/ in the DevDigest page URL. Give this OR repo (exactly one)'),
+};
 export const PrArg = z.number().int().positive().describe('Pull request number');
 export const DetailArg = z.enum(['concise', 'full']).optional().describe('concise (default) or full');
 export const PaginationArgs = {

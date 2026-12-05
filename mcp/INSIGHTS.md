@@ -46,6 +46,11 @@ actionable cold.
 **Rule:** ALWAYS let the POST finish, then apply the cancel rule (created by this call, not recovered, no other waiter) — because a lost response means an orphaned paid run.
 **Evidence:** `src/core/launch.ts` → `doLaunch` (no signal on `startReview`) | `src/tools/run-agent.ts` → `abortedResult`
 
+### 2026-12-05 — Repo is `repo` XOR `repo_id`: two optional flat args, exactness enforced in the handler
+**Insight:** People copy the repo id from the DevDigest URL, but `repo` only accepted `owner/name`. The user chose two separate params (over my one-param-two-formats proposal) so each is self-describing. Flat schemas cannot express "exactly one", so both are optional in `tools/list` and `resolveRepoRef` rejects both/neither with `invalid_argument`; blanks count as unset; an id passed as `repo` gets a hint to use `repo_id`.
+**Rule:** ALWAYS resolve the repository through `resolveRepoRef` in every tool that takes one, and keep both descriptions pointing at each other — because the schema alone cannot enforce XOR and the Inspector no longer marks `repo` as required.
+**Evidence:** `src/core/resolvers.ts` → `resolveRepoRef` | `src/core/schemas.ts` → `RepoArgs` | tests `resolveRepoRef (repo XOR repo_id)`, `test/server.mcp.test.ts` "repo XOR repo_id"
+
 ## Tool & Library Notes
 
 ### 2026-12-04 — Claude Code's MCP tool timeout is a hard wall clock; progress does not extend it

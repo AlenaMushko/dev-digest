@@ -42,6 +42,13 @@ describe('MCP server (in-memory client)', () => {
       expect(t.outputSchema?.type).toBe('object');
       expect(t.description!.length).toBeLessThan(300);
     }
+    // repo XOR repo_id: both advertised as optional strings with a hint, in every repo tool
+    for (const t of tools.filter((x) => x.name !== 'list_agents')) {
+      const props = (t.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+      expect(props.repo?.description, t.name).toContain('repo_id');
+      expect(props.repo_id?.description, t.name).toContain('/repos/');
+      expect(t.inputSchema.required ?? [], t.name).not.toContain('repo');
+    }
     const a = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     const pick = (n: string) => {
       const x = a[n]!;

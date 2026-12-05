@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { fail, ToolError } from '../core/errors.js';
-import { ErrorShape, PrArg, RepoArg } from '../core/schemas.js';
+import { ErrorShape, PrArg, RepoArgs } from '../core/schemas.js';
 import { tool } from './types.js';
 
 /** Placeholder: makes NO API call and always answers "not implemented". */
@@ -9,7 +9,7 @@ export const getBlastRadius = tool({
   title: 'Blast radius (not implemented)',
   description: 'Not implemented yet: always returns an error that points to get_findings and get_conventions.',
   inputSchema: {
-    repo: RepoArg,
+    ...RepoArgs,
     pr: PrArg,
     file: z.string().optional().describe('File path (reserved)'),
     symbol: z.string().optional().describe('Symbol name (reserved)'),

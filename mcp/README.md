@@ -28,14 +28,14 @@ Arguments are flat (no nested objects). Defaults are applied in the handlers, so
 | Tool | Purpose | Args (default) | Annotations (readOnly / destructive / idempotent / openWorld) |
 |---|---|---|---|
 | `list_agents` | List reviewer agents with ids. An empty list is a success with a next step. | `include_disabled` (false) | true / false / true / false |
-| `run_agent_on_pr` | Resolve repo/PR/agent, start (or join) a run, wait for it, return findings. Spends LLM tokens. Refuses a disabled agent. | `repo` "owner/name", `pr` int > 0, `agent` id or name, `max_wait_seconds` 10..900 (45), `min_severity` (SUGGESTION), `limit` 1..100 (20), `detail` concise\|full (concise) | false / false / false / true |
-| `get_findings` | Status and findings of the latest review of a PR, or of a given run. Never starts a review. | `repo`, `pr`, `run_id`, `agent` (id or name), `min_severity` (SUGGESTION), `limit` 1..100 (20), `offset` (0), `detail` (concise) | false / false / true / true |
-| `get_conventions` | Conventions extracted for a repo, with evidence. Never scans. | `repo`, `status` accepted\|pending\|all (accepted), `limit` 1..100 (30), `offset` (0), `detail` (concise) | true / false / true / false |
-| `get_blast_radius` | Stub: makes no API call and always returns `not_implemented`. | `repo`, `pr`, `file`, `symbol` (reserved) | true / false / true / false |
+| `run_agent_on_pr` | Resolve repo/PR/agent, start (or join) a run, wait for it, return findings. Spends LLM tokens. Refuses a disabled agent. | `repo` "owner/name" or `repo_id` (exactly one), `pr` int > 0, `agent` id or name, `max_wait_seconds` 10..900 (45), `min_severity` (SUGGESTION), `limit` 1..100 (20), `detail` concise\|full (concise) | false / false / false / true |
+| `get_findings` | Status and findings of the latest review of a PR, or of a given run. Never starts a review. | `repo` or `repo_id`, `pr`, `run_id`, `agent` (id or name), `min_severity` (SUGGESTION), `limit` 1..100 (20), `offset` (0), `detail` (concise) | false / false / true / true |
+| `get_conventions` | Conventions extracted for a repo, with evidence. Never scans. | `repo` or `repo_id`, `status` accepted\|pending\|all (accepted), `limit` 1..100 (30), `offset` (0), `detail` (concise) | true / false / true / false |
+| `get_blast_radius` | Stub: makes no API call and always returns `not_implemented`. | `repo` or `repo_id`, `pr`, `file`, `symbol` (reserved) | true / false / true / false |
 
 Why `get_findings` and `run_agent_on_pr` are not read-only: resolving the PR calls `GET /repos/:id/pulls`, which may sync PRs from GitHub and upsert them into the local DB. Annotation hints are untrusted metadata for the client.
 
-Name resolution: an exact agent id wins; a name matches only when exactly one agent has it (case-insensitive); several matches give `agent_ambiguous` (never auto-picked). `repo` matches `full_name` case-insensitively and must already exist in DevDigest.
+Name resolution: an exact agent id wins; a name matches only when exactly one agent has it (case-insensitive); several matches give `agent_ambiguous` (never auto-picked). The repository is given as `repo` (GitHub-style `owner/name`, matched case-insensitively against `full_name`) OR `repo_id` (the DevDigest UUID: the part after `/repos/` in a DevDigest page URL); exactly one, blank counts as not set, otherwise `invalid_argument`. It must already exist in DevDigest. Both are optional in the advertised schema, so "exactly one" is enforced by the handler (`resolveRepoRef`).
 
 ### Finding and convention fields
 - Finding `concise`: `id, severity, category, title, file, start_line, end_line, state` (`open|accepted|dismissed`). `full` adds `rationale, suggestion, confidence, kind` and a run `summary`.

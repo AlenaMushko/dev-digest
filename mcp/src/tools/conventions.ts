@@ -1,6 +1,6 @@
 import { capText, continuationHint, fitPage, normalizePaging, type Capped } from '../core/budget.js';
 import { fail, ok, ToolError } from '../core/errors.js';
-import { resolveRepo } from '../core/resolvers.js';
+import { resolveRepoRef } from '../core/resolvers.js';
 import {
   ConventionsOutput,
   ConventionStatusArg,
@@ -8,7 +8,7 @@ import {
   DetailArg,
   FIELD_CAPS,
   PaginationArgs,
-  RepoArg,
+  RepoArgs,
   type ConventionItem,
 } from '../core/schemas.js';
 import type { Convention } from '../api/types.js';
@@ -61,13 +61,13 @@ export const getConventions = tool({
   name: 'get_conventions',
   title: 'Repo conventions',
   description: 'Get the coding conventions DevDigest extracted for a repository (accepted by default), with evidence. Never starts a scan.',
-  inputSchema: { repo: RepoArg, status: ConventionStatusArg, ...PaginationArgs, detail: DetailArg },
+  inputSchema: { ...RepoArgs, status: ConventionStatusArg, ...PaginationArgs, detail: DetailArg },
   outputSchema: ConventionsOutput,
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: (args, ctx) =>
     guarded(async () => {
       const call = ctx.signal ? { signal: ctx.signal } : undefined;
-      const repo = await resolveRepo(ctx.api, args.repo, call);
+      const repo = await resolveRepoRef(ctx.api, args, call);
       const page = await ctx.api.listConventions(repo.id, call);
       if (page.scan === null && page.candidates.length === 0) {
         return fail(

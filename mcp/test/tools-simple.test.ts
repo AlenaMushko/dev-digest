@@ -125,6 +125,14 @@ describe('get_conventions', () => {
     }
     expect([...seen].sort()).toEqual(many.map((c) => c.id).sort());
   });
+  it('accepts repo_id instead of repo', async () => {
+    const r = await call(getConventions, { repo_id: 'r1' }, makeCtx(convApi([])));
+    expect(sc(r).repo).toBe('acme/payments-api');
+  });
+  it('neither repo nor repo_id → invalid_argument', async () => {
+    const r = await call(getConventions, {}, makeCtx(convApi([])));
+    expect(sc(r).error).toMatchObject({ code: 'invalid_argument' });
+  });
   it('unknown repo → repo_not_found with next', async () => {
     const r = await call(getConventions, { repo: 'x/y' }, makeCtx(convApi([])));
     expect(sc(r).error).toMatchObject({ code: 'repo_not_found' });

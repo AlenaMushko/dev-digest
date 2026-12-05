@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../src/core/errors.js';
-import { resolveAgent, resolvePull, resolveRepo } from '../src/core/resolvers.js';
+import { resolveAgent, resolvePull, resolveRepo, resolveRepoRef } from '../src/core/resolvers.js';
 import { agent, FakeApi, pull, repo } from './support/fake-api.js';
 
 const rejects = async (p: Promise<unknown>) => {
@@ -12,6 +12,35 @@ const rejects = async (p: Promise<unknown>) => {
   }
   throw new Error('expected rejection');
 };
+
+describe('resolveRepoRef (repo XOR repo_id)', () => {
+  const api = () => new FakeApi({ repos: [repo('uuid-1', 'Acme/Payments-API')] });
+  it('resolves by owner/name', async () => {
+    expect((await resolveRepoRef(api(), { repo: 'acme/payments-api' })).id).toBe('uuid-1');
+  });
+  it('resolves by DevDigest repo_id', async () => {
+    expect((await resolveRepoRef(api(), { repo_id: 'uuid-1' })).full_name).toBe('Acme/Payments-API');
+  });
+  it('blank counts as not set (form clients)', async () => {
+    expect((await resolveRepoRef(api(), { repo: '', repo_id: 'uuid-1' })).id).toBe('uuid-1');
+    expect((await resolveRepoRef(api(), { repo: 'acme/payments-api', repo_id: '  ' })).id).toBe('uuid-1');
+  });
+  it('both given → invalid_argument; neither → invalid_argument', async () => {
+    expect((await rejects(resolveRepoRef(api(), { repo: 'a/b', repo_id: 'uuid-1' }))).code).toBe('invalid_argument');
+    expect((await rejects(resolveRepoRef(api(), {}))).code).toBe('invalid_argument');
+    expect((await rejects(resolveRepoRef(api(), { repo: ' ' }))).code).toBe('invalid_argument');
+  });
+  it('unknown repo_id → repo_not_found listing known repos with ids', async () => {
+    const e = await rejects(resolveRepoRef(api(), { repo_id: 'nope' }));
+    expect(e.code).toBe('repo_not_found');
+    expect(e.next).toContain('Acme/Payments-API (uuid-1)');
+  });
+  it('an id passed as `repo` is rejected with a pointer to repo_id', async () => {
+    const e = await rejects(resolveRepoRef(api(), { repo: 'b0a9db14-ee8b-42ff-ba62-40afefc47fdf' }));
+    expect(e.code).toBe('invalid_argument');
+    expect(e.next).toContain('repo_id');
+  });
+});
 
 describe('resolveRepo', () => {
   const api = new FakeApi({ repos: [repo('r1', 'Acme/Payments-API')] });

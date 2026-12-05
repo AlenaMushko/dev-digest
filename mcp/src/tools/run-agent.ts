@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { ApiAbortedError } from '../api/errors.js';
 import { ASK_BEFORE_RERUN, fail, ToolError, type ToolResult } from '../core/errors.js';
 import { launchOrJoin, type Launch } from '../core/launch.js';
-import { resolveAgent, resolvePull, resolveRepo } from '../core/resolvers.js';
+import { resolveAgent, resolvePull, resolveRepoRef } from '../core/resolvers.js';
 import { doneResult, stillRunningResult, terminalResult, type RunExtras } from '../core/run-results.js';
-import { DetailArg, FindingsFilterArgs, PrArg, RepoArg, RunOutput } from '../core/schemas.js';
+import { DetailArg, FindingsFilterArgs, PrArg, RepoArgs, RunOutput } from '../core/schemas.js';
 import { waitForRun } from '../core/wait.js';
 import { guarded, tool, type ToolContext } from './types.js';
 
@@ -41,7 +41,7 @@ export const runAgentOnPr = tool({
   description:
     'Run a reviewer agent on a pull request and wait for its findings. Spends LLM tokens; joins the same agent\'s run if one is already active; may sync PRs from GitHub.',
   inputSchema: {
-    repo: RepoArg,
+    ...RepoArgs,
     pr: PrArg,
     agent: z.string().describe('Agent id or name (see list_agents)'),
     max_wait_seconds: z.number().int().min(10).max(900).optional().describe('How long to wait, 10..900 (default 45, below common client timeouts); on expiry the run keeps going and get_findings reads it'),
@@ -63,7 +63,7 @@ export const runAgentOnPr = tool({
       };
       try {
         const call = signal ? { signal } : undefined;
-        const repo = await resolveRepo(api, args.repo, call);
+        const repo = await resolveRepoRef(api, args, call);
         const pull = await resolvePull(api, repo, args.pr, call);
         const agent = await resolveAgent(api, args.agent, call);
         if (!agent.enabled) {

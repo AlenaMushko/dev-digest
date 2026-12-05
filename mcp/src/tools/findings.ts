@@ -3,12 +3,9 @@ import type { ActiveRun, Run } from '../api/types.js';
 import { fail, ToolError } from '../core/errors.js';
 import { selectReview } from '../core/findings-view.js';
 import { doneResult, stillRunningResult, terminalResult } from '../core/run-results.js';
-import { resolveAgent, resolvePull, resolveRepo } from '../core/resolvers.js';
-import { DetailArg, FindingsFilterArgs, PaginationArgs, PrArg, RepoArg, RunOutput } from '../core/schemas.js';
+import { blankToUndefined, resolveAgent, resolvePull, resolveRepoRef } from '../core/resolvers.js';
+import { DetailArg, FindingsFilterArgs, PaginationArgs, PrArg, RepoArgs, RunOutput } from '../core/schemas.js';
 import { guarded, tool } from './types.js';
-
-/** Form-based clients (Inspector) send "" or " " for an untouched optional field: treat it as not set. */
-const blankToUndefined = (v: string | undefined) => (v === undefined || v.trim() === '' ? undefined : v.trim());
 
 const ms = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0);
 const newestActive = (runs: ActiveRun[]) => [...runs].sort((a, b) => ms(b.ran_at) - ms(a.ran_at) || (a.run_id < b.run_id ? 1 : -1))[0];
@@ -19,7 +16,7 @@ export const getFindings = tool({
   description:
     'Get the status and findings of a PR review run (the latest, or a specific run_id): still_running, done, failed or cancelled. Does not start a review; may sync the PR list from GitHub.',
   inputSchema: {
-    repo: RepoArg,
+    ...RepoArgs,
     pr: PrArg,
     run_id: z.string().optional().describe('A specific run (default: the latest finished review)'),
     agent: z.string().optional().describe('Agent id or name; limits "latest" to this agent'),
@@ -32,7 +29,7 @@ export const getFindings = tool({
   handler: (args, ctx) =>
     guarded(async () => {
       const call = ctx.signal ? { signal: ctx.signal } : undefined;
-      const repo = await resolveRepo(ctx.api, args.repo, call);
+      const repo = await resolveRepoRef(ctx.api, args, call);
       const pull = await resolvePull(ctx.api, repo, args.pr, call);
       const agentArg = blankToUndefined(args.agent);
       const runIdArg = blankToUndefined(args.run_id);
