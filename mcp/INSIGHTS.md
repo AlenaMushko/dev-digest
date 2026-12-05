@@ -68,6 +68,11 @@ actionable cold.
 **Rule:** ALWAYS pass `redirect: 'error'` for an adapter that is pinned to one validated origin — because the startup check only covers the first hop.
 **Evidence:** `mcp/src/api/client.ts` → `init`
 
+### 2026-12-05 — `z.union([x, z.null()])` and `.nullable()` both become `type: [..., "null"]`; `z.lazy` forces `anyOf`
+**Insight:** The SDK's zod-to-json-schema squashes a union of check-free primitives into a `type` array, so `z.union([z.string(), z.null()])` does NOT fix the Inspector's "type is an array" portability warning (only `z.number().int()` happened to yield `anyOf`, because checks block the squash). Wrapping the branch in `z.lazy(() => schema)` yields `anyOf: [{type:X},{type:"null"}]` with identical runtime/type behaviour.
+**Rule:** ALWAYS use `nullableAnyOf()` from `src/core/schemas.ts` for nullable fields in advertised output schemas — because plain `.nullable()` is advertised as a type array that single-`type` clients (Gemini/OpenAPI subset) may reject; keep `.optional()` as a separate, explicit choice.
+**Evidence:** `src/core/schemas.ts` → `nullableAnyOf` | test `test/output-schema-portability.test.ts` "tools/list has no `type: [...]` arrays"
+
 ## Recurring Errors & Fixes
 
 ## Session Notes

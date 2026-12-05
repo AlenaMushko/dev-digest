@@ -76,6 +76,11 @@ actionable cold.
 **Rule:** ALWAYS return an observed failed/cancelled run from a read tool as OK data with status and cause, and reserve isError for the tool itself failing — because isError triggers retry behaviour in agents.
 **Evidence:** user decision during MCP tool design (2026-12-04)
 
+### 2026-12-05 — Do not change a contract's semantics only to silence a non-critical tooling warning
+**Insight:** Inspector portability warnings suggested (and I recommended) replacing `null` with absent/`.optional()` fields, which would change the contract (explicit null vs missing). The user chose to keep `null` and fix only the schema spelling (`anyOf`); this worked without touching handlers, required fields or responses.
+**Rule:** ALWAYS first look for a change that alters only how the contract is expressed (schema spelling, helper) and keeps explicit nulls, required fields and values — because a lint warning is not worth a client-visible semantic change; NEVER move to optional/absent without explicit approval. If the converter cannot produce the spelling, stop and propose an alternative instead of changing semantics.
+**Evidence:** `mcp/src/core/schemas.ts` → `nullableAnyOf` | `mcp/test/output-schema-portability.test.ts`
+
 ## Tool & Library Notes
 
 ## Recurring Errors & Fixes

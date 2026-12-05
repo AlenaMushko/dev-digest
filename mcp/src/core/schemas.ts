@@ -26,6 +26,16 @@ export const DEFAULTS = {
 /** Per-field caps applied before the response budget (chars). */
 export const FIELD_CAPS = { title: 200, text: 600, snippet: 300, summary: 1500, minimalTitle: 80 } as const;
 
+
+/**
+ * Nullable that survives schema-portability linters. `.nullable()` and `z.union([x, z.null()])` of a
+ * plain primitive are squashed by zod-to-json-schema into `type: ["string","null"]`, which clients that
+ * map schemas onto a single-`type` dialect (e.g. Gemini) reject. A `z.lazy` wrapper keeps the union from
+ * being squashed, so the advertised schema is `anyOf: [{type:X},{type:"null"}]`. Runtime/type are unchanged
+ * (`T | null`, explicit null preserved, required-ness decided by the caller's `.optional()`).
+ */
+export const nullableAnyOf = <T extends z.ZodTypeAny>(schema: T) => z.union([z.lazy(() => schema), z.null()]);
+
 // ---- args ----
 export const RepoArg = z.string().describe('Repository as "owner/name"; it must already exist in DevDigest');
 export const PrArg = z.number().int().positive().describe('Pull request number');
@@ -50,13 +60,13 @@ export const Pagination = z.object({
   offset: z.number().int(),
   limit: z.number().int(),
   has_more: z.boolean(),
-  next_offset: z.number().int().nullable(),
+  next_offset: nullableAnyOf(z.number().int()),
 });
 export type Pagination = z.infer<typeof Pagination>;
 
 export const Truncation = z.object({
   truncated: z.boolean(),
-  reason: z.enum(['budget', 'field_cap']).nullable(),
+  reason: nullableAnyOf(z.enum(['budget', 'field_cap'])),
   omitted_count: z.number().int(),
   budget_chars: z.number().int(),
 });
@@ -76,9 +86,9 @@ export const FindingConcise = FindingMinimal.extend({
 });
 export const FindingFull = FindingConcise.extend({
   rationale: z.string(),
-  suggestion: z.string().nullable(),
+  suggestion: nullableAnyOf(z.string()),
   confidence: z.number(),
-  kind: z.string().nullable(),
+  kind: nullableAnyOf(z.string()),
 });
 export const FindingItem = z.union([FindingFull, FindingConcise, FindingMinimal]);
 export type FindingItem = z.infer<typeof FindingItem>;
@@ -119,18 +129,18 @@ export const ConventionStatusArg = z.enum(['accepted', 'pending', 'all']).option
 export const ConventionEvidenceItem = z.object({
   path: z.string(),
   /** null only when the API gave a path without lines (legacy rows). */
-  line_start: z.number().int().nullable(),
-  line_end: z.number().int().nullable(),
+  line_start: nullableAnyOf(z.number().int()),
+  line_end: nullableAnyOf(z.number().int()),
   snippet: z.string().optional(),
 });
 export const ConventionMinimal = z.object({ id: z.string(), rule: z.string() });
 export const ConventionConcise = ConventionMinimal.extend({
   status: z.enum(['pending', 'accepted', 'rejected']),
-  category: z.string().nullable(),
+  category: nullableAnyOf(z.string()),
   confidence: z.number(),
   evidence: z.array(ConventionEvidenceItem),
 });
-export const ConventionFull = ConventionConcise.extend({ bad_example: z.string().nullable() });
+export const ConventionFull = ConventionConcise.extend({ bad_example: nullableAnyOf(z.string()) });
 export const ConventionItem = z.union([ConventionFull, ConventionConcise, ConventionMinimal]);
 export type ConventionItem = z.infer<typeof ConventionItem>;
 
@@ -143,9 +153,9 @@ export const ListAgentsOutput = z.object({
     id: z.string(),
     name: z.string(),
     enabled: z.boolean(),
-    description: z.string().nullable(),
-    model: z.string().nullable(),
-    provider: z.string().nullable(),
+    description: nullableAnyOf(z.string()),
+    model: nullableAnyOf(z.string()),
+    provider: nullableAnyOf(z.string()),
   })).optional(),
   total: z.number().int().optional(),
   next: z.string().optional(),
@@ -155,7 +165,7 @@ export const ListAgentsOutput = z.object({
 export const ConventionsOutput = z.object({
   status: z.enum(['ok', 'error']),
   repo: z.string().optional(),
-  scan: z.object({ at: z.string(), commit_sha: z.string().nullable() }).nullable().optional(),
+  scan: nullableAnyOf(z.object({ at: z.string(), commit_sha: nullableAnyOf(z.string()) })).optional(),
   filter: ConventionStatusArg,
   conventions: z.array(ConventionItem).optional(),
   pagination: Pagination.optional(),
@@ -170,24 +180,24 @@ export const RunOutput = z.object({
   status: z.enum(['done', 'still_running', 'failed', 'cancelled', 'error']),
   repo: z.string().optional(),
   pr: z.number().int().optional(),
-  run_id: z.string().nullable().optional(),
+  run_id: nullableAnyOf(z.string()).optional(),
   origin: z.enum(['created', 'joined']).optional(),
   recovered: z.boolean().optional(),
   active_run_id: z.string().optional(),
-  agent: z.object({ id: z.string().nullable(), name: z.string().nullable() }).optional(),
+  agent: z.object({ id: nullableAnyOf(z.string()), name: nullableAnyOf(z.string()) }).optional(),
   verdict: z.string().optional(),
   score: z.number().optional(),
   created_at: z.string().optional(),
   outdated: z.boolean().optional(),
   summary: z.string().optional(),
-  duration_ms: z.number().nullable().optional(),
-  cost_usd: z.number().nullable().optional(),
+  duration_ms: nullableAnyOf(z.number()).optional(),
+  cost_usd: nullableAnyOf(z.number()).optional(),
   findings: z.array(FindingItem).optional(),
   pagination: Pagination.optional(),
   truncation: Truncation.optional(),
   waited_seconds: z.number().optional(),
   poll_after_seconds: z.number().optional(),
-  error_message: z.string().nullable().optional(),
+  error_message: nullableAnyOf(z.string()).optional(),
   next: z.string().optional(),
   error: ErrorField,
 });

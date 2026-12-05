@@ -120,6 +120,12 @@ flowchart TD
 
 An abort during `startReview` waits for the POST response (the POST gets no abort signal), then applies the same rule, so a run this call created is cancelled. An abort after the result is already available returns the result.
 
+## Output schema portability
+
+Nullable output fields use `nullableAnyOf()` (`src/core/schemas.ts`), so `tools/list` advertises `anyOf: [{type:X},{type:"null"}]` instead of `type: [X,"null"]` (which single-`type` clients such as the OpenAPI/Gemini subset may reject). Explicit `null` values, required fields and pagination semantics are unchanged; `test/output-schema-portability.test.ts` pins the generated schema.
+
+Remaining limitations: OpenAPI 3.0 has no `null` type, so a client targeting it still needs its own `nullable: true` mapping; the schema keeps the draft-07 `$schema` and `additionalProperties: false` emitted by the SDK. No Inspector warning was raised for either.
+
 ## Output budget, pagination, truncation
 Every response is capped (text + `structuredContent` counted together): `concise` 8,000 chars, `full` 24,000, tunable via the env table. Findings and conventions are paged with two separate metadata objects (never a silent cut):
 

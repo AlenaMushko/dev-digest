@@ -9,8 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
-  },
+    "test": "vitest run --passWithNoTests",
+    "inspect": "npx @modelcontextprotocol/inspector \"$PWD/node_modules/.bin/tsx\" \"$PWD/src/index.ts\""  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "^3.25.76"
