@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Markdown, SectionLabel } from "@devdigest/ui";
+import { BlastRadiusCard } from "./_components/BlastRadiusCard";
 import { IntentCard } from "./_components/IntentCard";
 import { descriptionToMarkdown } from "./helpers";
 import { s } from "./styles";
@@ -9,12 +10,19 @@ import { s } from "./styles";
 interface OverviewTabProps {
   prId: string;
   prBody: string | null | undefined;
+  repoId: string;
+  number: number;
+  /** "owner/repo" (null until the repo is loaded) — for GitHub deep-links. */
+  repoFullName: string | null;
 }
 
-export function OverviewTab({ prId, prBody }: OverviewTabProps) {
+export function OverviewTab({ prId, prBody, repoId, number, repoFullName }: OverviewTabProps) {
   return (
     <>
-      <IntentCard prId={prId} />
+      <div style={s.topRow}>
+        <IntentCard prId={prId} />
+        <BlastRadiusCard repoId={repoId} number={number} repoFullName={repoFullName} />
+      </div>
       {prBody && (
         <section>
           <SectionLabel icon="MessageSquare">Description</SectionLabel>

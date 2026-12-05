@@ -111,6 +111,28 @@ export const ConventionsPageSchema = z.object({
   candidates: z.array(ConventionSchema),
 });
 
+/** GET /repos/:id/pulls/:number/blast-radius — only the fields the tool reads. */
+export const BlastRadiusSchema = z.object({
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+      callers_total: z.number().int(),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  head_sha: z.string().nullable(),
+  index_sha: z.string().nullable(),
+  indexed_at: z.string().nullable(),
+  degraded: z.boolean(),
+  reason: z.string().nullable(),
+  stats: z.object({ symbols: z.number().int(), callers: z.number().int(), endpoints: z.number().int(), crons: z.number().int() }),
+  truncated: z.boolean(),
+});
+
 /** Error envelope returned by the API: { error: { code, message } }. */
 export const ApiErrorBodySchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),

@@ -84,6 +84,22 @@ export interface BlastResult {
   factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
   degraded?: boolean;
   reason?: DegradedReason;
+  /** `repo_index_state.last_indexed_sha` of the snapshot the data came from; ''/none → null. */
+  indexSha: string | null;
+  /** `repo_index_state.updated_at` of that same snapshot; null when no index data was read. */
+  indexedAt: Date | null;
+  /** Distinct callers per changed-symbol name BEFORE the per-symbol cap. */
+  callersTotal: Record<string, number>;
+  /** True when any symbol's callers were cut by MAX_CALLERS_PER_SYMBOL. */
+  truncated: boolean;
+}
+
+export interface BlastOptions {
+  /**
+   * Serve strictly from the persistent index: never touches `container.codeIndex`
+   * or the clone (no ripgrep fallback). Unusable index → empty + degraded.
+   */
+  indexOnly?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +160,11 @@ export interface RepoIntel {
   getIndexState(repoId: string): Promise<IndexState>;
 
   // --- Reads --------------------------------------------------------------
-  getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult>;
+  getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    opts?: BlastOptions,
+  ): Promise<BlastResult>;
   getRepoMap(repoId: string, tokenBudget?: number): Promise<RepoMapResult>;
   getFileRank(repoId: string, paths: string[]): Promise<FileRankRow[]>;
   getSymbolsInFiles(repoId: string, paths: string[]): Promise<SymbolRow[]>;

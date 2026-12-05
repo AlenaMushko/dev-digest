@@ -14,6 +14,7 @@ describe("queryKeys", () => {
     expect(queryKeys.pull("p1")).toEqual(["pull", "p1"]);
     expect(queryKeys.context("r1")).toEqual(["context", "r1"]);
     expect(queryKeys.repoIntelState("r1")).toEqual(["repo-intel-state", "r1"]);
+    expect(queryKeys.blast("r1", 7)).toEqual(["blast-radius", "r1", "7"]);
     expect(queryKeys.agents()).toEqual(["agents"]);
     expect(queryKeys.agent("a1")).toEqual(["agent", "a1"]);
     expect(queryKeys.agentSkills("a1")).toEqual(["agent-skills", "a1"]);

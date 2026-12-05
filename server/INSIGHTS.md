@@ -59,6 +59,11 @@ actionable cold.
 **Rule:** ALWAYS make integration wait helpers throw with the last observed state on timeout, with a budget above cold-container run time (runs take 8–9s) — because a silent return hides the real cause and sends debugging toward the wrong layer.
 **Evidence:** `server/test/helpers/runs.ts` → `waitForPrRuns()` | test `reviews.it.test.ts` → "finding actions: accept, dismiss"
 
+### 2026-12-05 — A partial repo-intel index has no decl_file, rank or facts: empty callers prove nothing
+**Insight:** `runFullIndex` skips the whole graph → resolveReferences → rank → facts block when the soft budget trips (and resolves nothing if the graph build fails) after `deleteAllForRepo`; `getBlastRadius` used to return `degraded:false` with 0 callers for such an index, which UI/MCP would read as "no callers".
+**Rule:** ALWAYS tag a `partial` index `degraded:true, reason:'index_partial'` and show "no callers" only for `degraded:false` — because absence of callers is meaningful only for a complete index.
+**Evidence:** `repo-intel/pipeline/full.ts` → `softBudgetReached` block | `repo-intel/service.ts` → `buildPersistentBlast()` | test `repo-intel-blast.it.test.ts` "partial index"
+
 ## Codebase Patterns
 
 ### 2026-11-21 — [REVIEW NEEDED] Run cost is computed per LLM call but never persisted
@@ -192,6 +197,16 @@ actionable cold.
 **Evidence:** `server/src/modules/smart-diff/repository.ts` → `findFiles()` | test `smart-diff.it.test.ts` → "finding_lines: only open findings of the latest SHA-matched review per agent"
 > **Update 2026-12-02:** "NULL as its own bucket" is ambiguous and the two sides diverged: `DISTINCT ON (r.agent_id)` (smart-diff `repository.ts` → `findFiles()`) groups ALL NULL agent_ids into ONE bucket, while client `latestReviewPerAgent()` keys `agent_id ?? own:${id}` (one bucket per review). Latent today (every new review has `agent.id`; NULL-agent rows are legacy with `head_sha` NULL), but test NULL keys on both sides whenever a mirrored DISTINCT ON is written. Found by Stage 3 plan-verifier + architecture-reviewer.
 > **Update 2026-12-02:** resolved — semantics = all NULL agents share ONE bucket (`DISTINCT ON` behaviour, approved); client aligned, pinned by smart-diff.it.test "NULL-agent reviews share ONE bucket".
+
+### 2026-12-05 — Read index state and rows in one REPEATABLE READ transaction; reindex writes are not atomic
+**Insight:** A full reindex deletes rows, re-inserts them, replaces rank/facts and upserts `repo_index_state` LAST, as separate statements. Reading the state row and the data in separate queries can pair a new sha with old rows; one `db.transaction(..., {isolationLevel:'repeatable read', accessMode:'read only'})` fixes that (read the state first: the snapshot starts at the first query), but a read DURING an in-progress reindex can still see emptied tables under the old state row.
+**Rule:** ALWAYS take `index_sha`/`indexed_at` from the same snapshot as the data (`readBlastSnapshot`) and document the in-progress window as a limitation — because only a pipeline change (marker row or atomic swap) could close it.
+**Evidence:** `repo-intel/repository.ts` → `readBlastSnapshot()` | test `repo-intel-blast.it.test.ts` "snapshot consistency"
+
+### 2026-12-05 — A truly read-only PR lookup needs its own route: the PR list and detail endpoints sync GitHub
+**Insight:** `GET /repos/:id/pulls` (`PullsService.list`) syncs from GitHub, upserts and backfills diff stats, and `GET /pulls/:id` refreshes detail; both mutate the local DB. A client that must stay read-only (MCP `get_blast_radius`, `readOnlyHint:true`) cannot resolve number → id through them.
+**Rule:** ALWAYS address read-only PR features by repo id + PR number (`GET /repos/:id/pulls/:number/<x>`) reading only persisted rows, and return 404 for an unsynced PR — because that is the only way to avoid the sync side effects.
+**Evidence:** `modules/blast/routes.ts`, `modules/blast/repository.ts` → `find()` | test `blast.it.test.ts` (GitHub proxy never touched)
 
 ## Tool & Library Notes
 

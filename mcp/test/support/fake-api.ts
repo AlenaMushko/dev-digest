@@ -1,4 +1,5 @@
 /** In-memory DevDigestApi for tests: seeded data + a call log (to assert "never POST", "once", …). */
+import { ApiHttpError } from '../../src/api/errors.js';
 import type {
   ActiveRun,
   Agent,
@@ -12,6 +13,7 @@ import type {
   Run,
   StartReviewResult,
   ApiFinding,
+  BlastRadius,
 } from '../../src/api/types.js';
 
 export interface FakeData {
@@ -22,6 +24,8 @@ export interface FakeData {
   active: Record<string, ActiveRun[]>;
   reviews: Record<string, Review[]>;
   conventions: Record<string, ConventionsPage>;
+  /** by `${repoId}#${prNumber}`; a missing key = the API's 404 for a PR not in the local DB. */
+  blast: Record<string, BlastRadius>;
 }
 
 export class FakeApi implements DevDigestApi {
@@ -41,7 +45,7 @@ export class FakeApi implements DevDigestApi {
   private startGate: Promise<void> | null = null;
 
   constructor(data: Partial<FakeData> = {}) {
-    this.data = { agents: [], repos: [], pulls: {}, runs: {}, active: {}, reviews: {}, conventions: {}, ...data };
+    this.data = { agents: [], repos: [], pulls: {}, runs: {}, active: {}, reviews: {}, conventions: {}, blast: {}, ...data };
   }
 
   private log(method: string, args: unknown[]): void {
@@ -127,6 +131,13 @@ export class FakeApi implements DevDigestApi {
   };
   cancelRun = (runId: string, _o?: CallOptions) => this.rec('cancelRun', [runId], () => undefined);
   listReviews = (prId: string, _o?: CallOptions) => this.rec('listReviews', [prId], () => this.data.reviews[prId] ?? []);
+  getBlastRadius = (repoId: string, n: number, _o?: CallOptions) => {
+    this.log('getBlastRadius', [repoId, n]);
+    if (this.failWith) return Promise.reject(this.failWith);
+    if (this.shouldFail('getBlastRadius')) return Promise.reject(this.failOn.getBlastRadius);
+    const hit = this.data.blast[`${repoId}#${n}`];
+    return hit ? Promise.resolve(hit) : Promise.reject(new ApiHttpError(404, 'not_found', 'PR not found', null));
+  };
   listConventions = (repoId: string, _o?: CallOptions) =>
     this.rec('listConventions', [repoId], () => this.data.conventions[repoId] ?? { scan: null, candidates: [] as Convention[] });
 }

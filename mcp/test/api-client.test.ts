@@ -161,3 +161,34 @@ describe('http api: error mapping', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('http api: blast radius', () => {
+  const body = {
+    changed_symbols: [],
+    downstream: [],
+    summary: 's',
+    head_sha: null,
+    index_sha: null,
+    indexed_at: null,
+    degraded: true,
+    reason: 'no_data',
+    stats: { symbols: 0, callers: 0, endpoints: 0, crons: 0 },
+    truncated: false,
+  };
+
+  it('GET /repos/:id/pulls/:number/blast-radius, no Origin, no body; never the PR list', async () => {
+    const { fn, calls } = fakeFetch(() => json(body));
+    expect((await make(fn).getBlastRadius('repo 1', 482)).reason).toBe('no_data');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: 'GET', url: 'http://127.0.0.1:3001/repos/repo%201/pulls/482/blast-radius', body: null });
+    expect(calls[0]!.headers.has('origin')).toBe(false);
+  });
+
+  it('a body that breaks the contract is api_contract_mismatch; a 404 stays an ApiHttpError', async () => {
+    const bad = fakeFetch(() => json({ ...body, stats: undefined }));
+    await expect(make(bad.fn).getBlastRadius('r', 1)).rejects.toBeInstanceOf(ApiContractError);
+    const nf = fakeFetch(() => json({ error: { code: 'not_found', message: 'PR not found' } }, 404));
+    await expect(make(nf.fn).getBlastRadius('r', 1)).rejects.toMatchObject({ status: 404 });
+  });
+});
+

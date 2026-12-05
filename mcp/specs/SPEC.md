@@ -6,7 +6,7 @@ Docs: [README](../README.md) (usage, env, diagrams) · [AGENTS.md](../AGENTS.md)
 A local stdio MCP server with 5 tools over the existing DevDigest Fastify API (loopback HTTP), so an MCP client can run a reviewer agent on a PR and read the result, read findings and read conventions. Principles: result not operation (one call = start, wait, findings), flat arguments, concise structured output with truncation metadata, errors that lead onward (`next`).
 
 ## Non-goals
-No server, DB or contract changes; no new REST endpoints; no conventions scan tool (spends tokens); no accept/dismiss tools; no real blast radius (stub only); no HTTP/SSE transport or auth; no client/ changes; no real LLM calls in tests.
+No conventions scan tool (spends tokens); no accept/dismiss tools; no resync/index tool (mutating); no HTTP/SSE transport or auth; no real LLM calls in tests. `get_blast_radius` (added with the Blast Radius feature) reads one new read-only server route, `GET /repos/:id/pulls/:number/blast-radius`; every other tool is unchanged.
 
 ## Tool contracts
 Args, defaults and annotations: README §Tools. Statuses:
@@ -17,7 +17,7 @@ Args, defaults and annotations: README §Tools. Statuses:
 | `run_agent_on_pr` | `done`, `still_running` | `failed`, `cancelled` (isError); `error` (isError) |
 | `get_findings` | `done`, `still_running`, `failed`, `cancelled` (all OK) | `error` (isError) |
 | `get_conventions` | `{status:'ok', repo, scan, filter, conventions[], pagination, truncation, next?}` | `error` (`not_scanned` when never scanned) |
-| `get_blast_radius` | none | always `error` `not_implemented`, no API call |
+| `get_blast_radius` | `{status:'ok', repo, pr, head_sha\|null, index_sha\|null, indexed_at\|null, degraded, reason\|null, stats, index_cap_hit, summary, symbols[], changed_symbols? (full), pagination, truncation, next?}` (degraded is a success with a warning) | `error` (`pr_not_found` when the PR is not in the local DB, `repo_not_found`, …) |
 
 Result fields: `done` = `{status, repo, pr, run_id, agent{id,name}, verdict, score, created_at, outdated, summary?(full), findings[], pagination, truncation, next?}` (+ `origin`, `recovered?`, `duration_ms`, `cost_usd` from `run_agent_on_pr`; `active_run_id?` from `get_findings`). `still_running` = `{status, repo, pr, run_id, poll_after_seconds, next}` (+ `origin`, `waited_seconds`). `failed`/`cancelled` = `{status, repo, pr, run_id, error_message|null, next}`. `error` = `{status:'error', error:{code, message, retryable, next}}`. The advertised `outputSchema` is one flat object (`RunOutput`, `ListAgentsOutput`, `ConventionsOutput` in `src/core/schemas.ts`) that always includes the error variant.
 
@@ -34,6 +34,7 @@ Result fields: `done` = `{status, repo, pr, run_id, agent{id,name}, verdict, sco
 10. **Budget.** Output capped per `detail` (8,000 / 24,000 chars, env-tunable); every cut reported in `pagination` / `truncation`; a page has at least one item while `offset < total`; `next_offset` strictly increases; oversize first item becomes a minimal projection and is still returned.
 11. **Reads only.** `get_findings` makes no POST/PUT/DELETE; `get_conventions` never scans; `list_agents` is a pure read.
 12. **Runtime validation.** Every API response is parsed by `src/api/schemas.ts`; a mismatch is `api_contract_mismatch`. `DEVDIGEST_API_URL` must be loopback `http:`; no `Origin` header is sent. stdout carries only JSON-RPC.
+13. **Blast radius is a pure read.** `get_blast_radius` makes only `GET /repos` and `GET /repos/:id/pulls/:number/blast-radius` (never `listPulls`, never a POST). Degraded is `status:'ok'` + `degraded:true` + `reason` + `next`; an empty `symbols` means "no callers" only when `degraded:false`. The server's numbers (`stats`, `callers_total`) are printed as is; `index_cap_hit` (indexer cap) and `truncation` (response budget) are distinct.
 
 ## Acceptance criteria (test file under `mcp/test/`)
 | # | Criterion | Test file |
@@ -45,7 +46,8 @@ Result fields: `done` = `{status, repo, pr, run_id, agent{id,name}, verdict, sco
 | 5 | Review selection, exact run_id, ordering, filter before paging, outdated, oversize | `findings-view.test.ts` |
 | 6 | Budget/pagination invariants and paging-loop termination | `budget.test.ts` |
 | 7 | `get_findings` statuses, exactness, mismatch, `active_run_id`, read-only | `findings-tool.test.ts` |
-| 8 | `list_agents`, blast stub (no API call), `get_conventions` (filters, evidence type, `not_scanned`, paging) | `tools-simple.test.ts` |
+| 8 | `list_agents`, `get_conventions` (filters, evidence type, `not_scanned`, paging) | `tools-simple.test.ts` |
+| 8b | `get_blast_radius`: server numbers, provenance, all five degraded reasons (never "no callers"), `pr_not_found`, `symbol` filter, index cap vs response budget, read-only (no `listPulls`) | `blast-tool.test.ts` |
 | 9 | `run_agent_on_pr`: happy paths, join, disabled agent, outcomes, deadline, 429, transient retries | `run-agent.test.ts` |
 | 10 | Concurrency (1 start for same key, 2 for different agents) | `run-agent.test.ts`, `server.mcp.test.ts` |
 | 11 | Abort rules (created / joined / during start / after done / shared waiter) | `run-agent.test.ts` |

@@ -51,6 +51,11 @@ actionable cold.
 **Rule:** ALWAYS resolve the repository through `resolveRepoRef` in every tool that takes one, and keep both descriptions pointing at each other — because the schema alone cannot enforce XOR and the Inspector no longer marks `repo` as required.
 **Evidence:** `src/core/resolvers.ts` → `resolveRepoRef` | `src/core/schemas.ts` → `RepoArgs` | tests `resolveRepoRef (repo XOR repo_id)`, `test/server.mcp.test.ts` "repo XOR repo_id"
 
+### 2026-12-05 — get_blast_radius stays read-only by never calling listPulls; two kinds of truncation
+**Insight:** `resolvePr` goes through `GET /repos/:id/pulls` (GitHub sync), so a tool built on it cannot honestly set `readOnlyHint:true`; the tool uses `GET /repos` + `GET /repos/:id/pulls/:number/blast-radius` (404 → `pr_not_found`). The indexer's per-symbol caller cap (`truncated`/`callers_total` → `index_cap_hit`) is distinct from this server's response budget (`truncation`).
+**Rule:** ALWAYS assert in tests that read-only tools never log `listPulls`, and report the index cap and the response-budget cut separately — because callers must know whether "more" exists in the index or only in the output.
+**Evidence:** `tools/blast-radius.ts` | test `blast-tool.test.ts` "only GET … never listPulls", "index cap vs response budget"
+
 ## Tool & Library Notes
 
 ### 2026-12-04 — Claude Code's MCP tool timeout is a hard wall clock; progress does not extend it

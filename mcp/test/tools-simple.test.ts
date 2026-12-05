@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { getBlastRadius } from '../src/tools/blast-radius.js';
 import { getConventions } from '../src/tools/conventions.js';
 import { listAgents } from '../src/tools/list-agents.js';
 import type { Convention } from '../src/api/types.js';
@@ -34,17 +33,6 @@ describe('list_agents', () => {
     const api = seededApi();
     await call(listAgents, {}, makeCtx(api));
     expect(api.calls.map((c) => c.method)).toEqual(['listAgents']);
-  });
-});
-
-describe('get_blast_radius stub', () => {
-  it('always says not implemented and makes no API call', async () => {
-    const api = seededApi();
-    const r = await call(getBlastRadius, { repo: 'acme/payments-api', pr: 1 }, makeCtx(api));
-    expect(r.isError).toBe(true);
-    expect(sc(r).error).toMatchObject({ code: 'not_implemented', retryable: false });
-    expect(sc(r).error.next).toContain('get_findings');
-    expect(api.calls).toEqual([]);
   });
 });
 

@@ -116,6 +116,21 @@ LEFT JOIN `pr_files`, with a findings CTE) → reviewer-core `buildSmartDiff`.
 |---|---|---|---|
 | GET | `/pulls/:id/smart-diff` | → `SmartDiff`: 5 `groups` (core → tests → wiring → docs → boilerplate; files by churn desc, then path asc), `head_sha` (`files_head_sha`, nullable), `finding_lines` per file, `split_suggestion` | 404 |
 
+### Blast Radius route (`modules/blast/`)
+
+Workspace-scoped, local data only: no GitHub call or sync, no clone read, no AST, no LLM.
+`routes.ts` → `BlastService` → `BlastRepository` (PR row + `pr_files` in one REPEATABLE READ
+transaction) + `RepoIntel.getBlastRadius(..., { indexOnly: true })` → pure `toBlastRadius`. One
+source for the client card and the MCP `get_blast_radius` tool.
+
+| Method | Path | Response | Errors |
+|---|---|---|---|
+| GET | `/repos/:id/pulls/:number/blast-radius` | → `BlastRadius`: `changed_symbols` (indexed symbols declared in the PR's files, file-level), `downstream[]` (per symbol: `callers`, `callers_total` pre-cap, `endpoints_affected`, `crons_affected`), `stats` (server totals), `head_sha` (`files_head_sha` only if it equals `head_sha`, else null), `index_sha` / `indexed_at` (the index snapshot the data came from), `degraded` + `reason`, `truncated` (indexer per-symbol cap) | 404 (PR not stored locally), 422 |
+
+`degraded:false` with an empty `downstream` means "no callers found"; `degraded:true` (`index_partial`, `no_data`, …)
+never does. Callers are matched by symbol NAME (same-name symbols in two changed files merge); endpoints/crons are
+attributed per caller file (endpoint-looking strings in test files count too).
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):

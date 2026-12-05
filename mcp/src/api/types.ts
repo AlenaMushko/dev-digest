@@ -3,10 +3,11 @@
  * implemented by the HTTP adapter in client.ts and by FakeApi in tests).
  */
 import type { z } from 'zod';
-import type { Agent as SharedAgent, Repo as SharedRepo, ConventionCandidate as SharedConvention, Finding as SharedFinding, RunSummary as SharedRunSummary } from '@devdigest/shared';
+import type { BlastRadius as SharedBlastRadius, Agent as SharedAgent, Repo as SharedRepo, ConventionCandidate as SharedConvention, Finding as SharedFinding, RunSummary as SharedRunSummary } from '@devdigest/shared';
 import type {
   ActiveRunSchema,
   AgentSchema,
+  BlastRadiusSchema,
   ConventionsPageSchema,
   ConventionSchema,
   FindingSchema,
@@ -27,6 +28,7 @@ export type ApiFinding = z.infer<typeof FindingSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type Convention = z.infer<typeof ConventionSchema>;
 export type ConventionsPage = z.infer<typeof ConventionsPageSchema>;
+export type BlastRadius = z.infer<typeof BlastRadiusSchema>;
 
 /** Per-call options: caller cancellation and a tighter timeout (used to honour a wait deadline). */
 export interface CallOptions {
@@ -47,6 +49,8 @@ export interface DevDigestApi {
   listReviews(prId: string, opts?: CallOptions): Promise<Review[]>;
   /** Never triggers a scan; `scan: null` = never scanned. */
   listConventions(repoId: string, opts?: CallOptions): Promise<ConventionsPage>;
+  /** Pure read of the local DB + prebuilt index (no GitHub sync); 404 when the PR is not stored locally. */
+  getBlastRadius(repoId: string, prNumber: number, opts?: CallOptions): Promise<BlastRadius>;
 }
 
 // ---- Compile-time drift signal (type-only, no runtime import from server/) ----
@@ -55,6 +59,7 @@ export interface DevDigestApi {
 type Assert<T extends true> = T;
 export type _DriftChecks = [
   Assert<SharedAgent extends Agent ? true : false>,
+  Assert<SharedBlastRadius extends BlastRadius ? true : false>,
   Assert<SharedRepo extends Repo ? true : false>,
   Assert<SharedConvention extends Convention ? true : false>,
   Assert<SharedFinding extends Pick<ApiFinding, 'id' | 'severity' | 'category' | 'title' | 'file' | 'start_line' | 'end_line' | 'rationale' | 'confidence'> ? true : false>,

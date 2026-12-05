@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { RepoIntelService } from '../src/modules/repo-intel/service.js';
-import type { RepoBasics } from '../src/modules/repo-intel/repository.js';
+import type { BlastSnapshot, RepoBasics } from '../src/modules/repo-intel/repository.js';
 import type { IndexState } from '../src/modules/repo-intel/types.js';
 
 /**
@@ -121,5 +121,99 @@ describe('RepoIntel facade — degraded contract (flag on, but no data)', () => 
   it('getCallerSignatures with empty changedFiles → []', async () => {
     const svc = buildDegradedService({ flag: true, basics: { id: 'r1', owner: 'a', name: 'b', clonePath: '/tmp' } });
     await expect(svc.getCallerSignatures('r1', [])).resolves.toEqual([]);
+  });
+});
+
+/** Blast: precise reasons + indexOnly guarantees (no Postgres, no clone). */
+function buildBlastService(opts: {
+  flag?: boolean;
+  snapshot?: Partial<BlastSnapshot> | null;
+}) {
+  const symbols = vi.fn(async () => []);
+  const references = vi.fn(async () => []);
+  const getRepoBasics = vi.fn(async () => ({
+    id: 'r1', owner: 'a', name: 'b', defaultBranch: 'main', clonePath: '/tmp/none',
+  }));
+  const container = {
+    config: { repoIntelEnabled: opts.flag ?? true },
+    db: {} as never,
+    codeIndex: { symbols, references } as never,
+  } as never;
+  const svc = new RepoIntelService(container);
+  const readBlastSnapshot = vi.fn(async () => ({
+    state: null,
+    declRows: [],
+    callerRows: [],
+    callerSymRows: [],
+    facts: [],
+    ...(opts.snapshot ?? {}),
+  }));
+  (svc as unknown as { repo: Record<string, unknown> }).repo = { getRepoBasics, readBlastSnapshot };
+  return { svc, symbols, references, getRepoBasics, readBlastSnapshot };
+}
+
+function stateRow(status: IndexState['status'], lastIndexedSha = 'abc123'): IndexState {
+  return {
+    repoId: 'r1', status, filesIndexed: 1, filesSkipped: 0, durationMs: 0,
+    lastIndexedSha, indexerVersion: 1, updatedAt: new Date('2026-01-02T03:04:05Z'),
+  };
+}
+
+describe('RepoIntel.getBlastRadius — precise reasons', () => {
+  it('flag off → flag_off (default path, ripgrep fallback)', async () => {
+    const { svc, readBlastSnapshot } = buildBlastService({ flag: false });
+    const r = await svc.getBlastRadius('r1', ['a.ts']);
+    expect(r).toMatchObject({ degraded: true, reason: 'flag_off', indexSha: null, truncated: false });
+    expect(readBlastSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('no index row → no_data', async () => {
+    const { svc } = buildBlastService({ snapshot: { state: null } });
+    expect((await svc.getBlastRadius('r1', ['a.ts'])).reason).toBe('no_data');
+  });
+
+  it('failed → index_failed; degraded → no_data', async () => {
+    const failed = buildBlastService({ snapshot: { state: stateRow('failed') } });
+    expect((await failed.svc.getBlastRadius('r1', ['a.ts'])).reason).toBe('index_failed');
+    const degraded = buildBlastService({ snapshot: { state: stateRow('degraded') } });
+    expect((await degraded.svc.getBlastRadius('r1', ['a.ts'])).reason).toBe('no_data');
+  });
+
+  it('partial → data + degraded:true, reason index_partial (even with no callers)', async () => {
+    const { svc } = buildBlastService({ snapshot: { state: stateRow('partial') } });
+    const r = await svc.getBlastRadius('r1', ['a.ts']);
+    expect(r).toMatchObject({ degraded: true, reason: 'index_partial', indexSha: 'abc123' });
+    expect(r.indexedAt).toEqual(new Date('2026-01-02T03:04:05Z'));
+  });
+
+  it('full → degraded:false, no reason; last_indexed_sha "" → indexSha null', async () => {
+    const { svc } = buildBlastService({ snapshot: { state: stateRow('full', '') } });
+    const r = await svc.getBlastRadius('r1', ['a.ts']);
+    expect(r.degraded).toBe(false);
+    expect(r.reason).toBeUndefined();
+    expect(r.indexSha).toBeNull();
+  });
+});
+
+describe('RepoIntel.getBlastRadius — indexOnly never touches codeIndex / clone', () => {
+  for (const [label, snapshot, flag, reason] of [
+    ['no state', { state: null }, true, 'no_data'],
+    ['failed', { state: stateRow('failed') }, true, 'index_failed'],
+    ['flag off', { state: null }, false, 'flag_off'],
+  ] as const) {
+    it(`${label} → empty + ${reason}, 0 codeIndex calls, no clone lookup`, async () => {
+      const { svc, symbols, references, getRepoBasics } = buildBlastService({ flag, snapshot });
+      const r = await svc.getBlastRadius('r1', ['a.ts'], { indexOnly: true });
+      expect(r).toMatchObject({ degraded: true, reason, changedSymbols: [], callers: [] });
+      expect(symbols).not.toHaveBeenCalled();
+      expect(references).not.toHaveBeenCalled();
+      expect(getRepoBasics).not.toHaveBeenCalled();
+    });
+  }
+
+  it('default (non-indexOnly) with no index still uses the ripgrep fallback', async () => {
+    const { svc, symbols } = buildBlastService({ snapshot: { state: null } });
+    await svc.getBlastRadius('r1', ['a.ts']);
+    expect(symbols).toHaveBeenCalledTimes(1);
   });
 });

@@ -130,6 +130,15 @@ export interface ResolvedCallerRow {
   rank: number;
 }
 
+/** Consistent read-model for the blast facade (see readBlastSnapshot). */
+export interface BlastSnapshot {
+  state: IndexState | null;
+  declRows: FullSymbolRow[];
+  callerRows: ResolvedCallerRow[];
+  callerSymRows: FullSymbolRow[];
+  facts: IndexerFileFactsRow[];
+}
+
 export class RepoIntelRepository {
   constructor(private db: Db) {}
 
@@ -514,7 +523,7 @@ export class RepoIntelRepository {
         rank: t.fileRank.rank,
       })
       .from(t.references)
-      .innerJoin(
+      .leftJoin(
         t.fileRank,
         and(
           eq(t.fileRank.repoId, t.references.repoId),
@@ -527,7 +536,43 @@ export class RepoIntelRepository {
           inArray(t.references.declFile, declFiles),
           inArray(t.references.toSymbol, names),
         ),
-      );
+      )
+      // A caller file without a file_rank row (partial / failed rank) is still
+      // a caller — rank 0, never silently dropped.
+      .then((rows) => rows.map((r) => ({ ...r, rank: r.rank ?? 0 })));
+  }
+
+  /**
+   * Everything blast needs, read from ONE read-only REPEATABLE READ transaction
+   * so state (sha / updated_at) and rows come from the same snapshot even if a
+   * reindex commits meanwhile. Rows are read only when the state is usable
+   * (`full` | `partial`); otherwise only the state is returned.
+   */
+  async readBlastSnapshot(repoId: string, files: string[]): Promise<BlastSnapshot> {
+    return this.db.transaction(
+      async (tx) => {
+        const r = new RepoIntelRepository(tx as unknown as Db);
+        const state = await r.tryGetIndexState(repoId);
+        const empty: BlastSnapshot = {
+          state,
+          declRows: [],
+          callerRows: [],
+          callerSymRows: [],
+          facts: [],
+        };
+        if (!state || (state.status !== 'full' && state.status !== 'partial')) return empty;
+        if (files.length === 0) return empty;
+
+        const declRows = await r.getSymbolRows(repoId, files);
+        const names = [...new Set(declRows.filter((s) => !s.name.includes('.')).map((s) => s.name))];
+        const callerRows = await r.getResolvedCallers(repoId, files, names);
+        const callerFiles = [...new Set(callerRows.map((c) => c.fromPath))];
+        const callerSymRows = await r.getSymbolRows(repoId, callerFiles);
+        const facts = await r.getFileFacts(repoId, callerFiles);
+        return { state, declRows, callerRows, callerSymRows, facts };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
   }
 
   /** Per-file facts (endpoints/crons) for the given files. */
