@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import envcheck  # noqa: E402
 
-PACKAGES = ("server", "client", "reviewer-core")
+PACKAGES = ("server", "client", "reviewer-core", "mcp")
 # Errors in these generated, git-ignored paths are reported as noise, never counted as a code failure.
 TSC_NOISE_GLOBS = (".next/",)
 TS_ERROR_RX = re.compile(r"^(?P<file>[^\s(][^(]*)\((?P<line>\d+),(?P<col>\d+)\): error (?P<code>TS\d+): (?P<msg>.*)$")
@@ -56,7 +56,7 @@ def command(check: str, pkg: str | None, root: Path) -> tuple[list[str], Path] |
             return ([vt, "run", "--exclude", "**/*.it.test.ts"], d) if check == "unit" else ([vt, "run", ".it.test"], d)
         if check == "integration":
             return None
-        return ([vt, "run", "--passWithNoTests"] if pkg == "reviewer-core" else [vt, "run"], d)
+        return ([vt, "run", "--passWithNoTests"] if pkg in ("reviewer-core", "mcp") else [vt, "run"], d)
     if check == "lint":
         es = _bin(d, "eslint")
         return ([es, "."], d) if es and pkg == "client" and (d / "eslint.config.mjs").is_file() else None
@@ -106,11 +106,13 @@ def affected_packages(paths: list[str]) -> list[str]:
     pk: set[str] = set()
     for p in paths:
         if p.startswith("server/src/vendor/shared/"):
-            pk.update(("server", "reviewer-core"))
+            pk.update(("server", "reviewer-core", "mcp"))  # mcp/ type-imports the server copy (drift signal)
         elif p.startswith("client/src/vendor/shared/"):
             pk.add("client")
         elif p.startswith("reviewer-core/"):
             pk.update(("reviewer-core", "server"))
+        elif p.startswith("mcp/"):
+            pk.add("mcp")
         elif p.startswith("server/"):
             pk.add("server")
         elif p.startswith("client/"):

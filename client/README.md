@@ -48,6 +48,14 @@ refetches once, then falls back to Original order with a notice. Finding state c
 from `usePrReviews` only, never from `finding_lines`. The shared `src/components/diff-viewer`
 renders the inline annotations, and, in Smart order, a "Show findings (N)" / "Hide findings (N)" toggle reveals or hides the findings (hidden by default). A token line ("N new tokens · built on M from last review") shows what the cached reviews cost; N stays 0 when only the order changes and grows when a new review run lands.
 
+The **Overview** tab shows the Intent card next to the **Blast radius** card
+(`.../OverviewTab/_components/BlastRadiusCard/`, data via `useBlastRadius` →
+`GET /repos/:id/pulls/:number/blast-radius`): the symbols in the PR's changed files, their callers
+(GitHub links pinned to the INDEX sha + line, since callers were read from that snapshot, not the PR head),
+affected endpoint/cron chips, a Tree view and an own-SVG Graph view (opens as a full-screen dialog, Esc/× closes; Re-index is also offered when nothing was found, and a review run refreshes the index in parallel) (callers → symbol → endpoints; responsive,
+with a text alternative). An incomplete index shows a reason-specific warning, never "no callers"; "Re-index"
+is a manual button (`useReindexRepoIntel`), never automatic.
+
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts: `g p` pull requests, `g s` skills, `g a` agents). The
 agent editor and the Skills page share the master-detail shell in

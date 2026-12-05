@@ -1,0 +1,18 @@
+{
+  "name": "PR Overview shows the Blast radius card (Tree and Graph)",
+  "description": "On PR #482's Overview tab, confirm the Blast radius card renders the seeded index data: changed symbol rateLimit() with its callers (file:line), an affected endpoint and cron chip, then switch to the Graph view. Read-only seeded data from db/seed.ts (repo-intel index rows for acme/payments-api) — no model call, no GitHub call. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["wait", "--text", "Blast radius"], "label": "the Blast radius card is on the Overview tab" },
+    { "cmd": ["wait", "--text", "rateLimit()"], "label": "a seeded changed symbol is listed" },
+    { "cmd": ["wait", "--text", "src/api/public/index.ts:23"], "label": "its caller renders as file:line" },
+    { "cmd": ["wait", "--text", "GET /api/public/items"], "label": "an affected endpoint chip renders" },
+    { "cmd": ["wait", "--text", "reset-rate-buckets (hourly)"], "label": "the cron chip renders" },
+    { "cmd": ["find", "role", "button", "click", "--name", "graph"], "label": "switch to the Graph view" },
+    { "cmd": ["wait", "--text", "endpoints affected"], "label": "the graph legend is visible" }
+  ]
+}

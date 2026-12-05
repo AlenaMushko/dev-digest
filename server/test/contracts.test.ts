@@ -66,6 +66,28 @@ describe('AI contracts parse fixtures', () => {
   });
 
   it('Intent / BlastRadius / Risks / PrHistory', () => {
+    const blastMeta = {
+      summary: 's',
+      head_sha: null,
+      index_sha: null,
+      indexed_at: null,
+      degraded: false,
+      reason: null,
+      stats: { symbols: 1, callers: 1, endpoints: 1, crons: 1 },
+      truncated: false,
+    };
+    const blastBase = {
+      changed_symbols: [{ name: 'rateLimit', file: 'a.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: 'rateLimit',
+          callers: [{ name: 'publicRouter', file: 'b.ts', line: 23 }],
+          endpoints_affected: [],
+          crons_affected: [],
+          callers_total: 1,
+        },
+      ],
+    };
     expect(() =>
       Intent.parse({ intent: 'x', in_scope: ['a'], out_of_scope: ['b'] }),
     ).not.toThrow();
@@ -78,11 +100,24 @@ describe('AI contracts parse fixtures', () => {
             callers: [{ name: 'publicRouter', file: 'b.ts', line: 23 }],
             endpoints_affected: ['GET /x'],
             crons_affected: ['c'],
+            callers_total: 1,
           },
         ],
-        summary: 's',
+        ...blastMeta,
       }),
     ).not.toThrow();
+    expect(BlastRadius.parse({ ...blastBase, ...blastMeta, head_sha: 'a', index_sha: 'b', indexed_at: '2026-01-01T00:00:00.000Z', degraded: true, reason: 'index_partial' }).reason).toBe('index_partial');
+    for (const reason of ['flag_off', 'index_failed', 'repo_too_large', 'no_data'])
+      expect(BlastRadius.safeParse({ ...blastBase, ...blastMeta, reason }).success).toBe(true);
+    expect(BlastRadius.safeParse({ ...blastBase, ...blastMeta, reason: 'nope' }).success).toBe(false);
+    const { stats: _s, ...noStats } = blastMeta;
+    expect(BlastRadius.safeParse({ ...blastBase, ...noStats }).success).toBe(false);
+    const { index_sha: _i, ...noIndexSha } = blastMeta;
+    expect(BlastRadius.safeParse({ ...blastBase, ...noIndexSha }).success).toBe(false);
+    expect(BlastRadius.safeParse({ ...blastBase, ...blastMeta, head_sha: 1 }).success).toBe(false);
+    expect(
+      BlastRadius.safeParse({ ...blastBase, downstream: [{ ...blastBase.downstream[0], callers_total: undefined }], ...blastMeta }).success,
+    ).toBe(false);
     expect(() =>
       Risks.parse({
         risks: [{ kind: 'security', title: 't', explanation: 'e', severity: 'high', file_refs: [] }],

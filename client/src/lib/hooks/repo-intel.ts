@@ -6,6 +6,7 @@
                                      reindex (202). NOT a destructive re-clone. */
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
 import { isUuid, repoPath } from "../ids";
@@ -48,4 +49,43 @@ export function useResyncRepoIntel(repoId: string | null | undefined) {
       qc.invalidateQueries({ queryKey: queryKeys.repoIntelState(repoId) });
     },
   });
+}
+
+/** Give up waiting for a re-index after this long (the job may never run, e.g. no handler). */
+export const REINDEX_WAIT_MS = 3 * 60 * 1000;
+
+/**
+ * Manual re-index: POST resync, then poll index-state until `lastIndexedSha`/`updatedAt`
+ * advances (the completion signal), then refetch every blast-radius query of the repo.
+ * Never automatic — the caller decides when to start.
+ */
+export function useReindexRepoIntel(repoId: string | null | undefined) {
+  const qc = useQueryClient();
+  const [baseline, setBaseline] = useState<{ sha: string; at: string } | null>(null);
+  const resync = useResyncRepoIntel(repoId);
+  const status = useRepoIntelStatus(repoId, baseline !== null);
+  const { refetch } = status;
+
+  useEffect(() => {
+    const cur = status.data;
+    if (!baseline || !cur) return;
+    if (cur.lastIndexedSha !== baseline.sha || cur.updatedAt !== baseline.at) {
+      setBaseline(null);
+      qc.invalidateQueries({ queryKey: queryKeys.blastByRepo(repoId) });
+    }
+  }, [baseline, status.data, qc, repoId]);
+
+  useEffect(() => {
+    if (!baseline) return;
+    const id = setTimeout(() => setBaseline(null), REINDEX_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [baseline]);
+
+  const start = useCallback(async () => {
+    const cur = status.data ?? (await refetch()).data;
+    setBaseline({ sha: cur?.lastIndexedSha ?? "", at: cur?.updatedAt ?? "" });
+    resync.mutate(undefined, { onError: () => setBaseline(null) });
+  }, [status.data, refetch, resync]);
+
+  return { start, isRunning: baseline !== null || resync.isPending };
 }

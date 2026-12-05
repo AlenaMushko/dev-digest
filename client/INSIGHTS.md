@@ -64,6 +64,11 @@ actionable cold.
 **Rule:** ALWAYS pair a "finding is hidden" assertion with a positive control in the same render (a second, SHA-matched review whose finding must appear) and `await findByText` on it first — because only a visible finding proves `usePrReviews` data was loaded and filtered.
 **Evidence:** `DiffTab.test.tsx` → "never shows findings of a review whose head_sha is NULL"; mutant `.filter(() => true)` in `helpers.ts` → `selectRelevantFindings()` makes it fail
 
+### 2026-12-05 — Match the design mock's interaction, not only its layout
+**Insight:** The Blast radius Graph was built as an inline Tree|Graph toggle, but the mock opens it as a full-screen dialog with a legend and a close button; it was only caught when the user compared the running UI to the screenshots.
+**Rule:** ALWAYS list each mock's interactions (modal, toggle, close, empty-state actions) as acceptance items and check them against the running UI — because layout-only parity hides behaviour gaps.
+**Evidence:** `BlastRadiusCard/_components/GraphOverlay/GraphOverlay.tsx` → `GraphOverlay`; test `opens the graph as a full-screen dialog`
+
 ## Codebase Patterns
 
 ### 2026-11-21 — Keep shared src/components free of their own i18n namespace
@@ -153,6 +158,11 @@ actionable cold.
 **Insight:** `RunStatus` (Findings tab only) fires `onRunDone` from SSE, and the AD8 effect in `PrDetailView` fires on `activeRuns` → empty; when both refetched reviews / history / intent, every run on the Findings tab cost double requests, and Overview never refreshed intent. `RunStatus` only mounts for ids from `usePrActiveRuns`, so the effect is guaranteed to follow `onRunDone`.
 **Rule:** ALWAYS put post-run refreshes in the `PrDetailView` effect and keep `onRunDone` to `invalidateActiveRuns` only — because that effect runs on every tab, while a second refresh path duplicates requests.
 **Evidence:** `PrDetailView.tsx` → AD8 effect; test "FindingsTab's onRunDone only flips active runs; the effect does the single refresh"
+
+### 2026-12-05 — Blast Radius links pin to index_sha, and a degraded index is never "no callers"
+**Insight:** Callers and their lines come from the repo-intel INDEX snapshot (default branch at `last_indexed_sha`), not the PR head, so `githubBlobUrl(repo, pr.head_sha, …)` would point at wrong lines; `index_sha` may also be null (empty `last_indexed_sha`), then no link can be built.
+**Rule:** ALWAYS build caller links with `blast.index_sha` (no sha → plain text) and resolve the card state via `resolveBlastState()` where `degraded:true` always wins over "no callers" — because the sha identifies the tree the lines belong to and an incomplete index proves nothing.
+**Evidence:** `BlastRadiusCard/helpers.ts` → `callerHref()`, `resolveBlastState()` | test `BlastRadiusCard.test.tsx` "degraded … never 'no callers'"
 
 ## Tool & Library Notes
 

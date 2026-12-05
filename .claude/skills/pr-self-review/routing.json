@@ -12,7 +12,7 @@
       "context": ["client/AGENTS.md", "client/INSIGHTS.md"]
     },
     "backend": {
-      "title": "Backend architecture (server/, reviewer-core/)",
+      "title": "Backend architecture (server/, reviewer-core/, mcp/)",
       "sources": {
         "onion-architecture": { "checklist": "§15 Review checklist (+ §11 for reviewer-core)" },
         "fastify-best-practices": { "checklist": "routes, plugins, validation, error handling" },
@@ -20,7 +20,7 @@
         "postgresql-table-design": { "checklist": "Core Rules + Gotchas" },
         "zod": { "checklist": "parse vs safeParse, inference, composition" }
       },
-      "context": ["server/AGENTS.md", "server/INSIGHTS.md", "reviewer-core/AGENTS.md", "reviewer-core/INSIGHTS.md"]
+      "context": ["server/AGENTS.md", "server/INSIGHTS.md", "reviewer-core/AGENTS.md", "reviewer-core/INSIGHTS.md", "mcp/AGENTS.md", "mcp/INSIGHTS.md"]
     },
     "security": {
       "title": "Security (all code)",
@@ -31,7 +31,7 @@
       "context": []
     },
     "performance": {
-      "title": "Performance (server/, reviewer-core/)",
+      "title": "Performance (server/, reviewer-core/, mcp/)",
       "sources": {
         "agent-prompt:performance-reviewer": { "path": "docs/agent-prompts/performance-reviewer.md", "checklist": "What to look for" }
       },
@@ -57,15 +57,19 @@
     { "glob": "server/src/db/schema.ts", "sources": ["postgresql-table-design"] },
     { "glob": "server/src/db/migrations/**", "sources": ["postgresql-table-design"] },
     { "glob": "reviewer-core/src/**", "sources": ["onion-architecture"] },
+    { "glob": "mcp/src/**", "sources": ["onion-architecture"] },
     { "glob": "*/src/vendor/shared/**", "sources": ["zod"] },
     { "glob": "server/src/**/*.ts", "contains": "\\bz\\.(object|enum|union|discriminatedUnion)\\(", "sources": ["zod"] },
     { "glob": "reviewer-core/src/**/*.ts", "contains": "\\bz\\.(object|enum|union|discriminatedUnion)\\(", "sources": ["zod"] },
+    { "glob": "mcp/src/**/*.ts", "contains": "\\bz\\.(object|enum|union|discriminatedUnion)\\(", "sources": ["zod"] },
 
     { "glob": "server/src/**/*.ts", "sources": ["agent-prompt:performance-reviewer"] },
     { "glob": "reviewer-core/src/**/*.ts", "sources": ["agent-prompt:performance-reviewer"] },
+    { "glob": "mcp/src/**/*.ts", "sources": ["agent-prompt:performance-reviewer"] },
 
     { "glob": "server/src/**/*.ts", "sources": ["security", "agent-prompt:security-reviewer"] },
     { "glob": "reviewer-core/src/**/*.ts", "sources": ["security", "agent-prompt:security-reviewer"] },
+    { "glob": "mcp/src/**/*.ts", "sources": ["security", "agent-prompt:security-reviewer"] },
     { "glob": "client/src/**/*.ts", "sources": ["security"] },
     { "glob": "client/src/**/*.tsx", "sources": ["security"] },
     { "glob": "scripts/**", "sources": ["security"] },

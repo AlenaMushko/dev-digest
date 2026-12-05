@@ -45,6 +45,7 @@ vi.mock("@/lib/hooks/reviews", () => ({
     invalidateRunHistory: run.invalidateRunHistory,
   }),
 }));
+vi.mock("@/lib/hooks/repo-intel", () => ({ useReindexRepoIntel: () => ({ start: vi.fn(), isRunning: false }) }));
 vi.mock("@/lib/hooks/intent", () => ({ useInvalidatePrIntent: () => run.invalidateIntent }));
 vi.mock("@/lib/repo-context", () => ({
   useActiveRepo: () => ({ activeRepo: { full_name: "acme/payments-api" } }),
