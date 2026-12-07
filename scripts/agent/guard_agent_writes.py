@@ -9,6 +9,9 @@ Who is guarded (identified by the hook payload's agent_type; the main session an
   planner, architecture-reviewer, plan-verifier : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
                                                   (current run from ~/.claude/agent-runs/CURRENT.json; .md/.json/.jsonl/.txt only);
                                                   Edit/MultiEdit/NotebookEdit/Bash are denied.
+  spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/specs/<feature>/SPEC.md (cross-module) or
+                                                  <repo>/<package>/specs/[<feature>/]SPEC.md (package: server|client|reviewer-core|mcp|e2e);
+                                                  no Bash, NotebookEdit; symlinks denied. PLAN.md and code are never writable.
   researcher                                     : no file tools; Bash only for a read-only allowlist (single command, no pipes,
                                                   redirects, substitution; git subcommand + flag allowlist).
 Exit 2 + stderr = deny. Every decision for a guarded agent is appended to ~/.claude/agent-runs/guard.log.
@@ -29,7 +32,10 @@ from pathlib import Path
 
 WRITERS = {"planner", "architecture-reviewer", "plan-verifier"}
 RESEARCHER = "researcher"
-GUARDED = WRITERS | {RESEARCHER}
+SPEC_CREATOR = "spec-creator"
+GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR}
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SPEC_RX = re.compile(r"^(?:specs/[a-z0-9][a-z0-9._-]*|(?:server|client|reviewer-core|mcp|e2e)/specs(?:/[a-z0-9][a-z0-9._-]*)?)/SPEC\.md$")
 FILE_TOOLS_DENIED = {"Edit", "MultiEdit", "NotebookEdit"}
 ALLOWED_EXT = {".md", ".json", ".jsonl", ".txt"}
 ID_RX = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
@@ -94,6 +100,26 @@ def write_decision(agent_type: str, agent_id: str | None, file_path, home: Path)
             return deny("path is the directory itself")
     if lexical.suffix.lower() not in ALLOWED_EXT:
         return deny(f"only {sorted(ALLOWED_EXT)} files may be written")
+    if os.path.islink(file_path):
+        return deny("target is a symlink")
+    return ALLOW
+
+
+def spec_write_decision(file_path, repo: Path) -> tuple[str, str]:
+    """spec-creator: only <repo>/{<package>/}specs/[<feature>/]SPEC.md (lexical AND real path), never through a symlink."""
+    if not isinstance(file_path, str) or not file_path or "\x00" in file_path:
+        return deny("invalid file_path")
+    if not os.path.isabs(file_path):
+        return deny("absolute path required")
+    root = Path(os.path.realpath(repo))
+    for label, cand in (("lexical", Path(os.path.normpath(file_path))), ("real", Path(os.path.realpath(file_path)))):
+        try:
+            rel = cand.relative_to(root).as_posix()
+        except ValueError:
+            return deny(f"path is outside the repo ({label} check)")
+        if not SPEC_RX.match(rel):
+            return deny("spec-creator may only write specs/<feature>/SPEC.md or <package>/specs/[<feature>/]SPEC.md "
+                        f"(got {rel}; {label} check)")
     if os.path.islink(file_path):
         return deny("target is a symlink")
     return ALLOW
@@ -165,13 +191,19 @@ def bash_decision(cmd, exec_surface=git_exec_surface) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------- dispatch
-def decide(p: dict, home: Path, exec_surface=git_exec_surface) -> tuple[str, str]:
+def decide(p: dict, home: Path, exec_surface=git_exec_surface, repo: Path = REPO_ROOT) -> tuple[str, str]:
     agent_type, agent_id = p.get("agent_type"), p.get("agent_id")
     if not agent_type and not agent_id:
         return ALLOW  # main session
     if agent_type not in GUARDED:
         return ALLOW
     tool, ti = p.get("tool_name"), p.get("tool_input") or {}
+    if agent_type == SPEC_CREATOR:
+        if tool in ("Write", "Edit", "MultiEdit"):
+            return spec_write_decision(ti.get("file_path"), repo)
+        if tool in ("Bash", "NotebookEdit"):
+            return deny(f"{tool} is not allowed for spec-creator")
+        return ALLOW
     if tool in FILE_TOOLS_DENIED:
         return deny(f"{tool} is not allowed for {agent_type}")
     if tool == "Bash":
@@ -197,6 +229,10 @@ def subagent_start(p: dict, home: Path) -> dict | None:
         else:
             msg = "No valid current run: you may NOT write files. Return your complete report in the final message with status PARTIAL if needed."
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": msg}}
+    if t == SPEC_CREATOR:
+        return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
+                "You may write ONLY specs/<feature>/SPEC.md (cross-module, 2+ modules) or <package>/specs/[<feature>/]SPEC.md (one module; Write/Edit/MultiEdit, absolute path). "
+                "No PLAN.md, no code, no Bash. Ask the user via AskUserQuestion before drafting."}}
     if t == RESEARCHER:
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
                 "You may not write files. Bash is limited to one read-only command (git log/show/blame/diff/ls-files/..., rg, grep, ls, wc, head, tail, cat) with no pipes, redirects or substitution. Return a structured report."}}

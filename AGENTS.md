@@ -21,18 +21,19 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
 | `reviewer-core/` | pure review engine (diff → prompt → LLM → findings) | `reviewer-core/AGENTS.md` |
 | `mcp/` | local stdio MCP server over the API (5 tools; `.mcp.json` → `devdigest`) | `mcp/AGENTS.md` |
 | `e2e/` | deterministic browser flows | `e2e/AGENTS.md` |
+| `specs/` | cross-module specs (2+ modules); one-module specs stay in `<package>/specs/` | `specs/README.md` |
 | `docs/agent-prompts/` | built-in reviewer system prompts | — |
 | `.github/workflows/` | one CI workflow per suite, path-filtered | `TESTING.md` |
 
 ## Docs layout (same in every package)
 - `README.md` — what it is, diagrams, route / API map
 - `docs/` — deeper design notes
-- `specs/` — feature specs for roadmap milestones
+- `specs/` — feature specs for roadmap milestones (only for that package; specs touching 2+ packages go to root `specs/`, never duplicated)
 - `INSIGHTS.md` — lessons learned, append-only
 
 ## Read when
 - Starting any task in a package → read `<package>/AGENTS.md` first
-- Implementing a roadmap feature → read its spec in `<package>/specs/` and
+- Implementing a roadmap feature → read its spec in `specs/` (cross-module) or `<package>/specs/` and
   `README.md` §Roadmap
 - Writing, renaming or moving tests → read `TESTING.md`
 - Before changing non-trivial code in a package → read `<package>/INSIGHTS.md`

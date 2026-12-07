@@ -255,3 +255,45 @@ def test_cli_exit_codes(env, monkeypatch):
     assert g.main() == 0  # malformed payload never bricks the main session
     log = (env["home"] / ".claude" / "agent-runs" / "guard.log").read_text().splitlines()
     assert any(json.loads(l)["verdict"] == "deny" for l in log) and any(json.loads(l)["verdict"] == "allow" for l in log)
+
+
+# ---------------------------------------------------------------- spec-creator
+@pytest.fixture()
+def repo(tmp_path):
+    r = tmp_path / "repo"
+    for d in ("specs/m9-x", "docs/specs/old", "client/specs/f1", "server/src", "mcp/specs"):
+        (r / d).mkdir(parents=True)
+    return r
+
+
+def S(path, tool="Write"):
+    return {"agent_type": "spec-creator", "agent_id": "agentSPEC001", "tool_name": tool, "tool_input": {"file_path": str(path)}}
+
+
+@pytest.mark.parametrize("rel", ["specs/m9-x/SPEC.md", "client/specs/f1/SPEC.md", "mcp/specs/SPEC.md", "server/specs/new-feat/SPEC.md"])
+@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
+def test_spec_creator_spec_allowed(env, repo, rel, tool):
+    assert g.decide(S(repo / rel, tool), env["home"], NO_EXEC, repo)[0] == "allow"
+
+
+@pytest.mark.parametrize("rel", ["specs/m9-x/PLAN.md", "docs/specs/old/SPEC.md", "server/src/a.ts", "client/specs/f1/notes.md", "README.md",
+                                 "specs/a/b/SPEC.md", "../outside/SPEC.md", "specs/m9-x/../../server/src/a.ts",
+                                 ".claude/agents/implementation-planner.md", "specs/SPEC.md"])
+def test_spec_creator_everything_else_denied(env, repo, rel):
+    assert g.decide(S(repo / rel), env["home"], NO_EXEC, repo)[0] == "deny"
+
+
+def test_spec_creator_symlink_denied(env, repo):
+    (repo / "server" / "src" / "a.ts").write_text("x")
+    (repo / "client/specs/f1/SPEC.md").symlink_to(repo / "server/src/a.ts")
+    assert g.decide(S(repo / "client/specs/f1/SPEC.md"), env["home"], NO_EXEC, repo)[0] == "deny"
+
+
+@pytest.mark.parametrize("tool", ["Bash", "NotebookEdit"])
+def test_spec_creator_no_bash_or_notebook(env, repo, tool):
+    p = {"agent_type": "spec-creator", "agent_id": "agentSPEC001", "tool_name": tool, "tool_input": {"command": "ls"}}
+    assert g.decide(p, env["home"], NO_EXEC, repo)[0] == "deny"
+
+
+def test_spec_creator_relative_path_denied(env, repo):
+    assert g.decide(S("specs/m9-x/SPEC.md"), env["home"], NO_EXEC, repo)[0] == "deny"
