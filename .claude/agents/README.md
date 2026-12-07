@@ -12,7 +12,7 @@
 | Агент | Відповідальність | Модель | Інструменти | Заборонено | Ліміт ходів |
 |---|---|---|---|---|---|
 | [`planner`](planner.md) | Перетворює запит/spec на хвильовий план задач | `opus`, effort `high` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Write (Write — лише після погодження й живої перевірки hook-а), Agent | 40 |
-| [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
+| [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`, `mcp/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist через hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | не задано |
 | [`test-writer`](test-writer.md) | Пише або розширює тести для **однієї** цілі в одному треку (ui / backend); production-код не змінює | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
@@ -60,7 +60,7 @@ plan-verifier запускається між хвилями, ніколи па�
 
 ### implementer-backend / implementer-ui
 - **Відповідальність:** рівно **одна** задача з затвердженого плану. Тест → реалізація → verify → фінальний регресійний прогін. Не планує, не комітить, не пушить.
-- **Відмінності:** backend працює в `server/` і `reviewer-core/` (pnpm / npm, міграції, контракти у хвилі 0); UI — у `client/` (pnpm, додатково `lint`; спільні точки `messages/**`, `keys.ts`, `nav.ts` — тільки якщо задача ними володіє).
+- **Відмінності:** backend працює в `server/`, `reviewer-core/` і `mcp/` (pnpm / npm, міграції, контракти у хвилі 0); UI — у `client/` (pnpm, додатково `lint`; спільні точки `messages/**`, `keys.ts`, `nav.ts` — тільки якщо задача ними володіє).
 - **Дозволи:** запис лише у **Files owned**. Git-запис, інсталяції, `.env`/конфіги, субагенти — заборонені. Обмеження на Bash — **на рівні промпту**, hook-ів немає.
 - **Вхід (обовʼязково в промпті):** ID задачі, goal, Files owned, read-only context, interfaces, steps, skills, acceptance, verify. Немає Files owned / Acceptance / Verify → `NEEDS_CONTEXT`.
 - **Вихід:** короткий звіт зі статусом `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`: змінені файли, застосовані insights, результати verify, `Decisions under ambiguity`, відхилення від плану, пропозиції для `INSIGHTS.md` (самі `INSIGHTS.md` не пишуть). UI додає `Where to check` (URL).

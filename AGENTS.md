@@ -4,7 +4,7 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
 `package.json` + lockfile — run commands from inside the package dir.
 
 ## Stack
-- Node ≥22 · pnpm ≥10 (`server`, `client`) · **npm** (`reviewer-core`, `e2e`)
+- Node ≥22 · pnpm ≥10 (`server`, `client`) · **npm** (`reviewer-core`, `e2e`, `mcp`)
 - server: Fastify 5 · Drizzle 0.45 · Postgres + pgvector · Zod 3
 - client: Next.js 15 (App Router) · React 19 · TanStack Query 5 · next-intl · Tailwind 4
 - tests: vitest 2 everywhere; browser e2e via agent-browser
@@ -19,6 +19,7 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
 | `server/` | Fastify API, DB, repo-intel indexer | `server/AGENTS.md` |
 | `client/` | Next.js studio (UI) | `client/AGENTS.md` |
 | `reviewer-core/` | pure review engine (diff → prompt → LLM → findings) | `reviewer-core/AGENTS.md` |
+| `mcp/` | local stdio MCP server over the API (5 tools; `.mcp.json` → `devdigest`) | `mcp/AGENTS.md` |
 | `e2e/` | deterministic browser flows | `e2e/AGENTS.md` |
 | `docs/agent-prompts/` | built-in reviewer system prompts | — |
 | `.github/workflows/` | one CI workflow per suite, path-filtered | `TESTING.md` |
@@ -47,6 +48,7 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
   reviewer-core) and `client/src/vendor/shared`. They must stay byte-identical —
   when you change a contract, update both; `scripts/check-contracts.sh`
   (CI: `contracts.yml`) fails on drift.
+- `mcp/` talks to the API over loopback HTTP only (types-only import of `@devdigest/shared`); a contract change can break its typecheck, which is the intended drift signal.
 - `reviewer-core` is consumed as **TS source** via tsconfig path alias, never built.
   Editing it also triggers server CI.
 

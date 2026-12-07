@@ -94,6 +94,13 @@ class RoutingTest(RepoCase):
         self.assertIn("drizzle-orm-patterns", plan["groups"]["backend"]["sources"])
         self.assertNotIn("zod", plan["groups"]["backend"]["sources"])
 
+    def test_mcp_file_goes_to_backend_security_performance(self):
+        self.repo.write("mcp/src/tools/list-agents.ts", "const S = z.object({ a: z.string() });\n")
+        plan = self.repo.plan()
+        self.assertEqual(set(plan["groups"]), {"backend", "security", "performance"})
+        self.assertEqual({"onion-architecture", "zod"}, set(plan["groups"]["backend"]["sources"]))
+        self.assertEqual(plan["packages"], ["mcp"])
+
     def test_zod_route_triggers_on_content(self):
         self.repo.write("server/src/modules/pulls/schema.ts", "const S = z.object({ a: z.string() });\n")
         self.assertIn("zod", self.repo.plan()["groups"]["backend"]["sources"])

@@ -58,6 +58,7 @@ wrap-up at **5 entries** and keep the highest-ranked:
 | `e2e/**` (browser flows, agent-browser) | `e2e/INSIGHTS.md` |
 | CI workflow / `scripts/` / docker | the package whose suite or runtime it affects |
 | Cross-package (e.g. Zod contracts in both copies) | **each** affected package, one entry each, naming the other |
+| Process / workflow, research, planning, AI agents & tools, token & context cost, review habits (not tied to one package) | root `INSIGHTS.md` |
 
 Route by **where the next agent will be working when it needs the lesson**,
 not by where you were editing. If a file is missing, create it from
