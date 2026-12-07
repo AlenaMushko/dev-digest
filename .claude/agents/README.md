@@ -19,7 +19,7 @@
 | [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Skill | Bash, Write (див. вище), Edit, MultiEdit, NotebookEdit, Agent | 40 |
 | [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob | Bash, Write (див. вище), Edit, MultiEdit, NotebookEdit, Skill, Agent | 50 |
 | [`doc-writer`](doc-writer.md) | Пише й оновлює документацію з mermaid-діаграмами у правильному місці | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
-| [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `SPEC.md` (EARS) у `specs/` (2+ модулі) або `<package>/specs/` перед плануванням | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `**/specs/**/SPEC.md`, hook) | 50 |
+| [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `spec/SPEC.md` (EARS) у теці фічі `specs/F###-slug/` (2+ модулі) або `<package>/specs/F###-slug/`; у фонових subagent-ів може не бути `AskUserQuestion` → питання повертає головній сесії | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/spec/SPEC.md` теки, прив'язаної до run; approved spec незмінний, hook) | 50 |
 
 ## Потік роботи
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run bookkeeping for the agent workflow (deterministic, no LLM).
 
-  run.py new --feature NAME [--plan PATH] [--rule "text"]...   create a run (run ID, dirs, env.json, brief.md) and make it CURRENT
+  run.py new --feature NAME [--feature-dir DIR] [--plan PATH] [--rule "text"]...   create a run (run ID, dirs, env.json, brief.md) and make it CURRENT
   run.py register --agent-id ID --label L --role R [--wave W] [--task T]... [--purpose P] [--status S]   append to the manifest
   run.py current                                                print the CURRENT run dir (exit 1 if none)
 
@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import envcheck  # noqa: E402
+import specs  # noqa: E402
 
 PLANS = Path.home() / ".claude" / "plans"
 POINTER = Path.home() / ".claude" / "agent-runs" / "CURRENT.json"
@@ -41,7 +42,7 @@ def current_run() -> dict | None:
         return None
 
 
-def render_brief(run_id: str, feature: str, plan: str, run_dir: Path, env: dict, rules: list[str]) -> str:
+def render_brief(run_id: str, feature: str, plan: str, run_dir: Path, env: dict, rules: list[str], feature_dir: str | None = None) -> str:
     r = env["resolved"]
     lines = [
         f"# Iteration brief — {feature} — run {run_id}",
@@ -50,6 +51,8 @@ def render_brief(run_id: str, feature: str, plan: str, run_dir: Path, env: dict,
         "",
         f"- Plan: `{plan}` (refer to sections as `plan#T3`; do not ask for the spec to be repeated)",
         f"- Run dir: `{run_dir}`",
+        f"- Feature dir: `{feature_dir}` (spec: `{specs.spec_rel(feature_dir)}`, plan: `{specs.plan_rel(feature_dir)}`; the write guard allows spec/plan writers ONLY there)" if feature_dir
+        else "- Feature dir: none bound (spec/plan writers are denied until `run.py new --feature-dir <dir>`)",
         f"- Your artifact dir (if your role may write): `{run_dir}/artifacts/<agent_type>/<agent_id>/` — you are told the exact path at start; write nowhere else",
         "",
         "## Environment (resolved at run creation from project config)",
@@ -65,6 +68,9 @@ def render_brief(run_id: str, feature: str, plan: str, run_dir: Path, env: dict,
 
 
 def cmd_new(a) -> int:
+    if a.feature_dir is not None and not specs.valid_feature_dir(a.feature_dir):
+        print(f"invalid --feature-dir {a.feature_dir!r}: expected specs/F001-slug[/F001-01-slug] or <package>/specs/F001-slug[/...]", file=sys.stderr)
+        return 1
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
     run_dir = PLANS / a.feature / "runs" / run_id
     for s in ("artifacts", "snapshots", "checks"):
@@ -73,8 +79,8 @@ def cmd_new(a) -> int:
     _atomic_write(run_dir / "env.json", json.dumps(env, indent=2) + "\n")
     _atomic_write(run_dir / "manifest.jsonl", "")
     plan = a.plan or str(PLANS / f"{a.feature}-plan.md")
-    _atomic_write(run_dir / "brief.md", render_brief(run_id, a.feature, plan, run_dir, env, a.rule or []))
-    _atomic_write(POINTER, json.dumps({"run_id": run_id, "feature": a.feature, "run_dir": str(run_dir)}) + "\n")
+    _atomic_write(run_dir / "brief.md", render_brief(run_id, a.feature, plan, run_dir, env, a.rule or [], a.feature_dir))
+    _atomic_write(POINTER, json.dumps({"run_id": run_id, "feature": a.feature, "run_dir": str(run_dir), "feature_dir": a.feature_dir}) + "\n")
     print(run_dir)
     if not env["ok"]:
         print("WARNING: environment preflight NOT OK:", "; ".join(env["problems"]), file=sys.stderr)
@@ -108,6 +114,7 @@ def main() -> int:
     n = sub.add_parser("new")
     n.add_argument("--feature", required=True)
     n.add_argument("--plan")
+    n.add_argument("--feature-dir", help="repo-relative feature dir the spec/plan writers are bound to (see specs.py next)")
     n.add_argument("--rule", action="append")
     r = sub.add_parser("register")
     r.add_argument("--agent-id", required=True)
