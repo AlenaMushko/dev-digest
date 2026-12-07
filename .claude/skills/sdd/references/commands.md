@@ -21,9 +21,13 @@ Scripts that take `--run-dir` default to the CURRENT run; pass it explicitly aft
 | snapshot diff | `python3 $S/snapshot.py diff --from <A\|HEAD> --to <B>` | change manifest + patch |
 | stored state id | `python3 $S/snapshot.py state --label <l>` | |
 | verify | `python3 $S/verify.py run --label <l> [--base HEAD\|<label>] [--packages server,client] [--checks typecheck,unit,lint,contracts,integration] [--no-reuse]` | 0 PASS · 1 FAIL · 2 INCOMPLETE · 3 BLOCKED_ENV. Adds `locked` automatically |
+| approval evidence | `{ specs.py verify <SPEC>; specs.py verify <PLAN>; echo "state_id: $(snapshot.py state --label final)"; } > <run-dir>/checks/approval.txt` | before the final reviewers; plan-verifier reads it |
 | acceptance | `python3 $S/acceptance.py run --plan <PLAN.md> --section T3 --section T4 --label <l> --checks-label <verify label>` | statuses PASS/FAIL/SEMANTIC/BLOCKED_ENV/ERROR/SKIPPED |
 | record arch verdict | `python3 $S/evidence.py record-arch --manifest <change manifest json> --verdict PASS\|PASS_WITH_WARNINGS\|BLOCK` | lets pr-self-review skip repeated onion/frontend checks |
 | metrics | `python3 $S/metrics.py …` | optional, at the end |
 
 Labels used by this skill: `baseline`, `wave0`, `wave<N>`, `final`, `fix<R>` (R = round), `resume<K>`.
 Anything exit ≠ 0 is a stop condition for the phase; report the command, exit code and the last lines of its log.
+
+Final gate: run `verify run --label final --no-reuse` WITHOUT `--base` (a `--base` run with 0 changed files records nothing under the label), then `--checks contracts` explicitly.
+A test named only `NFR-n` fails `red_check.py` (`TAG_RX` accepts `AC-n` only): ask the user before extending it, never smuggle an AC id into the name.

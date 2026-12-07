@@ -32,6 +32,11 @@ actionable cold.
 **Rule:** ALWAYS prefer a script (`plan_lint.py`, `evidence.py`) over an LLM agent for checkable gates and reuse PASS/FAIL results only for the same state id and command, because it cuts duplicate runs and tokens without weakening fail-closed behaviour (BLOCK/SKIPPED are never reused).
 **Evidence:** `scripts/agent/plan_lint.py`; `scripts/agent/evidence.py` → `reusable_check()`
 
+### 2026-12-07 — Store spec/plan approval evidence before the final gate or plan-verifier returns UNVERIFIED
+**Insight:** plan-verifier has no shell and reads `<run>/checks/approval.txt`; the /sdd skill did not write it, so G.approval came back UNVERIFIED although both approvals were intact. Writing the `specs.py verify` output of SPEC and PLAN plus the final state id there, then asking plan-verifier to re-check only that item, closed it in one cheap round.
+**Rule:** ALWAYS store `specs.py verify` output for SPEC and PLAN in `checks/approval.txt` right before launching the two final reviewers, because without it G.approval can never be PASS.
+**Evidence:** `.claude/agents/plan-verifier.md` → "G.approval evidence"; `.claude/skills/sdd/SKILL.md` → phase 6
+
 ## What Doesn't Work
 
 ### 2026-12-04 — Verify research claims against primary sources
@@ -84,6 +89,11 @@ actionable cold.
 **Rule:** NEVER assert stub-state text in typed acceptance; use `file: ... exists` plus typecheck, because the RED check proves the stub and `plan_lint.py` now rejects the pattern.
 **Evidence:** `scripts/agent/plan_lint.py` → stub grep check; test `test_stub_state_grep_is_rejected_but_expect_zero_is_fine`
 
+### 2026-12-07 — Never trust an agent's report about invisible characters; read the file
+**Insight:** The test-writer reported that the AC-7 NBSP was written as the escape ` `, but the locked file held a literal U+00A0 (renders as a plain space, so a formatter could silently turn it into U+0020). The report and the file disagreed and the red_check passed either way.
+**Rule:** ALWAYS check a task that depends on special characters with a unicode-aware read of the file (`python3 -I -c "…count(chr(0xa0))"`, and match escapes case-insensitively: it was ` `) before locking, because agent summaries and terminal rendering both hide the difference.
+**Evidence:** `reviewer-core/test/slugify.test.ts` → test "AC-7 treats U+00A0 (NBSP) as whitespace"; `scripts/agent/lock_tests.py lock --relock --by-user`
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -107,6 +117,11 @@ actionable cold.
 **Insight:** a PreToolUse/SubagentStart hook that crashes or exits with any code other than 2 is non-blocking (fail-open), and edits to `.claude/agents/*.md` frontmatter (tools, hooks) are not seen by already-running sessions, so a new tool set or guard cannot be live-probed until restart.
 **Rule:** ALWAYS pair a guard hook with an independent integrity check (sha256 record outside the repo) and unit-test the guard logic, because the hook alone fails open and live probes need a session restart.
 **Evidence:** `scripts/agent/guard_agent_writes.py` → `confined_write_decision()`; `scripts/agent/specs.py` → `verify()`
+
+### 2026-12-07 — red_check accepts only AC-n tags; verify with --base and no changed files stores nothing
+**Insight:** `red_check.py` marks a test untagged unless its name matches `\bAC-\d+\b`, so an NFR test named "NFR-3 …" fails the RED gate; naming it "NFR-3 … AC-3 …" passes but makes the `-t 'AC-3'` acceptance selector also run the timing test. Separately, `verify.py run --label final --base wave1` with 0 changed files reuses results without recording typecheck/unit under `final`, so `acceptance.py --checks-label final` reports SKIPPED; `contracts` and `locked` are not part of the default set for an unchanged tree.
+**Rule:** ALWAYS run the final gate as `verify.py run --label final --no-reuse` (no `--base`) plus an explicit `--checks contracts`, because only a full run records every check under the label; and extend `TAG_RX` with `NFR-\d+` instead of putting an AC id into an NFR test name, because the AC gate would otherwise depend on timing.
+**Evidence:** `scripts/agent/red_check.py` → `TAG_RX`; `scripts/agent/verify.py run --label final --no-reuse`; run `20261207-194308-9e9a` (F001 slugify)
 
 ## Recurring Errors & Fixes
 

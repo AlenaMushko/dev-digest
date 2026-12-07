@@ -77,7 +77,10 @@ Follow `waves.md`: non-overlapping Files owned, one wave at a time, `snapshot �
 (G5), same-failure-twice ⇒ stop. Register every agent with `run.py register`.
 
 ### 6 Final gate
-`snapshot take --label final` → `verify run --label final` (full) → `acceptance run` for all sections → then **in
+`snapshot take --label final` → `verify run --label final --no-reuse` (full: **no `--base`**, else results are not
+recorded under `final` and acceptance is SKIPPED) + `verify run --label final --checks contracts --no-reuse` →
+`acceptance run` for all sections → store `specs.py verify` output of SPEC and PLAN plus the state id in
+`<run-dir>/checks/approval.txt` (plan-verifier has no shell; without it G.approval is UNVERIFIED) → then **in
 parallel** `architecture-reviewer` (mode diff) and `plan-verifier` on that one state id, each told not to read the
 other's artifacts. Record the arch verdict with `evidence.py record-arch`. G6.
 
