@@ -27,6 +27,11 @@ actionable cold.
 **Rule:** ALWAYS reuse existing findings and validate only the affected areas unless a broader check is justified — because re-running everything costs tokens and time without new information.
 **Evidence:** user correction during MCP work (2026-12-04)
 
+### 2026-12-07 — Replace a gate agent with a deterministic script and reuse runner evidence by state id
+**Insight:** a pre-implementation plan-verifier agent re-read the same files and re-ran checks the runner already had; the same checks were also repeated by reviewers and pr-self-review.
+**Rule:** ALWAYS prefer a script (`plan_lint.py`, `evidence.py`) over an LLM agent for checkable gates and reuse PASS/FAIL results only for the same state id and command, because it cuts duplicate runs and tokens without weakening fail-closed behaviour (BLOCK/SKIPPED are never reused).
+**Evidence:** `scripts/agent/plan_lint.py`; `scripts/agent/evidence.py` → `reusable_check()`
+
 ## What Doesn't Work
 
 ### 2026-12-04 — Verify research claims against primary sources
@@ -64,6 +69,11 @@ actionable cold.
 **Rule:** ALWAYS define the time budget of a tool call as one absolute deadline at the top and thread it into every phase — because per-phase timers add up and the verifier only sees the sum when a test asserts it.
 **Evidence:** `mcp/src/core/launch.ts`, `mcp/src/tools/run-agent.ts` → `deadlineAt`
 
+### 2026-12-07 — Do not let agent docs duplicate the agent files
+**Insight:** `.claude/agents/README.md` repeated every agent's contract and drifted from the agent files (doc-writer still listed `specs/<feature>/{SPEC,PLAN}.md` as writable after the hook denied it).
+**Rule:** NEVER restate an agent's contract outside its own file; keep README as an index and CONTEXT.md as the single gate table, because duplicates silently contradict the hook-enforced behaviour.
+**Evidence:** `.claude/agents/doc-writer.md` (Files table); `.claude/agents/CONTEXT.md` §8
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -82,6 +92,11 @@ actionable cold.
 **Evidence:** `mcp/src/core/schemas.ts` → `nullableAnyOf` | `mcp/test/output-schema-portability.test.ts`
 
 ## Tool & Library Notes
+
+### 2026-12-07 — Claude Code hook: only exit 2 denies; agent definitions are cached per session
+**Insight:** a PreToolUse/SubagentStart hook that crashes or exits with any code other than 2 is non-blocking (fail-open), and edits to `.claude/agents/*.md` frontmatter (tools, hooks) are not seen by already-running sessions, so a new tool set or guard cannot be live-probed until restart.
+**Rule:** ALWAYS pair a guard hook with an independent integrity check (sha256 record outside the repo) and unit-test the guard logic, because the hook alone fails open and live probes need a session restart.
+**Evidence:** `scripts/agent/guard_agent_writes.py` → `confined_write_decision()`; `scripts/agent/specs.py` → `verify()`
 
 ## Recurring Errors & Fixes
 

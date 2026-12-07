@@ -54,53 +54,18 @@ plan-verifier запускається між хвилями, ніколи па�
 
 ## Агенти
 
-### implementation-planner (Implementation Planner)
-- **Відповідальність:** approved spec → `<feature-dir>/plan/PLAN.md`. Перевіряє spec на прогалини, обирає plan mode (lite / standard) і execution mode (single-agent за замовчуванням; multi лише за критеріями a–c у промпті), вирішує, чи потрібне arch-review плану. Код і spec не змінює. Правила й формат плану — у [`implementation-planner.md`](implementation-planner.md).
-- **Вхід:** feature dir (з `scripts/agent/specs.py next`, прив'язана до run через `run.py new --feature-dir`) і approved SPEC (`specs.py approve`).
-- **Вихід:** файл `plan/PLAN.md` (`Status: draft`; користувач затверджує через головну сесію) + компактний RESULT. ID вимог — `AC-n` зі spec, без перенумерації.
-- **Споживач:** головна сесія → `test-writer` (locked acceptance-тести) → `implementer-*`.
+Повний контракт кожного агента (вхід, вихід, права, правила) — **лише у його файлі** `.claude/agents/<name>.md`; тут не дублюється.
 
-### implementer-backend / implementer-ui
-- **Відповідальність:** рівно **одна** задача з затвердженого плану. Locked acceptance-тести — лише читання (hook), власні unit-тести вільні; inner TDD → реалізація → цільові перевірки (typecheck + файли задачі) → один необов'язковий refactor-прохід. Повний suite не запускає (це gate, runner). Skills — лише з поля `Skills` задачі та за тригерами файлів. Не планує, не комітить, не пушить.
-- **Відмінності:** backend працює в `server/`, `reviewer-core/` і `mcp/` (pnpm / npm, міграції, контракти у хвилі 0); UI — у `client/` (pnpm, додатково `lint`; спільні точки `messages/**`, `keys.ts`, `nav.ts` — тільки якщо задача ними володіє).
-- **Дозволи:** запис лише у **Files owned** (prompt-рівень; власник перевіряється за diff). Hook блокує запис у locked-тести, `~/.claude/**`, `.claude/**`, `scripts/agent/**`, `.git/**`, а Bash — лише команди, що називають цей стан (не sandbox; незалежний контроль — sha256 у `lock_tests.py verify`). Git-запис, інсталяції, `.env`/конфіги, субагенти — заборонені промптом.
-- **Вхід (обовʼязково в промпті):** ID задачі, goal, Files owned, read-only context, interfaces, steps, skills, acceptance, verify. Немає Files owned / Acceptance / Verify → `NEEDS_CONTEXT`.
-- **Вихід:** короткий звіт зі статусом `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`: змінені файли, застосовані insights, результати verify, `Decisions under ambiguity`, відхилення від плану, пропозиції для `INSIGHTS.md` (самі `INSIGHTS.md` не пишуть). UI додає `Where to check` (URL).
-- **Артефакти на диску:** лише файли з Files owned.
-
-### researcher
-- **Відповідальність:** відповідає на питання про репозиторій (де/як/чому реалізовано) або зовнішній світ (docs, changelog, стандарти). Нічого не змінює.
-- **Дозволи:** читання, `Bash` лише для read-only команд (`ls`, `grep`, `git log/show/blame/diff`, `jq`…; обмеження — на рівні промпту), `WebSearch`/`WebFetch`. Skills і субагенти заборонені. У зовнішніх запитах не використовує імʼя користувача, email, назву репо чи приватний код.
-- **Вхід:** конкретне питання. Якщо питання розмите — спочатку **interview mode**: через `AskUserQuestion`, а як субагент — повертає блок `Need clarification before research` із запитаннями й дефолтом.
-- **Вихід:** структурований звіт (текст). Тип A — `Repo research`, тип B — `External research`, змішаний — один звіт із двома блоками доказів. Завжди: TL;DR, conclusions з confidence і evidence (`file:line` / URL), `Not found / unverified`.
-
-### test-writer
-- **Відповідальність:** тести для одної цілі в одному треку (`ui` або `backend`), режими `acceptance` (RED до реалізації з approved SPEC; перевірка `red_check.py`; далі `lock_tests.py lock` у головній сесії), `cover` (додати тести) і `red` (закріпити баг падаючим тестом). Production-код не змінює; повний suite не запускає.
-- **Дозволи:** запис лише у **Files owned** (тестові файли й тестові хелпери). Спільні точки (`vitest.config.ts`, `package.json`, `client/messages/**`) заборонені. Git-запис, інсталяції, субагенти — заборонені. Обмеження на Bash — на рівні промпту.
-- **Вхід:** scope (ID задачі або шляхи), track, mode, поведінки для покриття, Files owned, verify. Немає Files owned / track / verify → `NEEDS_CONTEXT`.
-- **Вихід:** звіт зі статусом `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`: таблиця доданих тестів, `Not covered`, verify, `Bug evidence` (лише `BUG_FOUND`).
-- **Споживач:** головна сесія (після implementer-а або перед виправленням багу).
-
-### architecture-reviewer
-- **Відповідальність:** перевіряє межі onion у `server/` і `reviewer-core/`, frontend-architecture у `client/`, байт-ідентичність контрактів. Нічого не змінює.
-- **Дозволи:** лише читання, **без Bash** (frontmatter і hook). Факти (diff, manifest, результат `contracts`) читає зі збережених артефактів runner-а. `Skill` — лише `onion-architecture` / `frontend-architecture`.
-- **Вхід:** `mode` (`diff` за замовчуванням, `paths` або `plan` — лише для планів з `Arch plan review: required`), base ref (за замовчуванням `main`), опційно задачі з Files owned. Нечіткий scope → блок `Need clarification`; git недоступний → блок `Blocked`.
-- **Вихід:** `BLOCK | PASS_WITH_WARNINGS | PASS`; таблиця Findings (`CRITICAL | WARNING | SUGGESTION`, `verified`, `file:line`), окремо Legacy, Checks run, Not checked.
-- **Споживач:** головна сесія (перед `pr-self-review`).
-
-### plan-verifier
-- **Відповідальність:** звіряє готовий код із затвердженим планом і вимогами spec: Files owned, Acceptance, Interfaces, Verify, global constraints, non-goals, кожен AC/EC → його locked-тест. Механічні пункти беруть результат скриптів; сам агент оцінює `semantic`, `risk: high` і змістовність тестів. Не оцінює якість і не виправляє.
-- **Дозволи:** лише читання, **без Bash** (frontmatter і hook); результати перевірок бере зі збережених артефактів runner-а. `Skill` заборонено навмисно.
-- **Вхід:** `plan/PLAN.md`, `spec/SPEC.md`, збережені результати runner-а для state id (checks, acceptance, manifest/patch, `specs.py verify`); звіти implementer-ів — лише як твердження. Запускається **один раз** на фінальному стані (далі лише змінені пункти).
-- **Вихід:** `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; матриця PASS / PARTIAL / FAIL / UNVERIFIED з доказами, Verify commands run, Requirements coverage, Scope check.
-- **Споживач:** головна сесія (між хвилями або перед PR).
-
-### doc-writer
-- **Відповідальність:** перетворює готову роботу, плани й spec на документацію з mermaid-діаграмами у правильному файлі й розділі. Код не змінює.
-- **Дозволи:** запис лише у **Files owned**; без `Bash`. Не пише `INSIGHTS.md`, `AGENTS.md`/`CLAUDE.md`, `docs/agent-prompts/**`, `.claude/**` (виняток — цей README, якщо він у Files owned).
-- **Вхід:** що документувати, матеріали (diff stat, звіти, spec), тип документа, Files owned. Немає Files owned → `NEEDS_CONTEXT`.
-- **Вихід:** звіт зі статусом `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`: змінені файли й розділи, діаграми (не відрендерені), claims → evidence, перевірені посилання, кандидати в `INSIGHTS.md`.
-- **Споживач:** головна сесія (фінальна хвиля).
+| Агент | Роль | Пише | Споживач |
+|---|---|---|---|
+| `spec-creator` | інтерв'ю + аналіз дизайнів → `spec/SPEC.md` (EARS, AC-id) | один файл у теці фічі run-у | користувач затверджує (`specs.py approve`) |
+| `researcher` | факти про репо / зовнішній світ | нічого (лише звіт) | planner, головна сесія |
+| `implementation-planner` | approved spec → `plan/PLAN.md` (lite/standard, single/multi-agent, typed acceptance) | один файл у теці фічі | `plan_lint.py`, користувач |
+| `test-writer` | locked acceptance-тести (RED) до реалізації; `cover`/`red` пізніше | лише тести (Files owned) | `lock_tests.py`, implementer |
+| `implementer-backend` / `implementer-ui` | рівно одна задача плану; locked-тести лише читання | лише Files owned | runner, ревʼюери |
+| `architecture-reviewer` | межі шарів, контракти; режими `diff` / `paths` / `plan` | артефакт run-у | головна сесія, pr-self-review (повторно використовує вердикт) |
+| `plan-verifier` | один раз на фінальному gate: AC → locked-тест → докази runner-а | артефакт run-у | головна сесія |
+| `doc-writer` | README / docs з mermaid; **ніколи SPEC/PLAN** | лише Files owned | головна сесія |
 
 ## Workflow v2 (оптимізація: однакові перевірки не повторюються, незалежність зберігається)
 
