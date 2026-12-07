@@ -48,7 +48,7 @@ def test_unguarded_agents_untouched(env):
     assert verdict(W("implementer-backend", "/etc/x"), env["home"]) == "allow"
 
 
-@pytest.mark.parametrize("agent", ["implementation-planner", "architecture-reviewer", "plan-verifier"])
+@pytest.mark.parametrize("agent", ["architecture-reviewer", "plan-verifier"])
 def test_write_inside_own_dir_allowed(env, agent):
     p = env["run"] / "artifacts" / agent / "agentAAAA1111" / "plan.md"
     assert verdict(W(agent, p), env["home"]) == "allow"
@@ -57,30 +57,30 @@ def test_write_inside_own_dir_allowed(env, agent):
 
 
 # ------------------------------------------------------------------ writes: denied
-def _own(env, name="r.md", agent="implementation-planner"):
+def _own(env, name="r.md", agent="plan-verifier"):
     return env["run"] / "artifacts" / agent / "agentAAAA1111" / name
 
 
 def test_source_code_denied(env):
-    assert verdict(W("implementation-planner", "/Users/olena/Desktop/AI/dev-digest/server/src/app.ts"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", "/Users/olena/Desktop/AI/dev-digest/server/src/app.ts"), env["home"]) == "deny"
 
 
 def test_agent_config_denied(env):
-    assert verdict(W("implementation-planner", "/Users/olena/Desktop/AI/dev-digest/.claude/agents/implementation-planner.md"), env["home"]) == "deny"
-    assert verdict(W("implementation-planner", "/Users/olena/Desktop/AI/dev-digest/.claude/settings.json"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", "/Users/olena/Desktop/AI/dev-digest/.claude/agents/implementation-planner.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", "/Users/olena/Desktop/AI/dev-digest/.claude/settings.json"), env["home"]) == "deny"
 
 
 def test_approved_plan_denied(env):
-    assert verdict(W("implementation-planner", env["home"] / ".claude" / "plans" / "feat-plan.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", env["home"] / ".claude" / "plans" / "feat-plan.md"), env["home"]) == "deny"
 
 
 def test_run_files_denied(env):
     for name in ("brief.md", "manifest.jsonl", "env.json"):
-        assert verdict(W("implementation-planner", env["run"] / name), env["home"]) == "deny"
+        assert verdict(W("plan-verifier", env["run"] / name), env["home"]) == "deny"
 
 
 def test_other_agent_types_artifacts_denied(env):
-    assert verdict(W("implementation-planner", env["run"] / "artifacts" / "architecture-reviewer" / "agentAAAA1111" / "x.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", env["run"] / "artifacts" / "architecture-reviewer" / "agentAAAA1111" / "x.md"), env["home"]) == "deny"
 
 
 def test_other_agent_id_same_type_denied(env):
@@ -89,76 +89,76 @@ def test_other_agent_id_same_type_denied(env):
 
 
 def test_traversal_denied(env):
-    assert verdict(W("implementation-planner", str(_own(env)) + "/../../../../brief.md"), env["home"]) == "deny"
-    assert verdict(W("implementation-planner", str(env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111" / ".." / ".." / ".." / "brief.md")), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", str(_own(env)) + "/../../../../brief.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", str(env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111" / ".." / ".." / ".." / "brief.md")), env["home"]) == "deny"
 
 
 def test_dotdot_that_stays_inside_is_fine(env):
-    p = str(env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111" / "sub" / ".." / "ok.md")
-    assert verdict(W("implementation-planner", p), env["home"]) == "allow"
+    p = str(env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111" / "sub" / ".." / "ok.md")
+    assert verdict(W("plan-verifier", p), env["home"]) == "allow"
 
 
 def test_symlinked_subdir_denied(env):
-    d = env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111"
+    d = env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111"
     os.symlink(env["tmp"] / "outside", d / "escape")
-    assert verdict(W("implementation-planner", d / "escape" / "x.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", d / "escape" / "x.md"), env["home"]) == "deny"
 
 
 def test_symlink_then_dotdot_trick_denied(env):
-    d = env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111"
+    d = env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111"
     os.symlink(env["tmp"] / "outside", d / "escape")
     # lexically inside, but the OS resolves 'escape/..' to the parent of the symlink TARGET
-    assert verdict(W("implementation-planner", str(d / "escape" / ".." / "x.md")), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", str(d / "escape" / ".." / "x.md")), env["home"]) == "deny"
 
 
 def test_symlinked_file_denied(env):
-    d = env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111"
+    d = env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111"
     os.symlink(env["tmp"] / "outside" / "t.md", d / "link.md")
-    assert verdict(W("implementation-planner", d / "link.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", d / "link.md"), env["home"]) == "deny"
 
 
 def test_artifact_dir_itself_symlinked_denied(env):
-    d = env["run"] / "artifacts" / "implementation-planner" / "agentCCCC3333"
+    d = env["run"] / "artifacts" / "plan-verifier" / "agentCCCC3333"
     os.symlink(env["tmp"] / "outside", d)
-    assert verdict(W("implementation-planner", d / "x.md", agent_id="agentCCCC3333"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", d / "x.md", agent_id="agentCCCC3333"), env["home"]) == "deny"
 
 
 @pytest.mark.parametrize("name", ["x.py", "x.sh", "x.ts", "x", "x.md.exe"])
 def test_extensions_denied(env, name):
-    assert verdict(W("implementation-planner", _own(env, name)), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", _own(env, name)), env["home"]) == "deny"
 
 
 def test_relative_and_odd_paths_denied(env):
-    assert verdict({"agent_type": "implementation-planner", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {"file_path": "plan.md"}}, env["home"]) == "deny"
-    assert verdict({"agent_type": "implementation-planner", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {}}, env["home"]) == "deny"
-    assert verdict({"agent_type": "implementation-planner", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {"file_path": "/a\x00b.md"}}, env["home"]) == "deny"
-    assert verdict(W("implementation-planner", env["run"] / "artifacts" / "implementation-planner" / "agentAAAA1111"), env["home"]) == "deny"
+    assert verdict({"agent_type": "plan-verifier", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {"file_path": "plan.md"}}, env["home"]) == "deny"
+    assert verdict({"agent_type": "plan-verifier", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {}}, env["home"]) == "deny"
+    assert verdict({"agent_type": "plan-verifier", "agent_id": "agentAAAA1111", "tool_name": "Write", "tool_input": {"file_path": "/a\x00b.md"}}, env["home"]) == "deny"
+    assert verdict(W("plan-verifier", env["run"] / "artifacts" / "plan-verifier" / "agentAAAA1111"), env["home"]) == "deny"
 
 
 def test_bad_agent_id_denied(env):
-    assert verdict(W("implementation-planner", _own(env), agent_id="../../x"), env["home"]) == "deny"
-    assert verdict({"agent_type": "implementation-planner", "tool_name": "Write", "tool_input": {"file_path": str(_own(env))}}, env["home"]) == "deny"
+    assert verdict(W("plan-verifier", _own(env), agent_id="../../x"), env["home"]) == "deny"
+    assert verdict({"agent_type": "plan-verifier", "tool_name": "Write", "tool_input": {"file_path": str(_own(env))}}, env["home"]) == "deny"
 
 
 def test_fail_closed_without_run_pointer(env):
     (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").unlink()
-    assert verdict(W("implementation-planner", _own(env)), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", _own(env)), env["home"]) == "deny"
 
 
 def test_tampered_pointer_outside_plans_denied(env):
     evil = env["tmp"] / "evilrun"
-    (evil / "artifacts" / "implementation-planner" / "agentAAAA1111").mkdir(parents=True)
+    (evil / "artifacts" / "plan-verifier" / "agentAAAA1111").mkdir(parents=True)
     (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").write_text(json.dumps({"run_dir": str(evil)}))
-    assert verdict(W("implementation-planner", evil / "artifacts" / "implementation-planner" / "agentAAAA1111" / "x.md"), env["home"]) == "deny"
+    assert verdict(W("plan-verifier", evil / "artifacts" / "plan-verifier" / "agentAAAA1111" / "x.md"), env["home"]) == "deny"
 
 
 def test_other_file_tools_denied(env):
     for tool in ("Edit", "MultiEdit", "NotebookEdit"):
-        for agent in ("implementation-planner", "architecture-reviewer", "plan-verifier", "researcher"):
+        for agent in ("architecture-reviewer", "plan-verifier", "researcher"):
             assert verdict(W(agent, _own(env), tool=tool), env["home"]) == "deny"
 
 
-@pytest.mark.parametrize("agent", ["implementation-planner", "architecture-reviewer", "plan-verifier"])
+@pytest.mark.parametrize("agent", ["architecture-reviewer", "plan-verifier"])
 def test_writers_have_no_bash(env, agent):
     assert verdict(B("git log -1", agent=agent), env["home"]) == "deny"
 
@@ -244,7 +244,7 @@ def test_subagent_start_creates_dir_and_reports_path(env):
 
 def test_subagent_start_without_run_forbids_writes(env):
     (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").unlink()
-    out = g.subagent_start({"agent_type": "implementation-planner", "agent_id": "agentAAAA1111"}, env["home"])
+    out = g.subagent_start({"agent_type": "plan-verifier", "agent_id": "agentAAAA1111"}, env["home"])
     assert "may NOT write" in out["hookSpecificOutput"]["additionalContext"]
 
 
@@ -257,8 +257,8 @@ def test_cli_exit_codes(env, monkeypatch):
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
         monkeypatch.setattr(sys, "argv", ["guard"])
         return g.main()
-    assert run(W("implementation-planner", _own(env))) == 0
-    assert run(W("implementation-planner", "/etc/passwd")) == 2
+    assert run(W("plan-verifier", _own(env))) == 0
+    assert run(W("plan-verifier", "/etc/passwd")) == 2
     assert run({"tool_name": "Write", "tool_input": {"file_path": "/etc/x"}}) == 0
     monkeypatch.setattr(sys, "stdin", io.StringIO("not json"))
     assert g.main() == 0  # malformed payload never bricks the main session
@@ -383,3 +383,90 @@ def test_subagent_start_tells_spec_creator_its_file_and_the_date(env, repo):
     set_feature_dir(env, None)
     out = g.subagent_start({"agent_type": "spec-creator", "agent_id": "agentSPEC001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
     assert "may NOT write" in out
+
+
+# ---------------------------------------------------------------- implementation-planner (PLAN.md of the bound feature, spec must verify)
+import specs  # noqa: E402
+
+
+@pytest.fixture()
+def prepo(tmp_path, env):
+    r = tmp_path / "prepo"
+    for d in (f"{FD}/spec", f"{FD}/plan", "specs/F002-other/plan", "server/src"):
+        (r / d).mkdir(parents=True)
+    ptr = env["home"] / ".claude" / "agent-runs" / "CURRENT.json"
+    ptr.write_text(json.dumps({"run_dir": str(env["run"]), "feature_dir": FD}))
+    spec = r / FD / "spec" / "SPEC.md"
+    spec.write_text("# Spec: x\nSpec ID: F001\nParent: none\nCreated: 2026-12-07\nStatus: draft\nSupersedes: none\n")
+    env["spec"], env["appr"] = spec, env["home"] / ".claude" / "plans" / "approvals.json"
+    return r
+
+
+def P(path, tool="Write", **ti):
+    return {"agent_type": "implementation-planner", "agent_id": "agentPLAN001", "tool_name": tool, "tool_input": {"file_path": str(path), **ti}}
+
+
+def approve_spec(env, repo):
+    specs.approve(env["spec"], repo, env["appr"])
+
+
+@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
+def test_planner_writes_only_its_plan_once_the_spec_is_approved(env, prepo, tool):
+    assert D(P(prepo / FD / "plan" / "PLAN.md", tool), env, prepo) == "deny"  # spec still draft: fail closed
+    approve_spec(env, prepo)
+    assert D(P(prepo / FD / "plan" / "PLAN.md", tool), env, prepo) == "allow"
+
+
+@pytest.mark.parametrize("rel", ["specs/F002-other/plan/PLAN.md", f"{FD}/spec/SPEC.md", f"{FD}/plan/NOTES.md", "server/src/a.ts",
+                                 ".claude/agents/x.md", f"{FD}/plan/../../../server/src/a.ts"])
+def test_planner_everything_else_denied(env, prepo, rel):
+    approve_spec(env, prepo)
+    assert D(P(prepo / rel), env, prepo) == "deny"
+
+
+def test_planner_denied_when_spec_tampered_deleted_or_record_missing(env, prepo):
+    approve_spec(env, prepo)
+    plan = prepo / FD / "plan" / "PLAN.md"
+    assert D(P(plan), env, prepo) == "allow"
+    env["spec"].write_text(env["spec"].read_text() + "\nextra\n")
+    assert D(P(plan), env, prepo) == "deny"
+    env["spec"].unlink()
+    assert D(P(plan), env, prepo) == "deny"
+    env["appr"].unlink()
+    assert D(P(plan), env, prepo) == "deny"
+
+
+def test_approved_plan_immutable_and_status_cannot_be_set(env, prepo):
+    approve_spec(env, prepo)
+    plan = prepo / FD / "plan" / "PLAN.md"
+    assert D(P(plan, content="# Plan\nStatus: approved\n"), env, prepo) == "deny"
+    plan.write_text("# Plan\nPlan for: F001\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
+    assert D(P(plan, content="# Plan v2\nStatus: draft\n"), env, prepo) == "allow"
+    plan.write_text("# Plan\nStatus: approved\n")
+    assert D(P(plan, content=""), env, prepo) == "deny"
+
+
+def test_planner_needs_a_bound_feature_dir_and_has_no_bash(env, prepo):
+    approve_spec(env, prepo)
+    (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").unlink()
+    assert D(P(prepo / FD / "plan" / "PLAN.md"), env, prepo) == "deny"
+    for tool in ("Bash", "NotebookEdit"):
+        p = {"agent_type": "implementation-planner", "agent_id": "agentPLAN001", "tool_name": tool, "tool_input": {"command": "ls"}}
+        assert D(p, env, prepo) == "deny"
+
+
+def test_plan_approval_requires_an_intact_spec(env, prepo):
+    plan = prepo / FD / "plan" / "PLAN.md"
+    plan.write_text("# Plan\nPlan for: F001\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
+    with pytest.raises(ValueError, match="spec is approved"):
+        specs.approve(plan, prepo, env["appr"])
+    approve_spec(env, prepo)
+    specs.approve(plan, prepo, env["appr"])
+    assert specs.verify(plan, prepo, env["appr"])[0] is True
+    plan.write_text(plan.read_text() + "x")
+    assert specs.verify(plan, prepo, env["appr"])[0] is False
+
+
+def test_subagent_start_tells_planner_its_file(env, prepo):
+    out = g.subagent_start({"agent_type": "implementation-planner", "agent_id": "agentPLAN001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
+    assert f"{FD}/plan/PLAN.md" in out and out.startswith("Today: 20")

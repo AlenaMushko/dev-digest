@@ -6,9 +6,12 @@ Registered in .claude/settings.json (settings-level, so it is not skipped like f
   SubagentStart                                                -> this script --subagent-start (tells the agent its artifact dir)
 
 Who is guarded (identified by the hook payload's agent_type; the main session and other agents are not touched):
-  implementation-planner, architecture-reviewer, plan-verifier : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
+  architecture-reviewer, plan-verifier                         : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
                                                   (current run from ~/.claude/agent-runs/CURRENT.json; .md/.json/.jsonl/.txt only);
                                                   Edit/MultiEdit/NotebookEdit/Bash are denied.
+  implementation-planner                           : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/plan/PLAN.md of the run's bound feature, and only
+                                                  while that feature's SPEC is approved with an intact sha256 (specs.py verify); an approved PLAN is
+                                                  immutable. No Bash, NotebookEdit.
   spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/spec/SPEC.md, where feature_dir is the one bound to
                                                   the current run (CURRENT.json, set by run.py new --feature-dir; none => deny). Approved/implemented
                                                   specs are immutable. No Bash, NotebookEdit; symlinks denied. PLAN.md and code are never writable.
@@ -33,10 +36,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import specs  # noqa: E402  (layout regex + approved-status check: one definition)
 
-WRITERS = {"implementation-planner", "architecture-reviewer", "plan-verifier"}
+WRITERS = {"architecture-reviewer", "plan-verifier"}
+PLANNER = "implementation-planner"
 RESEARCHER = "researcher"
 SPEC_CREATOR = "spec-creator"
-GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR}
+GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR, PLANNER}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FILE_TOOLS_DENIED = {"Edit", "MultiEdit", "NotebookEdit"}
 ALLOWED_EXT = {".md", ".json", ".jsonl", ".txt"}
@@ -126,9 +130,11 @@ def _new_text(ti: dict) -> str:
     return "\n".join(x for x in parts if isinstance(x, str))
 
 
-def spec_write_decision(file_path, repo: Path, feature_dir: str | None = None, ti: dict | None = None) -> tuple[str, str]:
-    """spec-creator: ONLY <repo>/<feature_dir>/spec/SPEC.md of the feature bound to the current run (lexical AND real path), never through
-    a symlink, and never over a spec whose header says approved/implemented (immutable: supersede it with a new spec)."""
+def doc_write_decision(file_path, repo: Path, feature_dir: str | None, ti: dict | None, rel_fn, who: str,
+                       approvals: Path | None = None) -> tuple[str, str]:
+    """ONLY <repo>/<rel_fn(feature_dir)> of the feature bound to the current run (lexical AND real path), never through a symlink,
+    never over a document already approved/implemented (immutable: supersede it), and never with content that sets such a status.
+    approvals given => the feature's SPEC must verify (approved + sha256 intact) before a plan can be written (fail closed)."""
     if not isinstance(file_path, str) or not file_path or "\x00" in file_path:
         return deny("invalid file_path")
     if not os.path.isabs(file_path):
@@ -136,26 +142,39 @@ def spec_write_decision(file_path, repo: Path, feature_dir: str | None = None, t
     if not specs.valid_feature_dir(feature_dir):
         return deny("no feature directory is bound to the current run (fail closed): the main session must run "
                     "scripts/agent/run.py new --feature-dir <dir>")
-    want = repo / specs.spec_rel(feature_dir)
-    if Path(os.path.normpath(file_path)) != want:
-        return deny(f"spec-creator may only write {specs.spec_rel(feature_dir)} (feature isolation; lexical check)")
-    if Path(os.path.realpath(file_path)) != Path(os.path.realpath(repo)) / specs.spec_rel(feature_dir):
+    want_rel = rel_fn(feature_dir)
+    if Path(os.path.normpath(file_path)) != repo / want_rel:
+        return deny(f"{who} may only write {want_rel} (feature isolation; lexical check)")
+    if Path(os.path.realpath(file_path)) != Path(os.path.realpath(repo)) / want_rel:
         return deny("path is outside the bound feature directory or redirected by a symlink (real check)")
     if os.path.islink(file_path):
         return deny("target is a symlink")
+    if approvals is not None:
+        ok, why = specs.verify(repo / specs.spec_rel(feature_dir), repo, approvals)
+        if not ok:
+            return deny(f"the spec of this feature is not approved and intact (fail closed): {why}")
     try:
         with open(file_path, encoding="utf-8", errors="replace") as f:
             head = f.read(4096)
     except FileNotFoundError:
         head = ""
     except OSError as e:
-        return deny(f"cannot read the existing spec to check its status (fail closed): {e}")
+        return deny(f"cannot read the existing document to check its status (fail closed): {e}")
     if specs.is_locked_text(head):
-        return deny("this spec is approved/implemented and immutable: changing it needs the user's explicit approval "
-                    "(write a new spec with 'Supersedes:' instead)")
+        return deny("this document is approved/implemented and immutable: changing it needs the user's explicit approval "
+                    "(write a new one with 'Supersedes:' instead)")
     if specs.STATUS_LOCKED_RX.search(_new_text(ti or {})):
         return deny("agents cannot set 'Status: approved/implemented': only the user does, via scripts/agent/specs.py approve")
     return ALLOW
+
+
+def spec_write_decision(file_path, repo: Path, feature_dir: str | None = None, ti: dict | None = None) -> tuple[str, str]:
+    return doc_write_decision(file_path, repo, feature_dir, ti, specs.spec_rel, "spec-creator")
+
+
+def plan_write_decision(file_path, repo: Path, feature_dir: str | None, ti: dict | None, home: Path) -> tuple[str, str]:
+    return doc_write_decision(file_path, repo, feature_dir, ti, specs.plan_rel, "implementation-planner",
+                              approvals=home / ".claude" / "plans" / "approvals.json")
 
 
 # ---------------------------------------------------------------- researcher bash
@@ -231,11 +250,13 @@ def decide(p: dict, home: Path, exec_surface=git_exec_surface, repo: Path = REPO
     if agent_type not in GUARDED:
         return ALLOW
     tool, ti = p.get("tool_name"), p.get("tool_input") or {}
-    if agent_type == SPEC_CREATOR:
+    if agent_type in (SPEC_CREATOR, PLANNER):
         if tool in ("Write", "Edit", "MultiEdit"):
-            return spec_write_decision(ti.get("file_path"), repo, current_feature_dir(home), ti)
+            fd = current_feature_dir(home)
+            return (spec_write_decision(ti.get("file_path"), repo, fd, ti) if agent_type == SPEC_CREATOR
+                    else plan_write_decision(ti.get("file_path"), repo, fd, ti, home))
         if tool in ("Bash", "NotebookEdit"):
-            return deny(f"{tool} is not allowed for spec-creator")
+            return deny(f"{tool} is not allowed for {agent_type}")
         return ALLOW
     if tool in FILE_TOOLS_DENIED:
         return deny(f"{tool} is not allowed for {agent_type}")
@@ -269,6 +290,14 @@ def subagent_start(p: dict, home: Path) -> dict | None:
                  "No feature directory is bound to this run: you may NOT write files. Return NEEDS_CONTEXT and say so.")
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
                 f"Today: {TODAY()}. {where} No PLAN.md, no code, no Bash. If you have no AskUserQuestion tool, return the "
+                "'Need clarification' block instead of guessing."}}
+    if t == PLANNER:
+        fd = current_feature_dir(home)
+        where = (f"You may write ONLY {specs.plan_rel(fd)} (Write/Edit/MultiEdit, absolute path under the repo root); it is denied unless "
+                 f"{specs.spec_rel(fd)} is approved and intact, and for a plan already approved. Leave 'Status: draft'.") if fd else (
+                 "No feature directory is bound to this run: you may NOT write files. Return NEEDS_CONTEXT and say so.")
+        return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
+                f"Today: {TODAY()}. {where} No spec edits, no code, no Bash. If you have no AskUserQuestion tool, return the "
                 "'Need clarification' block instead of guessing."}}
     if t == RESEARCHER:
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":

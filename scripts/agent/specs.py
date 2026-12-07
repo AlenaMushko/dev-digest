@@ -8,8 +8,9 @@ Layout (one feature = one directory; sub-features nest ONE level below their par
 
   specs.py next --slug S [--scope root|<package>] [--parent DIR]   print the next free feature dir (does not create it)
   specs.py lint                                                     check headers/layout of every F### spec (exit 1 on errors)
-  specs.py approve SPEC --by-user                                   draft -> approved + record sha256 (run ONLY after the user approved)
-  specs.py verify SPEC                                              exit 0 only if approved AND sha256 matches the record (fail closed)
+  specs.py approve SPEC|PLAN --by-user                              draft -> approved + record sha256 (run ONLY after the user approved;
+                                                                    a plan can be approved only while its spec verifies)
+  specs.py verify SPEC|PLAN                                         exit 0 only if approved AND sha256 matches the record (fail closed)
 
 Approval records live OUTSIDE the repo (~/.claude/plans/approvals.json): an independent integrity control next to the write guard.
 """
@@ -73,7 +74,7 @@ def next_dir(repo: Path, slug: str, scope: str = "root", parent: str | None = No
 def _header(text: str) -> dict[str, str]:
     out = {}
     for line in text.splitlines()[:15]:
-        m = re.match(r"^(Spec ID|Parent|Created|Status|Supersedes):\s*(.*)$", line)
+        m = re.match(r"^(Spec ID|Plan for|Spec|Parent|Created|Status|Supersedes):\s*(.*)$", line)
         if m:
             out[m[1]] = m[2].strip()
     return out
@@ -108,6 +109,17 @@ def lint(repo: Path = ROOT) -> tuple[list[str], list[str]]:
                     errors.append(f"{r}/spec/SPEC.md: 'Created' must be YYYY-MM-DD")
                 if h.get("Status") not in STATUSES:
                     errors.append(f"{r}/spec/SPEC.md: 'Status' must be one of {sorted(STATUSES)}")
+                pf = p / "plan" / "PLAN.md"
+                if pf.is_file():
+                    ph = _header(pf.read_text(encoding="utf-8", errors="replace"))
+                    if ph.get("Plan for") != want:
+                        errors.append(f"{r}/plan/PLAN.md: 'Plan for' must be {want}, got {ph.get('Plan for')!r}")
+                    if ph.get("Spec") != spec_rel(r):
+                        errors.append(f"{r}/plan/PLAN.md: 'Spec' must be {spec_rel(r)}, got {ph.get('Spec')!r}")
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", ph.get("Created", "")):
+                        errors.append(f"{r}/plan/PLAN.md: 'Created' must be YYYY-MM-DD")
+                    if ph.get("Status") not in STATUSES:
+                        errors.append(f"{r}/plan/PLAN.md: 'Status' must be one of {sorted(STATUSES)}")
     return errors, info
 
 
@@ -115,12 +127,13 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _spec_key(spec: Path, repo: Path) -> str:
-    rel = Path(os.path.realpath(spec)).relative_to(Path(os.path.realpath(repo))).as_posix()
-    feature_dir = rel[: -len("/spec/SPEC.md")] if rel.endswith("/spec/SPEC.md") else ""
-    if not valid_feature_dir(feature_dir):
-        raise ValueError(f"not a spec in the F### layout: {rel}")
-    return rel
+def doc_key(path: Path, repo: Path) -> tuple[str, str]:
+    """(repo-relative key, 'spec'|'plan') of an F### SPEC.md / PLAN.md; ValueError for anything else."""
+    rel = Path(os.path.realpath(path)).relative_to(Path(os.path.realpath(repo))).as_posix()
+    for kind, tail in (("spec", "/spec/SPEC.md"), ("plan", "/plan/PLAN.md")):
+        if rel.endswith(tail) and valid_feature_dir(rel[: -len(tail)]):
+            return rel, kind
+    raise ValueError(f"not a spec/plan in the F### layout: {rel}")
 
 
 def _load(path: Path) -> dict:
@@ -130,19 +143,23 @@ def _load(path: Path) -> dict:
         return {}
 
 
-def approve(spec: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> str:
-    key = _spec_key(spec, repo)
-    text = spec.read_text(encoding="utf-8")
+def approve(doc: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> str:
+    key, kind = doc_key(doc, repo)
+    if kind == "plan":
+        ok, msg = verify(doc.parent.parent / "spec" / "SPEC.md", repo, approvals)
+        if not ok:
+            raise ValueError(f"a plan can be approved only while its spec is approved and intact: {msg}")
+    text = doc.read_text(encoding="utf-8")
     h = _header(text)
     if h.get("Status") != "draft":
-        raise ValueError(f"Status must be 'draft' to approve (got {h.get('Status')!r}); a changed approved spec needs a new spec")
+        raise ValueError(f"Status must be 'draft' to approve (got {h.get('Status')!r}); a changed approved document needs a new one that supersedes it")
     m = re.search(r"(?ms)^## Open questions\s*\n(.*?)(?=^## |\Z)", text)
-    if m and re.search(r"(?m)^\s*\d+\.", m[1]):
+    if kind == "spec" and m and re.search(r"(?m)^\s*\d+\.", m[1]):
         raise ValueError("Open questions are not empty: resolve them before approving")
     text = re.sub(r"(?m)^Status:.*$", "Status: approved", text, count=1)
-    spec.write_text(text, encoding="utf-8")
+    doc.write_text(text, encoding="utf-8")
     data = _load(approvals)
-    data[key] = {"sha256": _sha(spec), "approved_at": time.strftime("%Y-%m-%d")}
+    data[key] = {"sha256": _sha(doc), "approved_at": time.strftime("%Y-%m-%d")}
     approvals.parent.mkdir(parents=True, exist_ok=True)
     tmp = approvals.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -150,19 +167,19 @@ def approve(spec: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> str:
     return data[key]["sha256"]
 
 
-def verify(spec: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> tuple[bool, str]:
+def verify(doc: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> tuple[bool, str]:
     """Fail closed: a missing record, a missing file, an unapproved status or any byte change is NOT ok."""
     try:
-        key = _spec_key(spec, repo)
+        key, _kind = doc_key(doc, repo)
         rec = _load(approvals).get(key)
         if not rec:
             return False, f"no approval record for {key}"
-        if not spec.is_file():
-            return False, f"{key} is missing (approved spec deleted or moved)"
-        if not is_locked_text(spec.read_text(encoding="utf-8", errors="replace")):
+        if not doc.is_file():
+            return False, f"{key} is missing (approved document deleted or moved)"
+        if not is_locked_text(doc.read_text(encoding="utf-8", errors="replace")):
             return False, f"{key} is not marked approved/implemented"
-        if _sha(spec) != rec["sha256"]:
-            return False, f"{key} changed after approval (sha256 mismatch): needs explicit re-approval or a superseding spec"
+        if _sha(doc) != rec["sha256"]:
+            return False, f"{key} changed after approval (sha256 mismatch): needs explicit re-approval or a superseding document"
         return True, f"{key} matches the approval of {rec.get('approved_at')}"
     except (ValueError, OSError, KeyError) as e:
         return False, str(e)
@@ -177,10 +194,10 @@ def main() -> int:
     n.add_argument("--parent")
     sub.add_parser("lint")
     a1 = sub.add_parser("approve")
-    a1.add_argument("spec")
+    a1.add_argument("doc")
     a1.add_argument("--by-user", action="store_true", required=True)
     v = sub.add_parser("verify")
-    v.add_argument("spec")
+    v.add_argument("doc")
     a = ap.parse_args()
     try:
         if a.cmd == "next":
@@ -194,9 +211,9 @@ def main() -> int:
             print("specs lint:", "OK" if not errs else f"{len(errs)} error(s)")
             return 1 if errs else 0
         elif a.cmd == "approve":
-            print("approved, sha256", approve(Path(a.spec).resolve()))
+            print("approved, sha256", approve(Path(a.doc).resolve()))
         else:
-            ok, msg = verify(Path(a.spec).resolve())
+            ok, msg = verify(Path(a.doc).resolve())
             print(("OK: " if ok else "FAIL: ") + msg)
             return 0 if ok else 1
     except ValueError as e:
