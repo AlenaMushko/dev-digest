@@ -89,9 +89,9 @@ plan-verifier запускається між хвилями, ніколи па�
 - **Споживач:** головна сесія (перед `pr-self-review`).
 
 ### plan-verifier
-- **Відповідальність:** звіряє готовий код із затвердженим планом і вимогами spec: Files owned, Acceptance, Interfaces, Verify, global constraints, non-goals. Не оцінює якість і не виправляє.
+- **Відповідальність:** звіряє готовий код із затвердженим планом і вимогами spec: Files owned, Acceptance, Interfaces, Verify, global constraints, non-goals, кожен AC/EC → його locked-тест. Механічні пункти беруть результат скриптів; сам агент оцінює `semantic`, `risk: high` і змістовність тестів. Не оцінює якість і не виправляє.
 - **Дозволи:** лише читання, **без Bash** (frontmatter і hook); результати перевірок бере зі збережених артефактів runner-а. `Skill` заборонено навмисно.
-- **Вхід:** план (текст або шлях), джерело вимог (SPEC або запит), задачі/хвилі, base ref; звіти implementer-ів — лише як твердження.
+- **Вхід:** `plan/PLAN.md`, `spec/SPEC.md`, збережені результати runner-а для state id (checks, acceptance, manifest/patch, `specs.py verify`); звіти implementer-ів — лише як твердження. Запускається **один раз** на фінальному стані (далі лише змінені пункти).
 - **Вихід:** `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; матриця PASS / PARTIAL / FAIL / UNVERIFIED з доказами, Verify commands run, Requirements coverage, Scope check.
 - **Споживач:** головна сесія (між хвилями або перед PR).
 
