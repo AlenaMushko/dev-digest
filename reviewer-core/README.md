@@ -49,6 +49,12 @@ boilerplate → tests → wiring → docs → core. `buildSmartDiff(files, { hea
 groups files by role in display order (core → tests → wiring → docs → boilerplate),
 with churn descending then path ascending inside each group.
 
+`slugify(s: string): string` (`src/slugify.ts`, re-exported from `src/index.ts`) is a
+pure string helper: it trims and lowercases `s`, collapses each run of whitespace,
+`-` or `_` into a single `-`, and drops one leading and one trailing `-`. Other
+characters are kept as-is. The output is **not** HTML-escaped; escape it before
+rendering into markup.
+
 ## Testing
 
 `npm test` (vitest) — hermetic units with a stubbed `LLMProvider`: prompt
