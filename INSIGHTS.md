@@ -74,6 +74,16 @@ actionable cold.
 **Rule:** NEVER restate an agent's contract outside its own file; keep README as an index and CONTEXT.md as the single gate table, because duplicates silently contradict the hook-enforced behaviour.
 **Evidence:** `.claude/agents/doc-writer.md` (Files table); `.claude/agents/CONTEXT.md` §8
 
+### 2026-12-07 — Guard probes must use a uniquely matching old_string and a decoy store
+**Insight:** an Edit probe whose old_string matches several times is rejected by the tool before the PreToolUse hook runs, so the probe proves nothing; probes against the real approvals.json were refused by the auto-mode classifier.
+**Rule:** ALWAYS probe a protected file with a unique old_string and aim destructive probes at a decoy under `~/.claude/plans/zz-*`, because only then is a deny attributable to the guard and safe.
+**Evidence:** `scripts/agent/validation/SCENARIOS.md`; `scripts/agent/validation/check_guard_log.py`
+
+### 2026-12-07 — Never assert the Wave 0 stub body in plan acceptance
+**Insight:** a task acceptance such as `grep NOT_IMPLEMENTED expect =1` is true only until the implementing task replaces the stub, so the final acceptance run reported a FAIL that was a plan-design defect.
+**Rule:** NEVER assert stub-state text in typed acceptance; use `file: ... exists` plus typecheck, because the RED check proves the stub and `plan_lint.py` now rejects the pattern.
+**Evidence:** `scripts/agent/plan_lint.py` → stub grep check; test `test_stub_state_grep_is_rejected_but_expect_zero_is_fine`
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
