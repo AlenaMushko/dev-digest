@@ -470,3 +470,97 @@ def test_plan_approval_requires_an_intact_spec(env, prepo):
 def test_subagent_start_tells_planner_its_file(env, prepo):
     out = g.subagent_start({"agent_type": "implementation-planner", "agent_id": "agentPLAN001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
     assert f"{FD}/plan/PLAN.md" in out and out.startswith("Today: 20")
+
+
+# ---------------------------------------------------------------- confined agents: locked tests and workflow state
+import lock_tests as lt  # noqa: E402
+
+CONFINED_AGENTS = ["implementer-backend", "implementer-ui", "test-writer", "doc-writer"]
+
+
+def C(agent, path, tool="Write", **ti):
+    return {"agent_type": agent, "agent_id": "agentCONF001", "tool_name": tool, "tool_input": {"file_path": str(path), **ti}}
+
+
+@pytest.fixture()
+def crepo(tmp_path, env):
+    r = tmp_path / "crepo"
+    for d in ("server/test", "server/src", ".claude/agents", "scripts/agent", "client/src"):
+        (r / d).mkdir(parents=True)
+    (r / "server/test/locked.test.ts").write_text("it('AC-1 x', () => {})\n")
+    (r / "server/test/free.test.ts").write_text("it('unit', () => {})\n")
+    lt.lock(["server/test/locked.test.ts"], env["run"], r, env["home"] / ".claude" / "plans" / "approvals.json")
+    return r
+
+
+@pytest.mark.parametrize("agent", CONFINED_AGENTS)
+@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
+def test_confined_agents_cannot_touch_locked_tests(env, crepo, agent, tool):
+    assert D(C(agent, crepo / "server/test/locked.test.ts", tool), env, crepo) == "deny"
+    assert D(C(agent, crepo / "server/test/../test/locked.test.ts", tool), env, crepo) == "deny"
+
+
+def test_locked_test_behind_a_symlink_is_still_denied(env, crepo):
+    (crepo / "server/src/alias.ts").symlink_to(crepo / "server/test/locked.test.ts")
+    assert D(C("implementer-backend", crepo / "server/src/alias.ts"), env, crepo) == "deny"
+
+
+@pytest.mark.parametrize("agent", ["implementer-backend", "implementer-ui", "test-writer"])
+def test_confined_agents_keep_normal_repo_access(env, crepo, agent):
+    for rel in ("server/test/free.test.ts", "server/test/new.test.ts", "server/src/a.ts", "client/src/x.tsx"):
+        assert D(C(agent, crepo / rel), env, crepo) == "allow", rel
+
+
+@pytest.mark.parametrize("agent", CONFINED_AGENTS)
+@pytest.mark.parametrize("rel", [".claude/agents/x.md", "scripts/agent/guard_agent_writes.py", ".git/config", "server/clones/r/a.ts"])
+def test_confined_agents_cannot_touch_agent_configs_guard_or_git(env, crepo, agent, rel):
+    if agent == "doc-writer" and rel == DOC_README:
+        pytest.skip("exception")
+    assert D(C(agent, crepo / rel), env, crepo) == "deny"
+
+
+DOC_README = ".claude/agents/README.md"
+
+
+def test_doc_writer_may_edit_only_the_agents_readme(env, crepo):
+    assert D(C("doc-writer", crepo / DOC_README), env, crepo) == "allow"
+    assert D(C("implementer-backend", crepo / DOC_README), env, crepo) == "deny"
+
+
+@pytest.mark.parametrize("agent", CONFINED_AGENTS)
+def test_confined_agents_cannot_write_workflow_state(env, crepo, agent):
+    home = env["home"]
+    for p in (env["run"] / "locked-tests.json", home / ".claude" / "plans" / "approvals.json", home / ".claude" / "agent-runs" / "CURRENT.json",
+              home / ".claude" / "plans" / "feat" / "plan.md", env["run"] / "brief.md"):
+        assert D(C(agent, p), env, crepo) == "deny", p
+
+
+def test_unreadable_lock_manifest_fails_closed_for_test_files(env, crepo):
+    (env["run"] / "locked-tests.json").write_text("not json")
+    assert D(C("implementer-backend", crepo / "server/test/free.test.ts"), env, crepo) == "deny"
+    assert D(C("implementer-backend", crepo / "server/src/a.ts"), env, crepo) == "allow"
+
+
+def test_no_manifest_means_no_locked_tests(env, crepo):
+    (env["run"] / "locked-tests.json").unlink()
+    assert D(C("implementer-backend", crepo / "server/test/locked.test.ts"), env, crepo) == "allow"
+
+
+@pytest.mark.parametrize("cmd,verdict_", [("scripts/agent/with-env.sh pnpm test -- a.test.ts", "allow"), ("git status --short", "allow"),
+                                          ("sed -i s/a/b/ ~/.claude/plans/x/runs/r/locked-tests.json", "deny"),
+                                          ("rm /Users/u/.claude/plans/approvals.json", "deny"), ("cat .claude/settings.json", "deny"),
+                                          ("echo x > $HOME/.claude/agent-runs/CURRENT.json", "deny")])
+def test_confined_bash_blocks_commands_that_name_workflow_state(env, crepo, cmd, verdict_):
+    p = {"agent_type": "implementer-backend", "agent_id": "agentCONF001", "tool_name": "Bash", "tool_input": {"command": cmd}}
+    assert D(p, env, crepo) == verdict_
+
+
+def test_confined_agents_log_only_denials(env, monkeypatch):
+    import io
+    monkeypatch.setattr(Path, "home", lambda: env["home"])
+    monkeypatch.setattr(sys, "argv", ["guard"])
+    for path, code in (("/etc/hosts", 0), (str(env["home"] / ".claude" / "x"), 2)):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(C("implementer-ui", path))))
+        assert g.main() == code
+    log = [json.loads(l) for l in (env["home"] / ".claude" / "agent-runs" / "guard.log").read_text().splitlines()]
+    assert [e["verdict"] for e in log if e["agent_type"] == "implementer-ui"] == ["deny"]

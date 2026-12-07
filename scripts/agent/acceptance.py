@@ -4,7 +4,7 @@
   acceptance.py run --plan PLAN.md --section T3 [--section T4] --label L [--checks-label C] [--run-dir D]
 
 Grammar (one line per criterion under a `### T<n> — ...` heading of the plan):
-  - [T3.A1] cmd: typecheck server              runner catalog id + package: looks up checks/<C>.json, must be PASS (nothing is executed)
+  - [T3.A1] cmd: typecheck server              runner catalog id (typecheck|unit|lint|contracts|integration|locked) + package: looks up checks/<C>.json, must be PASS (nothing is executed)
   - [T3.A2] grep: `<regex>` in `<glob>` expect 0 | >=N | =N      line count over working-tree files matching the glob
   - [T3.A3] file: `<path>` exists | absent
   - [T3.A4] test: `<test file>` :: "<name>"      runs vitest -t on that file; needs exit 0 AND >= 1 test passed (a missing/empty match is FAIL)
@@ -84,7 +84,7 @@ def ev_file(spec: str) -> tuple[str, str]:
 
 
 def ev_cmd(spec: str, checks: dict | None) -> tuple[str, str]:
-    m = re.match(r"^(?P<c>typecheck|unit|lint|contracts|integration)(?:\s+(?P<p>\S+))?\s*$", spec)
+    m = re.match(r"^(?P<c>typecheck|unit|lint|contracts|integration|locked)(?:\s+(?P<p>\S+))?\s*$", spec)
     if not m:
         return "UNVERIFIED", f"needs execution of a command the runner does not support ('{spec[:80]}'); never PASS from reading code: run it by hand or extend the runner catalog"
     if not checks:

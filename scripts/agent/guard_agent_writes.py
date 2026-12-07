@@ -15,6 +15,10 @@ Who is guarded (identified by the hook payload's agent_type; the main session an
   spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/spec/SPEC.md, where feature_dir is the one bound to
                                                   the current run (CURRENT.json, set by run.py new --feature-dir; none => deny). Approved/implemented
                                                   specs are immutable. No Bash, NotebookEdit; symlinks denied. PLAN.md and code are never writable.
+  implementer-backend, implementer-ui, test-writer, doc-writer : may edit the repo (Files owned stays prompt-level), but NEVER locked acceptance
+                                                  tests (<run-dir>/locked-tests.json), ~/.claude/**, .claude/**, scripts/agent/**, .git/**, server/clones/**
+                                                  (doc-writer may edit .claude/agents/README.md); Bash is denied only when it mentions that state (not a sandbox:
+                                                  the sha256 verification in lock_tests.py is the independent control).
   researcher                                     : no file tools; Bash only for a read-only allowlist (single command, no pipes,
                                                   redirects, substitution; git subcommand + flag allowlist).
 Exit 2 + stderr = deny. Every decision for a guarded agent is appended to ~/.claude/agent-runs/guard.log.
@@ -40,7 +44,11 @@ WRITERS = {"architecture-reviewer", "plan-verifier"}
 PLANNER = "implementation-planner"
 RESEARCHER = "researcher"
 SPEC_CREATOR = "spec-creator"
-GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR, PLANNER}
+CONFINED = {"implementer-backend", "implementer-ui", "test-writer", "doc-writer"}  # may edit the repo (Files owned is prompt-level),
+GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR, PLANNER} | CONFINED                  # but never locked tests or workflow state
+PROTECTED_REPO = (".claude/", "scripts/agent/", ".git/", "server/clones/")           # repo-relative prefixes no confined agent may write
+DOC_WRITER_EXCEPTION = ".claude/agents/README.md"
+BASH_PROTECTED = ("/.claude", ".claude/", "locked-tests", "approvals.json", "agent-runs", "current.json")  # defense in depth, NOT a sandbox
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FILE_TOOLS_DENIED = {"Edit", "MultiEdit", "NotebookEdit"}
 ALLOWED_EXT = {".md", ".json", ".jsonl", ".txt"}
@@ -177,6 +185,51 @@ def plan_write_decision(file_path, repo: Path, feature_dir: str | None, ti: dict
                               approvals=home / ".claude" / "plans" / "approvals.json")
 
 
+# ---------------------------------------------------------------- confined agents (implementers, test-writer, doc-writer)
+def locked_files(home: Path) -> set[str] | None:
+    """Repo-relative locked test paths of the current run; empty set = no lock; None = a manifest exists but is unreadable (fail closed)."""
+    run = current_run_dir(home)
+    if run is None or not (run / "locked-tests.json").exists():
+        return set()
+    try:
+        return set(json.loads((run / "locked-tests.json").read_text(encoding="utf-8"))["files"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def confined_write_decision(agent_type: str, ti: dict, home: Path, repo: Path) -> tuple[str, str]:
+    path = ti.get("file_path") or ti.get("notebook_path")
+    if not isinstance(path, str) or not path or "\x00" in path:
+        return deny("invalid file path")
+    if not os.path.isabs(path):
+        return deny("absolute path required")
+    state, root = Path(os.path.realpath(home / ".claude")), Path(os.path.realpath(repo))
+    locked = locked_files(home)
+    for cand in (Path(os.path.normpath(path)), Path(os.path.realpath(path))):
+        if cand == state or state in cand.parents or home / ".claude" in (cand, *cand.parents):
+            return deny("workflow state under ~/.claude (locks, seals, approvals, plans, logs) is not writable by this agent")
+        try:
+            rel = cand.relative_to(root).as_posix()
+        except ValueError:
+            continue
+        if any(rel.startswith(p) or rel + "/" == p for p in PROTECTED_REPO) and not (agent_type == "doc-writer" and rel == DOC_WRITER_EXCEPTION):
+            return deny(f"{rel} is protected (agent configs, guard scripts, git internals): not writable by {agent_type}")
+        if locked is None:
+            if re.search(r"\.(?:it\.)?(?:test|spec)\.tsx?$", rel):
+                return deny("the lock manifest is unreadable (fail closed): test files are not writable")
+        elif rel in locked:
+            return deny(f"{rel} is a LOCKED acceptance test: changing it needs the user's explicit approval (lock_tests.py lock --relock --by-user)")
+    return ALLOW
+
+
+def confined_bash_decision(cmd) -> tuple[str, str]:
+    if not isinstance(cmd, str):
+        return deny("invalid command")
+    low = cmd.lower()
+    hit = next((t for t in BASH_PROTECTED if t in low), None)
+    return deny(f"the command mentions protected workflow state ('{hit}')") if hit else ALLOW
+
+
 # ---------------------------------------------------------------- researcher bash
 def git_exec_surface() -> list[str]:
     r = subprocess.run(["git", "config", "--list"], capture_output=True, text=True, timeout=10)
@@ -258,6 +311,12 @@ def decide(p: dict, home: Path, exec_surface=git_exec_surface, repo: Path = REPO
         if tool in ("Bash", "NotebookEdit"):
             return deny(f"{tool} is not allowed for {agent_type}")
         return ALLOW
+    if agent_type in CONFINED:
+        if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+            return confined_write_decision(agent_type, ti, home, repo)
+        if tool == "Bash":
+            return confined_bash_decision(ti.get("command"))
+        return ALLOW
     if tool in FILE_TOOLS_DENIED:
         return deny(f"{tool} is not allowed for {agent_type}")
     if tool == "Bash":
@@ -335,7 +394,8 @@ def main() -> int:
         verdict, reason = decide(payload, home)
     except Exception as e:  # unexpected error: fail closed for guarded agents only
         verdict, reason = (deny(f"guard error: {e}") if payload.get("agent_type") in GUARDED else ALLOW)
-    if payload.get("agent_type") in GUARDED:
+    t = payload.get("agent_type")
+    if t in GUARDED and (verdict == "deny" or t not in CONFINED):  # confined agents are busy: log only their denials
         _log(home, payload, verdict, reason)
     if verdict == "deny":
         print(f"BLOCKED by agent write guard: {reason}", file=sys.stderr)

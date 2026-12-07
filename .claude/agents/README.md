@@ -61,9 +61,9 @@ plan-verifier запускається між хвилями, ніколи па�
 - **Споживач:** головна сесія → `test-writer` (locked acceptance-тести) → `implementer-*`.
 
 ### implementer-backend / implementer-ui
-- **Відповідальність:** рівно **одна** задача з затвердженого плану. Тест → реалізація → verify → фінальний регресійний прогін. Не планує, не комітить, не пушить.
+- **Відповідальність:** рівно **одна** задача з затвердженого плану. Locked acceptance-тести — лише читання (hook), власні unit-тести вільні; inner TDD → реалізація → цільові перевірки (typecheck + файли задачі) → один необов'язковий refactor-прохід. Повний suite не запускає (це gate, runner). Skills — лише з поля `Skills` задачі та за тригерами файлів. Не планує, не комітить, не пушить.
 - **Відмінності:** backend працює в `server/`, `reviewer-core/` і `mcp/` (pnpm / npm, міграції, контракти у хвилі 0); UI — у `client/` (pnpm, додатково `lint`; спільні точки `messages/**`, `keys.ts`, `nav.ts` — тільки якщо задача ними володіє).
-- **Дозволи:** запис лише у **Files owned**. Git-запис, інсталяції, `.env`/конфіги, субагенти — заборонені. Обмеження на Bash — **на рівні промпту**, hook-ів немає.
+- **Дозволи:** запис лише у **Files owned** (prompt-рівень; власник перевіряється за diff). Hook блокує запис у locked-тести, `~/.claude/**`, `.claude/**`, `scripts/agent/**`, `.git/**`, а Bash — лише команди, що називають цей стан (не sandbox; незалежний контроль — sha256 у `lock_tests.py verify`). Git-запис, інсталяції, `.env`/конфіги, субагенти — заборонені промптом.
 - **Вхід (обовʼязково в промпті):** ID задачі, goal, Files owned, read-only context, interfaces, steps, skills, acceptance, verify. Немає Files owned / Acceptance / Verify → `NEEDS_CONTEXT`.
 - **Вихід:** короткий звіт зі статусом `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`: змінені файли, застосовані insights, результати verify, `Decisions under ambiguity`, відхилення від плану, пропозиції для `INSIGHTS.md` (самі `INSIGHTS.md` не пишуть). UI додає `Where to check` (URL).
 - **Артефакти на диску:** лише файли з Files owned.
@@ -114,8 +114,8 @@ plan-verifier запускається між хвилями, ніколи па�
 | `verify.py` | Verification Runner: typecheck / unit / lint / contracts (+ integration, якщо Docker) на знімку, спільне ядро `checks_core.py` з `pr-self-review`. Повторне використання результату лише для того самого (дерево, середовище, команда) у межах run. `SKIPPED` / `BLOCKED_ENV` ніколи не PASS. |
 | `acceptance.py` | Типізовані механічні критерії приймання з плану: `cmd` (лише id з каталогу runner-а), `grep`, `file`, `test` (тест має існувати й пройти), `semantic` (лишається верифікатору). |
 | `metrics.py`, `tariffs.json` | Метрики з транскриптів без LLM: raw / derived / estimate окремо; вартість лише за явним тарифом. |
-| `guard_agent_writes.py` | Hook (fail closed) для spec-creator, implementation-planner (один файл у теці фічі run-у), architecture-reviewer, plan-verifier (артефакти), researcher; див. нижче. |
-| `lock_tests.py`, `red_check.py` | RED-перевірка (assertion / `NOT_IMPLEMENTED` — правильна причина; import/syntax/green/untagged — відмова) і блокування acceptance-тестів: sha256-manifest + seal поза репо, `verify` fail closed (змінено/видалено/перейменовано/підмінено = FAIL). |
+| `guard_agent_writes.py` | Hook (fail closed) для implementer-ів, test-writer, doc-writer (locked-тести й службовий стан), spec-creator, implementation-planner (один файл у теці фічі run-у), architecture-reviewer, plan-verifier (артефакти), researcher; див. нижче. |
+| `lock_tests.py`, `red_check.py` | (`verify.py` додає перевірку `locked` автоматично, коли є manifest) RED-перевірка (assertion / `NOT_IMPLEMENTED` — правильна причина; import/syntax/green/untagged — відмова) і блокування acceptance-тестів: sha256-manifest + seal поза репо, `verify` fail closed (змінено/видалено/перейменовано/підмінено = FAIL). |
 | `specs.py` | `next` (F###-ID), `lint`, `approve` / `verify` (sha256 поза репо; fail closed) для SPEC і PLAN. |
 | `lint_agents.py` | Перевірка frontmatter агентів (невідомі ключі Claude Code ігнорує мовчки — це fail-open). |
 

@@ -133,3 +133,22 @@ def test_group_by_package_and_reject_outside_files():
         "server": ["server/a.test.ts", "server/c.it.test.ts"], "client": ["client/b.test.tsx"]}
     with pytest.raises(ValueError):
         rc.group(["docs/a.test.ts"])
+
+
+# ------------------------------------------------------------------ the central runner's `locked` check
+def test_runner_locked_entry_is_fail_closed(w):
+    import verify
+    assert verify.locked_entry(w["run"], w["repo"], w["appr"])["status"] == "FAIL"  # nothing locked yet: never a pass
+    locked(w)
+    e = verify.locked_entry(w["run"], w["repo"], w["appr"])
+    assert e["status"] == "PASS" and e["reused"] is False
+    (w["repo"] / "server/test/a.test.ts").write_text("weakened\n")
+    e = verify.locked_entry(w["run"], w["repo"], w["appr"])
+    assert e["status"] == "FAIL" and "MODIFIED" in e["reason"]
+
+
+def test_acceptance_catalog_knows_the_locked_check():
+    import acceptance
+    assert acceptance.ev_cmd("locked", {"checks": [{"check": "locked", "package": None, "status": "PASS"}], "state_id": "s"})[0] == "PASS"
+    assert acceptance.ev_cmd("locked", {"checks": [{"check": "locked", "package": None, "status": "FAIL"}], "state_id": "s"})[0] == "FAIL"
+    assert acceptance.ev_cmd("locked", None)[0] == "SKIPPED"  # no runner result: never a pass
