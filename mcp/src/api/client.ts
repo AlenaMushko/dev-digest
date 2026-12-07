@@ -10,6 +10,7 @@ import {
   ActiveRunSchema,
   AgentSchema,
   ApiErrorBodySchema,
+  BlastRadiusSchema,
   ConventionsPageSchema,
   PullSchema,
   RepoSchema,
@@ -123,6 +124,8 @@ export function createHttpApi(opts: HttpApiOptions): DevDigestApi {
       await call('POST', `/runs/${enc(runId)}/cancel`, null, o);
     },
     listReviews: (prId, o) => call('GET', `/pulls/${enc(prId)}/reviews`, z.array(ReviewSchema), o),
+    getBlastRadius: (repoId, n, o) =>
+      call('GET', `/repos/${enc(repoId)}/pulls/${enc(String(n))}/blast-radius`, BlastRadiusSchema, o),
     listConventions: (repoId, o) => call('GET', `/repos/${enc(repoId)}/conventions`, ConventionsPageSchema, o),
   };
 }

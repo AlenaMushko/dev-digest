@@ -38,13 +38,14 @@ touch the pipeline internals:
 - `getRepoMap(repoId)` → the cached repo skeleton (fed into the **review prompt**).
 - `getFileRank(repoId, files)` → importance percentile per changed file.
 - `getCallerSignatures(repoId, files, limit)` → callers of changed symbols.
-- `getBlastRadius(repoId, files)` → impacted symbols / callers (used by L04).
+- `getBlastRadius(repoId, files, { indexOnly? })` → symbols in the changed files + their resolved callers, read in ONE read-only REPEATABLE READ transaction (`indexSha`/`indexedAt` come from the same snapshot). `degraded`/`reason` are precise: `flag_off`, `index_failed`, `no_data`, and `index_partial` (a partial index may have NO `decl_file`/rank/facts, so an empty caller list is not trustworthy). Callers are deduped by (file, enclosing symbol, via symbol) and capped per symbol (`MAX_CALLERS_PER_SYMBOL`); `callersTotal` is the pre-cap count. `indexOnly: true` never touches the clone or ripgrep. Served over HTTP by `modules/blast/`.
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
 
-In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
-wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a
-high-blast-radius note to the prompt. Toggled by `REPO_INTEL_ENABLED` (global)
+`getRepoMap` / `getFileRank` / `getCallerSignatures` are wired into
+`modules/reviews/run-executor.ts`, which adds the repo map and a
+high-blast-radius note to the prompt; `getBlastRadius` feeds the Blast Radius
+route (`modules/blast/`). Toggled by `REPO_INTEL_ENABLED` (global)
 and a per-agent `repo_intel` flag.
 
 ## Routes

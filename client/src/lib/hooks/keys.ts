@@ -19,6 +19,9 @@ export const queryKeys = {
   pull: (prId: Id) => ["pull", prId] as const,
   context: (repoId: Id) => ["context", repoId] as const,
   repoIntelState: (repoId: Id) => ["repo-intel-state", repoId] as const,
+  /** Prefix of every blast-radius query of a repo (for invalidation). */
+  blastByRepo: (repoId: Id) => ["blast-radius", repoId] as const,
+  blast: (repoId: Id, number: Id) => [...(["blast-radius", repoId] as const), String(number)] as const,
 
   agents: () => ["agents"] as const,
   agent: (agentId: Id) => ["agent", agentId] as const,

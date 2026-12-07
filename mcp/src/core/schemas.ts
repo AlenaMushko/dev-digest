@@ -17,6 +17,8 @@ export const DEFAULTS = {
   minSeverity: 'SUGGESTION' as Severity,
   findingsLimit: 20,
   conventionsLimit: 30,
+  blastLimit: 20,
+  blastConciseCallers: 10,
   maxLimit: 100,
   offset: 0,
   detail: 'concise' as 'concise' | 'full',
@@ -48,6 +50,7 @@ export const PaginationArgs = {
   limit: z.number().int().min(1).max(DEFAULTS.maxLimit).optional().describe('Page size, 1..100'),
   offset: z.number().int().min(0).optional().describe('Items to skip (use next_offset from the previous page)'),
 };
+export const SymbolArg = z.string().optional().describe('Only this changed symbol (exact name)');
 export const FindingsFilterArgs = {
   min_severity: z.enum(SEVERITIES).optional().describe('Lowest severity to include (default SUGGESTION)'),
 };
@@ -202,6 +205,44 @@ export const RunOutput = z.object({
   waited_seconds: z.number().optional(),
   poll_after_seconds: z.number().optional(),
   error_message: nullableAnyOf(z.string()).optional(),
+  next: z.string().optional(),
+  error: ErrorField,
+});
+
+// ---- blast radius ----
+export const BlastCaller = z.object({ name: z.string(), file: z.string(), line: z.number().int() });
+export const BlastSymbol = z.object({
+  name: z.string(),
+  /** Distinct callers before ANY cap (index cap or concise cap). */
+  callers_total: z.number().int(),
+  callers: z.array(BlastCaller),
+  endpoints: z.array(z.string()),
+  crons: z.array(z.string()),
+});
+export type BlastSymbol = z.infer<typeof BlastSymbol>;
+const BlastDegradedReason = z.enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data']);
+
+export const BlastOutput = z.object({
+  status: z.enum(['ok', 'error']),
+  repo: z.string().optional(),
+  pr: z.number().int().optional(),
+  /** Revision of the PR's changed-file list; null = unproven. */
+  head_sha: nullableAnyOf(z.string()).optional(),
+  /** Index snapshot the callers come from (their lines are valid at THIS sha); null = unknown. */
+  index_sha: nullableAnyOf(z.string()).optional(),
+  indexed_at: nullableAnyOf(z.string()).optional(),
+  /** true = the index is incomplete/unavailable; `reason` says why. Empty `symbols` is only "no callers" when false. */
+  degraded: z.boolean().optional(),
+  reason: nullableAnyOf(BlastDegradedReason).optional(),
+  stats: z.object({ symbols: z.number().int(), callers: z.number().int(), endpoints: z.number().int(), crons: z.number().int() }).optional(),
+  /** repo-intel per-symbol caller cap was hit (distinct from `truncation`, the response budget). */
+  index_cap_hit: z.boolean().optional(),
+  summary: z.string().optional(),
+  symbols: z.array(BlastSymbol).optional(),
+  /** `detail=full` only: every indexed symbol declared in the changed files. */
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })).optional(),
+  pagination: Pagination.optional(),
+  truncation: Truncation.optional(),
   next: z.string().optional(),
   error: ErrorField,
 });

@@ -180,6 +180,54 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
+  // ---- demo repo-intel index for PR #482 (Blast Radius: deterministic fixtures) ----
+  // Mirrors the design: rateLimit()/bucketKey() with callers, 3 endpoints, 1 cron.
+  // Idempotent: skipped once the repo has an index-state row.
+  const [hasIndex] = await db
+    .select({ repoId: t.repoIndexState.repoId })
+    .from(t.repoIndexState)
+    .where(eq(t.repoIndexState.repoId, repoId));
+  if (!hasIndex) {
+    const sym = (path: string, name: string, line: number, endLine: number) => ({
+      repoId, path, name, kind: 'function', line, endLine, exported: true, signature: null, contentHash: 'seed',
+    });
+    const ref = (fromPath: string, toSymbol: string, line: number, declFile: string) => ({
+      repoId, fromPath, toSymbol, line, declFile, contentHash: 'seed',
+    });
+    const MW = 'src/middleware/ratelimit.ts';
+    await db.insert(t.symbols).values([
+      sym(MW, 'bucketKey', 5, 20),
+      sym(MW, 'rateLimit', 25, 60),
+      sym('src/api/public/index.ts', 'publicRouter', 10, 40),
+      sym('src/api/public/webhooks.ts', 'webhookHandler', 30, 70),
+      sym('src/api/public/health.ts', 'healthCheck', 5, 20),
+      sym('src/server.ts', 'app', 80, 100),
+      sym('src/jobs/reset-buckets.ts', 'resetBuckets', 1, 15),
+    ]);
+    await db.insert(t.references).values([
+      ref('src/api/public/index.ts', 'rateLimit', 23, MW),
+      ref('src/api/public/webhooks.ts', 'rateLimit', 45, MW),
+      ref('src/api/public/health.ts', 'rateLimit', 11, MW),
+      ref('src/server.ts', 'rateLimit', 88, MW),
+      ref(MW, 'bucketKey', 41, MW),
+      ref('src/jobs/reset-buckets.ts', 'bucketKey', 8, MW),
+    ]);
+    const files = [MW, 'src/api/public/index.ts', 'src/api/public/webhooks.ts', 'src/api/public/health.ts', 'src/server.ts', 'src/jobs/reset-buckets.ts'];
+    await db.insert(t.fileRank).values(
+      files.map((filePath, i) => ({ repoId, filePath, pagerank: 0.5 - i * 0.05, hotness: 0, rank: 0.5 - i * 0.05, percentile: 90 - i * 5 })),
+    );
+    await db.insert(t.fileFacts).values([
+      { repoId, filePath: 'src/api/public/index.ts', endpoints: ['GET /api/public/items'], crons: [] },
+      { repoId, filePath: 'src/api/public/webhooks.ts', endpoints: ['POST /api/public/webhooks'], crons: [] },
+      { repoId, filePath: 'src/api/public/health.ts', endpoints: ['GET /api/public/health'], crons: [] },
+      { repoId, filePath: 'src/server.ts', endpoints: [], crons: ['reset-rate-buckets (hourly)'] },
+      { repoId, filePath: 'src/jobs/reset-buckets.ts', endpoints: [], crons: ['reset-rate-buckets (hourly)'] },
+    ]);
+    await db.insert(t.repoIndexState).values({
+      repoId, lastIndexedSha: 'f00dfeed1234', indexerVersion: 2, status: 'full', filesIndexed: files.length,
+    });
+  }
+
   // ---- built-in agents (the three starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [

@@ -28,11 +28,13 @@ import {
 } from '../../adapters/astgrep/index.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { extname } from 'node:path';
-import { RepoIntelRepository, type FullSymbolRow } from './repository.js';
+import { RepoIntelRepository, type BlastSnapshot, type FullSymbolRow } from './repository.js';
 import type {
   BlastCallerRow,
   BlastChangedSymbol,
+  BlastOptions,
   BlastResult,
+  DegradedReason,
   FileRankRow,
   IndexResult,
   IndexState,
@@ -217,12 +219,25 @@ export class RepoIntelService implements RepoIntel {
    * every caller gets `rank: 0` and HTTP impact is detected by re-reading the
    * clone (not the index). T2 promotes this path to the persistent layer.
    */
-  async getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult> {
+  async getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    opts: BlastOptions = {},
+  ): Promise<BlastResult> {
+    const indexOnly = opts.indexOnly === true;
+    const flagOn = this.container.config.repoIntelEnabled;
+    let reason: DegradedReason = flagOn ? 'no_data' : 'flag_off';
+
     // T3: serve from the persistent index when it's built. Falls through to the
-    // ripgrep best-effort below when the flag is off / index is absent.
-    if (this.container.config.repoIntelEnabled && changedFiles.length > 0) {
-      const persistent = await this.tryPersistentBlast(repoId, changedFiles);
-      if (persistent) return persistent;
+    // ripgrep best-effort below when the flag is off / index is absent
+    // (never for indexOnly).
+    if (flagOn && (indexOnly || changedFiles.length > 0)) {
+      const snap = await this.repo.readBlastSnapshot(repoId, changedFiles);
+      const status = snap.state?.status;
+      if (status === 'full' || status === 'partial') {
+        return buildPersistentBlast(snap);
+      }
+      reason = status === 'failed' ? 'index_failed' : 'no_data';
     }
 
     const empty: BlastResult = {
@@ -230,8 +245,13 @@ export class RepoIntelService implements RepoIntel {
       callers: [],
       impactedEndpoints: [],
       degraded: true,
-      reason: 'no_data',
+      reason,
+      indexSha: null,
+      indexedAt: null,
+      callersTotal: {},
+      truncated: false,
     };
+    if (indexOnly) return empty;
 
     const repo = await this.repo.getRepoBasics(repoId);
     if (!repo || !repo.clonePath || changedFiles.length === 0) return empty;
@@ -299,94 +319,11 @@ export class RepoIntelService implements RepoIntel {
       callers: callerRows,
       impactedEndpoints: [...endpoints],
       degraded: true,
-      reason: 'no_data',
-    };
-  }
-
-  /**
-   * Persistent-index blast (T3): reads symbols / resolved references / file_rank
-   * / file_facts straight from Postgres — NO clone parsing on the hot path.
-   * Returns `null` when the index isn't usable (caller falls back to ripgrep).
-   *
-   * Callers are PRECISE: only references whose `decl_file` resolved to a changed
-   * file count. That favours precision over recall — an ambiguous
-   * (NULL decl_file) reference is not asserted as a caller.
-   */
-  private async tryPersistentBlast(
-    repoId: string,
-    changedFiles: string[],
-  ): Promise<BlastResult | null> {
-    const state = await this.repo.tryGetIndexState(repoId);
-    if (!state || (state.status !== 'full' && state.status !== 'partial')) return null;
-
-    // Changed symbols = declared in a changed file. Skip the qualified
-    // `Class.method` dual-emit (the bare form already covers the name).
-    const declRows = await this.repo.getSymbolRows(repoId, changedFiles);
-    const changedSymbols: BlastChangedSymbol[] = [];
-    const nameSet = new Set<string>();
-    const seenSym = new Set<string>();
-    for (const s of declRows) {
-      if (s.name.includes('.')) continue;
-      const key = `${s.name}:${s.path}`;
-      if (!seenSym.has(key)) {
-        seenSym.add(key);
-        changedSymbols.push({ file: s.path, name: s.name, kind: s.kind });
-      }
-      nameSet.add(s.name);
-    }
-    if (nameSet.size === 0) {
-      return { changedSymbols, callers: [], impactedEndpoints: [], degraded: false };
-    }
-
-    // Resolved cross-file callers.
-    const callerRows = await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet]);
-    const callerFiles = [...new Set(callerRows.map((c) => c.fromPath))];
-
-    // Enclosing caller symbol from the callers' persistent symbol rows.
-    const callerSymRows = await this.repo.getSymbolRows(repoId, callerFiles);
-    const symsByFile = new Map<string, FullSymbolRow[]>();
-    for (const s of callerSymRows) {
-      const arr = symsByFile.get(s.path);
-      if (arr) arr.push(s);
-      else symsByFile.set(s.path, [s]);
-    }
-
-    const callers: BlastCallerRow[] = [];
-    const seenCaller = new Set<string>();
-    for (const c of callerRows) {
-      const enclosing =
-        enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line) ??
-        c.fromPath.split('/').pop() ??
-        c.fromPath;
-      const key = `${c.fromPath}|${enclosing}|${c.toSymbol}`;
-      if (seenCaller.has(key)) continue;
-      seenCaller.add(key);
-      callers.push({
-        file: c.fromPath,
-        symbol: enclosing,
-        viaSymbol: c.toSymbol,
-        line: c.line,
-        rank: c.rank,
-      });
-    }
-    callers.sort((a, b) => b.rank - a.rank);
-
-    // Precomputed facts per caller file (endpoints + crons), so consumers can
-    // attribute them to the changed symbol whose callers live in that file.
-    const facts = await this.repo.getFileFacts(repoId, callerFiles);
-    const endpoints = new Set<string>();
-    const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
-    for (const f of facts) {
-      factsByFile[f.filePath] = { endpoints: f.endpoints, crons: f.crons };
-      for (const e of f.endpoints) endpoints.add(e);
-    }
-
-    return {
-      changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
-      impactedEndpoints: [...endpoints],
-      factsByFile,
-      degraded: false,
+      reason,
+      indexSha: null,
+      indexedAt: null,
+      callersTotal: {},
+      truncated: false,
     };
   }
 
@@ -730,6 +667,94 @@ const JUNK_PATH_PATTERNS = [
 function isJunkPath(path: string): boolean {
   const lower = path.toLowerCase();
   return JUNK_PATH_PATTERNS.some((p) => lower.includes(p));
+}
+
+/**
+ * Persistent-index blast (T3) built from ONE consistent snapshot — no clone
+ * parsing. Callers are PRECISE: only references whose `decl_file` resolved to a
+ * changed file count (an ambiguous NULL decl_file is not asserted as a caller).
+ * `partial` indexes may lack rank/facts/decl_file, so they are tagged
+ * `degraded: true, reason: 'index_partial'` — "no callers" is never complete there.
+ */
+function buildPersistentBlast(snap: BlastSnapshot): BlastResult {
+  const state = snap.state!;
+  const partial = state.status === 'partial';
+
+  // Changed symbols = declared in a changed file; skip the qualified
+  // `Class.method` dual-emit (the bare form already covers the name).
+  const changedSymbols: BlastChangedSymbol[] = [];
+  const seenSym = new Set<string>();
+  for (const s of snap.declRows) {
+    if (s.name.includes('.')) continue;
+    const key = `${s.name}:${s.path}`;
+    if (seenSym.has(key)) continue;
+    seenSym.add(key);
+    changedSymbols.push({ file: s.path, name: s.name, kind: s.kind });
+  }
+
+  const symsByFile = new Map<string, FullSymbolRow[]>();
+  for (const s of snap.callerSymRows) {
+    const arr = symsByFile.get(s.path);
+    if (arr) arr.push(s);
+    else symsByFile.set(s.path, [s]);
+  }
+
+  // Deterministic order first (rank desc, file, line) so dedup keeps the
+  // best-ranked / earliest representative of each caller.
+  const sorted = [...snap.callerRows].sort(
+    (a, b) => b.rank - a.rank || a.fromPath.localeCompare(b.fromPath) || a.line - b.line,
+  );
+  const perSymbol = new Map<string, BlastCallerRow[]>();
+  const seenCaller = new Set<string>();
+  for (const c of sorted) {
+    const enclosing =
+      enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line) ??
+      c.fromPath.split('/').pop() ??
+      c.fromPath;
+    const key = `${c.fromPath}|${enclosing}|${c.toSymbol}`;
+    if (seenCaller.has(key)) continue;
+    seenCaller.add(key);
+    const row: BlastCallerRow = {
+      file: c.fromPath,
+      symbol: enclosing,
+      viaSymbol: c.toSymbol,
+      line: c.line,
+      rank: c.rank,
+    };
+    const arr = perSymbol.get(c.toSymbol);
+    if (arr) arr.push(row);
+    else perSymbol.set(c.toSymbol, [row]);
+  }
+
+  const callersTotal: Record<string, number> = {};
+  const callers: BlastCallerRow[] = [];
+  let truncated = false;
+  for (const [sym, rows] of perSymbol) {
+    callersTotal[sym] = rows.length;
+    if (rows.length > MAX_CALLERS_PER_SYMBOL) truncated = true;
+    callers.push(...rows.slice(0, MAX_CALLERS_PER_SYMBOL));
+  }
+  callers.sort((a, b) => b.rank - a.rank || a.file.localeCompare(b.file) || a.line - b.line);
+
+  const endpoints = new Set<string>();
+  const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
+  for (const f of snap.facts) {
+    factsByFile[f.filePath] = { endpoints: f.endpoints, crons: f.crons };
+    for (const e of f.endpoints) endpoints.add(e);
+  }
+
+  return {
+    changedSymbols,
+    callers,
+    impactedEndpoints: [...endpoints],
+    factsByFile,
+    degraded: partial,
+    ...(partial ? { reason: 'index_partial' as const } : {}),
+    indexSha: state.lastIndexedSha || null,
+    indexedAt: state.updatedAt,
+    callersTotal,
+    truncated,
+  };
 }
 
 /** Enclosing top-level (bare-name) symbol for a line, from persistent rows. */

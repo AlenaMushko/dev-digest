@@ -33,6 +33,8 @@ export const DownstreamImpact = z.object({
   callers: z.array(BlastCaller),
   endpoints_affected: z.array(z.string()),
   crons_affected: z.array(z.string()),
+  /** Distinct callers of this symbol BEFORE the repo-intel per-symbol cap (`callers.length` may be smaller). */
+  callers_total: z.number().int(),
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
@@ -40,6 +42,26 @@ export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  /** PR files revision (`files_head_sha`) only if it equals the PR `head_sha`; null = unproven. */
+  head_sha: z.string().nullable(),
+  /** `last_indexed_sha` of the same index snapshot the data was read from; ''/missing → null. */
+  index_sha: z.string().nullable(),
+  /** ISO time of that index snapshot's state row — informational, not a stale verdict. */
+  indexed_at: z.string().nullable(),
+  /** true = data incomplete/unavailable; see `reason`. `degraded:false` + empty `downstream` = no callers found. */
+  degraded: z.boolean(),
+  reason: z
+    .enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data'])
+    .nullable(),
+  /** Server-computed totals (UI/MCP print these, never recount). `symbols` = impacted symbols (downstream.length). */
+  stats: z.object({
+    symbols: z.number().int(),
+    callers: z.number().int(),
+    endpoints: z.number().int(),
+    crons: z.number().int(),
+  }),
+  /** true if any symbol's callers were cut by the repo-intel cap (callers.length < callers_total). */
+  truncated: z.boolean(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 

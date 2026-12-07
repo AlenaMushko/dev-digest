@@ -64,14 +64,14 @@ describe('MCP server (in-memory client)', () => {
     expect(INSTRUCTIONS.split('\n').length).toBeLessThanOrEqual(3);
   });
 
-  it('list_agents / blast stub / not-found error: structuredContent passes client-side outputSchema validation', async () => {
+  it('list_agents / blast pr_not_found / not-found error: structuredContent passes client-side outputSchema validation', async () => {
     const client = await connect(seededApi());
     const agents = await client.callTool({ name: 'list_agents', arguments: {} });
     expect(agents.isError).toBeFalsy();
     expect((agents.structuredContent as any).total).toBe(2);
     const blast = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/payments-api', pr: 482 } });
-    expect(blast.isError).toBe(true);
-    expect((blast.structuredContent as any).error.code).toBe('not_implemented');
+    expect(blast.isError).toBe(true); // PR not synced locally → actionable pr_not_found, validated against outputSchema
+    expect((blast.structuredContent as any).error.code).toBe('pr_not_found');
     const nf = await client.callTool({ name: 'get_findings', arguments: { repo: 'nope/nope', pr: 1 } });
     expect(nf.isError).toBe(true);
     expect((nf.structuredContent as any).error.code).toBe('repo_not_found');
