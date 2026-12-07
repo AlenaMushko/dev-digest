@@ -225,6 +225,15 @@ def test_exec_config_regex():
         assert not g.GIT_EXEC_CONFIG.match(l), l
 
 
+def test_lfs_standard_drivers_exempt_but_tampered_ones_are_not():
+    ok = ["filter.lfs.clean=git-lfs clean -- %f", "filter.lfs.smudge=git-lfs smudge -- %f", "filter.lfs.process=git-lfs filter-process"]
+    bad = ["filter.lfs.clean=git-lfs clean -- %f; touch x", "filter.lfs.smudge=sh -c evil", "filter.foo.clean=git-lfs clean -- %f",
+           "filter.lfs.process=git-lfs filter-process --x"]
+    assert all(g.LFS_STANDARD.match(l) for l in ok)
+    assert not any(g.LFS_STANDARD.match(l) for l in bad)
+    assert all(g.GIT_EXEC_CONFIG.match(l) and not g.LFS_STANDARD.match(l) for l in bad)
+
+
 # ------------------------------------------------------------------ SubagentStart + main()
 def test_subagent_start_creates_dir_and_reports_path(env):
     out = g.subagent_start({"agent_type": "plan-verifier", "agent_id": "agentCCCC3333"}, env["home"])

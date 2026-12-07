@@ -55,6 +55,9 @@ BRANCH_OK_FLAGS = BRANCH_LIST_FLAGS | {"-v", "-vv", "--verbose", "--no-color"}
 TAG_LIST_FLAGS = {"-l", "--list", "-n", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
 TAG_OK_FLAGS = TAG_LIST_FLAGS | {"--no-column"}
 VALUE_FLAGS = {"--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}  # also accepted as --flag=value
+# Git LFS installs these three filter drivers in the user's global config. They are exempt ONLY with the exact standard values
+# (anything else, e.g. "git-lfs clean; <cmd>", still counts as a program-executing driver).
+LFS_STANDARD = re.compile(r"^filter\.lfs\.(clean=git-lfs clean -- %f|smudge=git-lfs smudge -- %f|process=git-lfs filter-process)$")
 GIT_EXEC_CONFIG = re.compile(r"^(diff\.external|diff\..+\.(textconv|command)|filter\..+\.(clean|smudge|process)|core\.fsmonitor)=", re.I)
 
 ALLOW = ("allow", "")
@@ -130,7 +133,7 @@ def git_exec_surface() -> list[str]:
     r = subprocess.run(["git", "config", "--list"], capture_output=True, text=True, timeout=10)
     if r.returncode != 0:
         raise RuntimeError("git config --list failed")
-    return [l.split("=", 1)[0] for l in r.stdout.splitlines() if GIT_EXEC_CONFIG.match(l)]
+    return [l.split("=", 1)[0] for l in r.stdout.splitlines() if GIT_EXEC_CONFIG.match(l) and not LFS_STANDARD.match(l)]
 
 
 def listing_only(rest: list[str], ok_flags: set[str], list_flags: set[str]) -> bool:
