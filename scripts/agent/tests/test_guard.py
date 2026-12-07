@@ -564,3 +564,9 @@ def test_confined_agents_log_only_denials(env, monkeypatch):
         assert g.main() == code
     log = [json.loads(l) for l in (env["home"] / ".claude" / "agent-runs" / "guard.log").read_text().splitlines()]
     assert [e["verdict"] for e in log if e["agent_type"] == "implementer-ui"] == ["deny"]
+
+
+@pytest.mark.parametrize("agent", CONFINED_AGENTS)
+@pytest.mark.parametrize("rel", ["specs/F001-demo/spec/SPEC.md", "specs/F001-demo/plan/PLAN.md", "server/specs/F002-x/F002-01-y/spec/SPEC.md"])
+def test_confined_agents_cannot_write_spec_or_plan(env, crepo, agent, rel):
+    assert D(C(agent, crepo / rel), env, crepo) == "deny", rel

@@ -17,7 +17,7 @@ Who is guarded (identified by the hook payload's agent_type; the main session an
                                                   specs are immutable. No Bash, NotebookEdit; symlinks denied. PLAN.md and code are never writable.
   implementer-backend, implementer-ui, test-writer, doc-writer : may edit the repo (Files owned stays prompt-level), but NEVER locked acceptance
                                                   tests (<run-dir>/locked-tests.json), ~/.claude/**, .claude/**, scripts/agent/**, .git/**, server/clones/**
-                                                  (doc-writer may edit .claude/agents/README.md); Bash is denied only when it mentions that state (not a sandbox:
+                                                  (doc-writer may edit .claude/agents/README.md), and F### spec/SPEC.md + plan/PLAN.md; Bash is denied only when it mentions that state (not a sandbox:
                                                   the sha256 verification in lock_tests.py is the independent control).
   researcher                                     : no file tools; Bash only for a read-only allowlist (single command, no pipes,
                                                   redirects, substitution; git subcommand + flag allowlist).
@@ -214,6 +214,9 @@ def confined_write_decision(agent_type: str, ti: dict, home: Path, repo: Path) -
             continue
         if any(rel.startswith(p) or rel + "/" == p for p in PROTECTED_REPO) and not (agent_type == "doc-writer" and rel == DOC_WRITER_EXCEPTION):
             return deny(f"{rel} is protected (agent configs, guard scripts, git internals): not writable by {agent_type}")
+        for tail in ("/spec/SPEC.md", "/plan/PLAN.md"):
+            if rel.endswith(tail) and specs.valid_feature_dir(rel[: -len(tail)]):
+                return deny(f"{rel} is a spec/plan document: only spec-creator / implementation-planner (and the user) write it, never {agent_type}")
         if locked is None:
             if re.search(r"\.(?:it\.)?(?:test|spec)\.tsx?$", rel):
                 return deny("the lock manifest is unreadable (fail closed): test files are not writable")
