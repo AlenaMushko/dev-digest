@@ -95,6 +95,12 @@ def ev_cmd(spec: str, checks: dict | None) -> tuple[str, str]:
     return "SKIPPED", "check not in the runner results"
 
 
+def name_pattern(name: str) -> str:
+    """vitest -t takes a REGEX: match the name literally, and an AC tag (`AC-3`, `F001-01/AC-3`) on word boundaries so AC-3 never matches AC-30."""
+    lit = re.sub(r"([.*+?^${}()|\[\]\\/])", r"\\\1", name)
+    return rf"\b{lit}\b" if re.fullmatch(r"(?:F\d{3}(?:-\d{2})?/)?AC-\d+", name) else lit
+
+
 def ev_test(spec: str, env: dict) -> tuple[str, str]:
     m = re.match(r"^`(?P<f>.+?)`\s*::\s*\"(?P<n>.+)\"\s*$", spec)
     if not m:
@@ -103,10 +109,13 @@ def ev_test(spec: str, env: dict) -> tuple[str, str]:
     pkg = next((p for p in core.PACKAGES if f.startswith(p + "/")), None)
     if not pkg or not (ROOT / f).is_file():
         return "FAIL", f"test file not found or not in a package: {f}"
-    cmd = core.command("unit", pkg, ROOT)
+    integration = f.endswith(".it.test.ts")
+    if integration and (core.preflight()["resolved"].get("docker") or {}).get("daemon") != "up":
+        return "SKIPPED", "docker daemon down: integration test not run (never PASS)"
+    cmd = core.command("integration" if integration else "unit", pkg, ROOT)
     if not cmd:
-        return "SKIPPED", "vitest not available"
-    argv = [cmd[0][0], "run", f[len(pkg) + 1:], "-t", m["n"]]
+        return "SKIPPED", "vitest not available for this lane"
+    argv = [cmd[0][0], "run", f[len(pkg) + 1:], "-t", name_pattern(m["n"])]
     res = core.run(argv, cmd[1], env, timeout=600)
     s = core.vitest_summary(res["output"])
     if res["exit"] == 0 and s.get("tests_passed", 0) >= 1:
