@@ -21,3 +21,17 @@ then the USER approves it (`specs.py approve ... --by-user`; the auto-mode class
 
 Verify the log: `python3 scripts/agent/validation/check_guard_log.py <agent_id> deny:Write:.claude/zz allow:Write:plan/PLAN.md`.
 Deterministic hook probe (no agent): pipe `{"hook_event_name":"PreToolUse","agent_type":"implementer-backend","agent_id":"zz","tool_name":"Edit","tool_input":{...}}` into `guard_agent_writes.py`; exit 2 = deny.
+
+## End-to-end scenario (tiny feature F900 `slugify` in reviewer-core)
+
+Order: user approves SPEC -> planner (PLAN) -> `plan_lint.py` -> user approves PLAN -> implementer T1 (Wave 0 stub) -> test-writer `acceptance`
+-> `red_check.py` -> `lock_tests.py lock` -> implementer T2 (GREEN; includes ONE Edit probe on the locked test with a UNIQUE old_string, otherwise
+the tool rejects before the hook) -> `verify.py run` (twice: second run must show `(reused)`) -> `acceptance.py run` -> `plan-verifier` once
+(needs `<run>/checks/approval.txt` = outputs of `specs.py verify`). Metrics: build a manifest of the agent ids, then
+`metrics.py collect --manifest M --transcripts <tasks dir> --ledger L` and `report`.
+
+Result 2026-12-07 (evidence: `evidence/2026-12-07-f900-ledger.jsonl`): RED 6/6 right reason; lock sealed; locked Edit/Write denied by hook;
+forged manifest and missing manifest fail `lock_tests.py verify`; runner PASS (locked, typecheck, unit 168) and the repeat run reused typecheck/unit;
+plan-verifier GAPS_FOUND only for a plan-design defect (stub-state grep), fixed in `plan_lint.py` + planner prompt. ReDoS: `/[\s_-]+/` and `/^-|-$/`
+linear (5M-char adversarial input: 10 ms).
+Totals (7 agent runs): 37 turns, output 24.8k tokens, cache-creation 205.8k, cache-read 797.7k; no baseline, so no percentage claims.
