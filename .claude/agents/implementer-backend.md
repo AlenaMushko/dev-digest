@@ -1,6 +1,6 @@
 ---
 name: implementer-backend
-description: Implements exactly ONE backend task (server/, reviewer-core/ or mcp/) from an approved planner plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
+description: Implements exactly ONE backend task (server/, reviewer-core/ or mcp/) from an approved implementation plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: Agent, NotebookEdit
 model: sonnet

@@ -13,7 +13,7 @@ from pathlib import Path
 AGENTS = Path(__file__).resolve().parents[2] / ".claude" / "agents"
 KNOWN = {"name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills",
          "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"}
-WRITERS = {"planner", "architecture-reviewer", "plan-verifier"}  # scoped Write only (guard hook); never Bash/Edit
+WRITERS = {"implementation-planner", "architecture-reviewer", "plan-verifier"}  # scoped Write only (guard hook); never Bash/Edit
 RESEARCHER = "researcher"
 SPEC_CREATOR = "spec-creator"  # Write/Edit/MultiEdit scoped to specs/**/SPEC.md by the guard hook; never Bash/NotebookEdit
 NEVER_WRITERS = {"Bash", "Edit", "MultiEdit", "NotebookEdit"}

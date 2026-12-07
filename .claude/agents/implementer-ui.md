@@ -1,6 +1,6 @@
 ---
 name: implementer-ui
-description: Implements exactly ONE frontend task (client/ — Next.js 15 App Router, React 19, TanStack Query, next-intl, Tailwind) from an approved planner plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
+description: Implements exactly ONE frontend task (client/ — Next.js 15 App Router, React 19, TanStack Query, next-intl, Tailwind) from an approved implementation plan; safe to run in parallel with other implementers. The prompt must contain the task ID, goal, files owned, acceptance criteria and verify commands. Does not plan, commit or push.
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: Agent, NotebookEdit
 model: sonnet

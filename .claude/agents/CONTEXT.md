@@ -16,7 +16,7 @@ rules live in:
   `scripts/agent/run.py new`.
 - The task spec and acceptance criteria live in the plan file. You receive `plan#<section>` references, not copies.
   Read only the referenced sections.
-- Roles that may write artifacts (planner, architecture-reviewer, plan-verifier) write **only** to
+- Roles that may write artifacts (implementation-planner, architecture-reviewer, plan-verifier) write **only** to
   `<run-dir>/artifacts/<your agent_type>/<your agent_id>/` (the exact path is given to you at start). Never to the
   repo, agent configs, the approved plan/spec, or another agent's artifacts. Researcher does not write files.
 - Artifacts from earlier runs are stale: only use artifacts under the current run ID.

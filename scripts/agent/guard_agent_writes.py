@@ -6,7 +6,7 @@ Registered in .claude/settings.json (settings-level, so it is not skipped like f
   SubagentStart                                                -> this script --subagent-start (tells the agent its artifact dir)
 
 Who is guarded (identified by the hook payload's agent_type; the main session and other agents are not touched):
-  planner, architecture-reviewer, plan-verifier : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
+  implementation-planner, architecture-reviewer, plan-verifier : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
                                                   (current run from ~/.claude/agent-runs/CURRENT.json; .md/.json/.jsonl/.txt only);
                                                   Edit/MultiEdit/NotebookEdit/Bash are denied.
   spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/specs/<feature>/SPEC.md (cross-module) or
@@ -30,7 +30,7 @@ import sys
 import time
 from pathlib import Path
 
-WRITERS = {"planner", "architecture-reviewer", "plan-verifier"}
+WRITERS = {"implementation-planner", "architecture-reviewer", "plan-verifier"}
 RESEARCHER = "researcher"
 SPEC_CREATOR = "spec-creator"
 GUARDED = WRITERS | {RESEARCHER, SPEC_CREATOR}

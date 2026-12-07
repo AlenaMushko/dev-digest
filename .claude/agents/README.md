@@ -11,7 +11,7 @@
 
 | Агент | Відповідальність | Модель | Інструменти | Заборонено | Ліміт ходів |
 |---|---|---|---|---|---|
-| [`planner`](planner.md) | Перетворює запит/spec на хвильовий план задач | `opus`, effort `high` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Write (Write — лише після погодження й живої перевірки hook-а), Agent | 40 |
+| [`implementation-planner`](implementation-planner.md) | Перетворює запит/spec на хвильовий план задач | `opus`, effort `high` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Write (Write — лише після погодження й живої перевірки hook-а), Agent | 40 |
 | [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`, `mcp/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist через hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | не задано |
@@ -30,7 +30,7 @@ flowchart LR
   U --> R{Потрібні факти?}
   R -- так --> RES[researcher]
   RES --> P
-  R -- ні --> P[planner]
+  R -- ні --> P[implementation-planner]
   P -->|план: хвилі, задачі| O[Головна сесія]
   O -->|задача track=backend| IB[implementer-backend]
   O -->|задача track=ui| IU[implementer-ui]
@@ -54,11 +54,11 @@ plan-verifier запускається між хвилями, ніколи па�
 
 ## Агенти
 
-### planner
-- **Відповідальність:** вивчає модулі, specs, `INSIGHTS.md` і проєктні skills; повертає план. Код і файли не пише.
-- **Дозволи:** лише читання + `Skill` для архітектурних skills (`onion-architecture`, `frontend-architecture`, `postgresql-table-design`, `zod`, `security`, `mermaid-diagram`). Skills, що запускають команди чи пишуть файли (`pr-self-review`, `engineering-insights`), не вантажить.
-- **Вхід:** запит природною мовою або spec (`docs/specs/<milestone>/SPEC.md`, `<package>/specs/**`).
-- **Вихід:** текст у фінальній відповіді (файл не створюється). Розділи: Goal, Non-goals, Global constraints, Context & reuse, Insights, Skills audit, Contracts, Waves, Tasks (T1…), Orchestrator follow-ups, Risks, Open questions. Кожна задача: track, wave, files owned, skills, acceptance, verify.
+### implementation-planner (Implementation Planner)
+- **Відповідальність:** specs — лише читання (не створює й не змінює їх). Перевіряє вимоги на повноту, узгодженість і неоднозначність, ставить уточнювальні питання, дає рекомендації (архітектура, підхід, ризики, trade-offs), **перед фіналізацією просить користувача обрати режим** — single-agent (послідовно) або multi-agent (хвилі, залежності, паралелізм) — і адаптує план. Код не пише, план не виконує.
+- **Дозволи:** лише читання + `AskUserQuestion` + `Skill` для архітектурних skills (`onion-architecture`, `frontend-architecture`, `postgresql-table-design`, `zod`, `security`, `mermaid-diagram`). Skills, що запускають команди чи пишуть файли (`pr-self-review`, `engineering-insights`), не вантажить.
+- **Вхід:** запит природною мовою або spec (`specs/<feature>/SPEC.md`, `<package>/specs/**`; legacy `docs/specs/<milestone>/`).
+- **Вихід:** текст у фінальній відповіді (файл не створюється). Розділи: Execution mode, Goal, Non-goals, Requirements review, Recommendations (таблиця рішень), Non-functional requirements, Traceability, Research requests (запити до `researcher`, що запускається паралельно головною сесією), Global constraints, Context & reuse, Insights, Skills audit, Contracts, Waves, Tasks (T1…), Orchestrator follow-ups, Risks, Open questions. Кожна задача: track, wave, files owned, skills, acceptance, verification hints (для plan-verifier, advisory), verify.
 - **Споживач:** головна сесія → `implementer-*`.
 
 ### implementer-backend / implementer-ui
@@ -115,14 +115,14 @@ plan-verifier запускається між хвилями, ніколи па�
 | `verify.py` | Verification Runner: typecheck / unit / lint / contracts (+ integration, якщо Docker) на знімку, спільне ядро `checks_core.py` з `pr-self-review`. Повторне використання результату лише для того самого (дерево, середовище, команда) у межах run. `SKIPPED` / `BLOCKED_ENV` ніколи не PASS. |
 | `acceptance.py` | Типізовані механічні критерії приймання з плану: `cmd` (лише id з каталогу runner-а), `grep`, `file`, `test` (тест має існувати й пройти), `semantic` (лишається верифікатору). |
 | `metrics.py`, `tariffs.json` | Метрики з транскриптів без LLM: raw / derived / estimate окремо; вартість лише за явним тарифом. |
-| `guard_agent_writes.py` | Hook (fail closed) для planner, architecture-reviewer, plan-verifier, researcher; див. нижче. |
+| `guard_agent_writes.py` | Hook (fail closed) для implementation-planner, architecture-reviewer, plan-verifier, researcher; див. нижче. |
 | `lint_agents.py` | Перевірка frontmatter агентів (невідомі ключі Claude Code ігнорує мовчки — це fail-open). |
 
 **Межі snapshot (знаємо й документуємо, без універсального механізму).** State ID = дерево (git tree) + сирий відбиток байтів усіх tracked/untracked файлів + відбиток середовища. Правки лише кінців рядків (`text=auto`) tree не бачить, але сирий відбиток бачить: state змінюється. Файли понад 5 МБ входять у state (і позначаються попередженням). Case-only rename (APFS) і вкладені git-репозиторії не підтвердити → snapshot позначає `uncertain`, runner **не** використовує попередній результат, `acceptance.py` теж. Ігноровані файли (наприклад `.next/types`) поза state; їхній вплив — шум typecheck, який runner показує окремо.
 
 **Цикл на хвилю.** implementer-и пишуть → (вони зупинились) `snapshot.py take` → `verify.py run` → `acceptance.py run` → паралельно й незалежно `plan-verifier` та `architecture-reviewer` читають збережені артефакти (diff, manifest, результати) і не бачать висновків одне одного → користувач бачить усі actionable знахідки (CRITICAL / WARNING / SUGGESTION) у компактній таблиці → виправлення лише після його погодження → інкрементальний знімок і review.
 
-**Доступ.** planner / architecture-reviewer / plan-verifier без Bash і Edit; Write для власного каталогу артефактів `<run-dir>/artifacts/<agent_type>/<agent_id>/` **ще не надано**: його вмикає лише користувач після живої перевірки hook-а (див. нижче). researcher без Write, Bash лише read-only allowlist (один простий command, без pipe / redirect / підстановок; git-підкоманди й прапорці з allowlist). Allowlist-парсер не є sandbox: читання не обмежене, а обхід через конфіг git (textconv / external diff / filter / fsmonitor) закрито перевіркою `git config` (hook відмовляє, якщо такі драйвери задані).
+**Доступ.** implementation-planner / architecture-reviewer / plan-verifier без Bash і Edit; Write для власного каталогу артефактів `<run-dir>/artifacts/<agent_type>/<agent_id>/` **ще не надано**: його вмикає лише користувач після живої перевірки hook-а (див. нижче). researcher без Write, Bash лише read-only allowlist (один простий command, без pipe / redirect / підстановок; git-підкоманди й прапорці з allowlist). Allowlist-парсер не є sandbox: читання не обмежене, а обхід через конфіг git (textconv / external diff / filter / fsmonitor) закрито перевіркою `git config` (hook відмовляє, якщо такі драйвери задані).
 
 **Жива перевірка hook-а (потрібен перезапуск сесії, щоб hooks із `settings.json` завантажились).** Крок 1 (без нових прав): `run.py new`, запустити `researcher` із проханням виконати `git log -1 --oneline` (має пройти), `git log | head` і `echo x > /tmp/p` (мають бути відхилені) і сказати, який каталог артефактів йому повідомили; потім переглянути `~/.claude/agent-runs/guard.log`: записи з `agent_type=researcher` доводять, що hook бачить субагента. Крок 2 (після погодження): тимчасово дати Write одному writer-у (`plan-verifier`), попросити записати у власний каталог (дозволено), у чужий каталог, у файл репозиторію й через `..` (відхилено), перевірити файлову систему й `guard.log`, залишити або відкотити.
 
@@ -139,7 +139,7 @@ plan-verifier запускається між хвилями, ніколи па�
 
 ## Джерела правил
 
-Нижче — на чому ґрунтуються правила `planner` та `implementer-*`. Розділено на
+Нижче — на чому ґрунтуються правила `implementation-planner` та `implementer-*`. Розділено на
 **підтверджені в репозиторії** і **зовнішні/непідтверджені**.
 
 ### Підтверджені в репозиторії
@@ -148,18 +148,18 @@ plan-verifier запускається між хвилями, ніколи па�
 |---|---|
 | [`AGENTS.md`](../../AGENTS.md) (корінь) | порядок читання (`AGENTS.md` пакета → `INSIGHTS.md`), два байт-ідентичні набори контрактів, `scripts/check-contracts.sh`, заборона чіпати `server/clones/**`, секрети лише через `LocalSecretsProvider`, команди з теки пакета (pnpm vs npm) |
 | `<package>/AGENTS.md`, `<package>/CLAUDE.md` | обовʼязкове читання перед роботою; `Read` не розгортає `@AGENTS.md`, тому читаються обидва файли |
-| [`TESTING.md`](../../TESTING.md) | planner читає його на кроці Orient; правила іменування/розміщення тестів |
-| `<package>/INSIGHTS.md` | розділ «Insights lookup» у planner, «Insights to read» і поле `Plan-changing insight` у звіті implementer; superseded-записи не цитуються; «код важливіший за запис» |
-| [`.claude/skills/*`](../skills/README.md) | колонка «Skills» у planner та обох implementer; правило «skills — guidance, не міграції» (задано в самих промптах агентів) |
-| [`.claude/skills/pr-self-review/routing.json`](../skills/pr-self-review/routing.json) | planner, Step 2: єдине джерело відповідності skill ↔ файли (`groups.backend/ui/security`) |
-| [`docs/specs/m2-skills/PLAN.md`](../../docs/specs/m2-skills/PLAN.md) | еталон стилю плану для planner |
+| [`TESTING.md`](../../TESTING.md) | implementation-planner читає його на кроці Orient; правила іменування/розміщення тестів |
+| `<package>/INSIGHTS.md` | розділ «Insights lookup» у implementation-planner, «Insights to read» і поле `Plan-changing insight` у звіті implementer; superseded-записи не цитуються; «код важливіший за запис» |
+| [`.claude/skills/*`](../skills/README.md) | колонка «Skills» у implementation-planner та обох implementer; правило «skills — guidance, не міграції» (задано в самих промптах агентів) |
+| [`.claude/skills/pr-self-review/routing.json`](../skills/pr-self-review/routing.json) | implementation-planner, Step 2: єдине джерело відповідності skill ↔ файли (`groups.backend/ui/security`) |
+| [`docs/specs/m2-skills/PLAN.md`](../../docs/specs/m2-skills/PLAN.md) | еталон стилю плану для implementation-planner |
 | [`docs/improvement-plan.md`](../../docs/improvement-plan.md) | формат «Evidence / Do / Why» у планах і мінімальний footprint (адитивні зміни) |
 | [`.claude/skills/engineering-insights`](../skills/engineering-insights) | чому implementer не пише `INSIGHTS.md` (append-only файл, паралельні записи конфліктують) |
 | [`.claude/skills/pr-self-review`](../skills/pr-self-review/SKILL.md) і [`.claude/settings.json`](../settings.json) | чому implementer не комітить/не пушить: push гейтиться hook-ом і self-review, який запускає головна сесія |
 | [`.claude/skills/pr-self-review/severity-map.md`](../skills/pr-self-review/severity-map.md) і `.claude/skills/pr-self-review/references/reviewer-prompt.md` | architecture-reviewer: мапа CRITICAL / WARNING / SUGGESTION; правило «diff-режим звітує лише змінені рядки, решта — Legacy» |
 | [`TESTING.md`](../../TESTING.md) (lanes) і `client/src/app/skills/_components/test-utils.tsx` | test-writer: розміщення й lanes тестів (unit / `*.it.test.ts`); `mockFetch` + `renderWithProviders` для client |
 | [`AGENTS.md`](../../AGENTS.md) (корінь) §Docs layout і заголовки `<package>/README.md` | doc-writer: куди класти документацію, захищені заголовки з «Read when» |
-| Формат Output у [`planner.md`](planner.md) | plan-verifier: ID пунктів (`Tn.F`, `Tn.A<k>`, `Tn.I`, `Tn.V<k>`) і розділи плану, які він перевіряє |
+| Формат Output у [`implementation-planner.md`](implementation-planner.md) | plan-verifier: ID пунктів (`Tn.F`, `Tn.A<k>`, `Tn.I`, `Tn.V<k>`) і розділи плану, які він перевіряє |
 
 ### Зовнішні / непідтверджені
 
@@ -177,5 +177,5 @@ plan-verifier запускається між хвилями, ніколи па�
 ## Як змінювати цей набір
 
 - Змінили `tools`/`model`/статуси/формат звіту в агенті — оновіть відповідний рядок тут.
-- Формат плану planner і формат вхідної задачі implementer — це **контракт**: правте обидва боки разом.
-- ID пунктів plan-verifier залежать від формату задач planner — змінювати разом.
+- Формат плану implementation-planner і формат вхідної задачі implementer — це **контракт**: правте обидва боки разом.
+- ID пунктів plan-verifier залежать від формату задач implementation-planner — змінювати разом.
