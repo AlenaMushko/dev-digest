@@ -146,3 +146,7 @@ plan-verifier запускається між хвилями, ніколи па�
 - Змінили `tools`/`model`/статуси/формат звіту в агенті — оновіть відповідний рядок тут.
 - Формат плану implementation-planner і формат вхідної задачі implementer — це **контракт**: правте обидва боки разом.
 - ID пунктів plan-verifier залежать від формату задач implementation-planner — змінювати разом.
+
+## Валідація та відомі обмеження
+
+Повторювані сценарії, метрики F900 (еталон, не доказ оптимізації), обмеження (hooks fail-open, Bash-фільтр за підрядками) і відкладені перевірки (Architecture Reviewer `plan` live; Plan Verifier PASS після фіксу — UNVERIFIED) → `scripts/agent/validation/SCENARIOS.md`.

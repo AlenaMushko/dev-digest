@@ -35,3 +35,19 @@ forged manifest and missing manifest fail `lock_tests.py verify`; runner PASS (l
 plan-verifier GAPS_FOUND only for a plan-design defect (stub-state grep), fixed in `plan_lint.py` + planner prompt. ReDoS: `/[\s_-]+/` and `/^-|-$/`
 linear (5M-char adversarial input: 10 ms).
 Totals (7 agent runs): 37 turns, output 24.8k tokens, cache-creation 205.8k, cache-read 797.7k; no baseline, so no percentage claims.
+Extra: 64 tool calls, 7 duplicate reads across 5 paths, 2 reused verification results.
+
+## Status, limitations, pending (2026-12-07)
+
+**Reference baseline, not proof of optimisation.** The F900 numbers above are the first measured point for later comparison; nothing was measured before, so they show no improvement.
+
+**Verdicts**
+- Live security checks, RED 6/6, GREEN (locked integrity, typecheck, 168 unit) and verification reuse: PASS (evidence above).
+- Plan Verifier: the ledger has ONE `final-gate` run, which ended `GAPS_FOUND` (plan-design defect, fixed in `1860864`). A re-run after the fix was **not recorded**, so the post-fix PASS is **UNVERIFIED**. Re-run it on the next real feature; do not assume it.
+
+**Known limitations**
+- Hooks fail open on a runtime failure (crash = exit 1, missing `python3` = 127). The independent SHA-256 gates (lock manifest, approval hashes) detect an integrity violation afterwards; they do not prevent it.
+- Bash restrictions are substring-based, not a sandbox.
+
+**Pending live validation**
+- `architecture-reviewer` in mode `plan` (plan flagged `Arch plan review: required`) and its artifact Write were never exercised live (F900 was `Mode: lite`, review not required). Validate on the next real feature that needs it: a plan crossing a contract, migration, security-critical path or new layer.
