@@ -51,11 +51,16 @@ def parse_tasks(plan: str) -> list[dict]:
         files = {"create": [], "modify": [], "unit": []}
         fl = g(r"\*\*Files owned:\*\*\s*(.+)") or ""
         for kind, seg in re.findall(r"(create|modify|unit tests[^:]*):\s*([^·]*)", fl):
-            files["unit" if kind.startswith("unit") else kind] += re.findall(r"`([^`]+)`", seg)
+            files["unit" if kind.startswith("unit") else kind] += re.findall(r"`([^`]+)`", re.sub(r"\([^)]*\)", "", seg))  # prose in (...) is not a path
         tasks.append({"n": n, "title": title, "wave": g(r"\*\*Wave:\*\*\s*(\d+)"), "depends": g(r"\*\*Depends on:\*\*\s*(.+)") or "",
                       "covers_raw": g(r"\*\*Covers:\*\*\s*(.+)") or "", "files": files,
                       "acc": [m2 for l in b.splitlines() if (m2 := LINE_RX.match(l))], "body": b})
     return tasks
+
+
+def created_earlier(tasks: list[dict], t: dict) -> set[str]:
+    """Paths created by tasks that come before t: a later task may legitimately modify them."""
+    return {p for o in tasks if o["n"] < t["n"] for p in o["files"]["create"]}
 
 
 def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS) -> tuple[list[str], list[str]]:
@@ -123,7 +128,7 @@ def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS)
             for p in paths:
                 if p in locked_paths:
                     errs.append(f"{tid}: locked test {p} must not be in Files owned")
-                if p.endswith(".md") is False and kind == "modify" and not (repo / p).exists():
+                if p.endswith(".md") is False and kind == "modify" and not (repo / p).exists() and p not in created_earlier(tasks, t):
                     errs.append(f"{tid}: modify path does not exist: {p} (mark it create, or fix the path)")
                 if kind == "create" and (repo / p).exists():
                     errs.append(f"{tid}: create path already exists: {p}")

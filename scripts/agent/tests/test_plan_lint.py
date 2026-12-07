@@ -167,3 +167,18 @@ def test_arch_plan_review_note(r):
                                               ("a.b", "axb", False)])
 def test_name_pattern_is_literal_and_word_bounded(name, text, expect):
     assert bool(re.search(acceptance.name_pattern(name), text)) is expect
+
+
+def test_parse_tasks_ignores_prose_in_parentheses_and_allows_modify_of_earlier_create():
+    plan = PLAN.split("## Tasks")[0] + """## Tasks
+### T1 — stub
+- **Wave:** 0
+- **Files owned:** create: `server/src/new_mod.ts` · modify: `server/src/index.ts` (one line `export { x } from './new_mod.js';` after `groundFindings`)
+### T2 — impl
+- **Wave:** 1
+- **Files owned:** modify: `server/src/new_mod.ts`
+"""
+    tasks = pl.parse_tasks(plan)
+    assert tasks[0]["files"]["modify"] == ["server/src/index.ts"]
+    assert pl.created_earlier(tasks, tasks[1]) == {"server/src/new_mod.ts"}
+    assert pl.created_earlier(tasks, tasks[0]) == set()
