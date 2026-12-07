@@ -16,8 +16,8 @@
 | [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist через hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | не задано |
 | [`test-writer`](test-writer.md) | Пише або розширює тести для **однієї** цілі в одному треку (ui / backend); production-код не змінює | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
-| [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Skill | Bash, Write (див. вище), Edit, MultiEdit, NotebookEdit, Agent | 40 |
-| [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob | Bash, Write (див. вище), Edit, MultiEdit, NotebookEdit, Skill, Agent | 50 |
+| [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 40 |
+| [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob | Bash, Edit, MultiEdit, NotebookEdit, Skill, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 50 |
 | [`doc-writer`](doc-writer.md) | Пише й оновлює документацію з mermaid-діаграмами у правильному місці | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
 | [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `spec/SPEC.md` (EARS) у теці фічі `specs/F###-slug/` (2+ модулі) або `<package>/specs/F###-slug/`; у фонових subagent-ів може не бути `AskUserQuestion` → питання повертає головній сесії | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/spec/SPEC.md` теки, прив'язаної до run; approved spec незмінний, hook) | 50 |
 
@@ -83,14 +83,14 @@ plan-verifier запускається між хвилями, ніколи па�
 
 ### architecture-reviewer
 - **Відповідальність:** перевіряє межі onion у `server/` і `reviewer-core/`, frontend-architecture у `client/`, байт-ідентичність контрактів. Нічого не змінює.
-- **Дозволи:** лише читання; `Bash` — allowlist на рівні промпту (`git diff`, `scripts/check-contracts.sh`, окремий виняток для depcruise). `Skill` — лише `onion-architecture` / `frontend-architecture`.
-- **Вхід:** `mode` (`diff` за замовчуванням або `paths`), base ref (за замовчуванням `main`), опційно задачі з Files owned. Нечіткий scope → блок `Need clarification`; git недоступний → блок `Blocked`.
+- **Дозволи:** лише читання, **без Bash** (frontmatter і hook). Факти (diff, manifest, результат `contracts`) читає зі збережених артефактів runner-а. `Skill` — лише `onion-architecture` / `frontend-architecture`.
+- **Вхід:** `mode` (`diff` за замовчуванням, `paths` або `plan` — лише для планів з `Arch plan review: required`), base ref (за замовчуванням `main`), опційно задачі з Files owned. Нечіткий scope → блок `Need clarification`; git недоступний → блок `Blocked`.
 - **Вихід:** `BLOCK | PASS_WITH_WARNINGS | PASS`; таблиця Findings (`CRITICAL | WARNING | SUGGESTION`, `verified`, `file:line`), окремо Legacy, Checks run, Not checked.
 - **Споживач:** головна сесія (перед `pr-self-review`).
 
 ### plan-verifier
 - **Відповідальність:** звіряє готовий код із затвердженим планом і вимогами spec: Files owned, Acceptance, Interfaces, Verify, global constraints, non-goals. Не оцінює якість і не виправляє.
-- **Дозволи:** лише читання; `Bash` — allowlist на рівні промпту (verify-команди плану за безпечними шаблонами). `Skill` заборонено навмисно.
+- **Дозволи:** лише читання, **без Bash** (frontmatter і hook); результати перевірок бере зі збережених артефактів runner-а. `Skill` заборонено навмисно.
 - **Вхід:** план (текст або шлях), джерело вимог (SPEC або запит), задачі/хвилі, base ref; звіти implementer-ів — лише як твердження.
 - **Вихід:** `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; матриця PASS / PARTIAL / FAIL / UNVERIFIED з доказами, Verify commands run, Requirements coverage, Scope check.
 - **Споживач:** головна сесія (між хвилями або перед PR).
@@ -135,7 +135,7 @@ plan-verifier запускається між хвилями, ніколи па�
 - **`INSIGHTS.md`** пише лише головна сесія (`engineering-insights`); паралельні агенти лише повертають інсайти у звіті.
 - **Статуси нових агентів:** test-writer — `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`; architecture-reviewer — `BLOCK | PASS_WITH_WARNINGS | PASS` (+ блоки `Need clarification` / `Blocked`); plan-verifier — `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; doc-writer — `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`.
 - test-writer пише лише тести (production-код не змінює); doc-writer і всі субагенти не пишуть `INSIGHTS.md` — це робить головна сесія через `engineering-insights`.
-- architecture-reviewer і plan-verifier — лише читання; Bash-allowlist діє на рівні промпту.
+- architecture-reviewer і plan-verifier — лише читання, без Bash.
 - **Контракти** живуть у двох копіях (`server/src/vendor/shared`, `client/src/vendor/shared`), змінюються лише у хвилі 0; перевірка — `scripts/check-contracts.sh`.
 
 ## Джерела правил
