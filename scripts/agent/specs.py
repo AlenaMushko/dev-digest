@@ -143,6 +143,22 @@ def _load(path: Path) -> dict:
         return {}
 
 
+def record(key: str, payload: dict, approvals: Path = APPROVALS) -> dict:
+    """Atomically store an integrity record (approved documents, lock seals) in the store outside the repo."""
+    data = _load(approvals)
+    data[key] = payload
+    approvals.parent.mkdir(parents=True, exist_ok=True)
+    tmp = approvals.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, approvals)
+    return payload
+
+
+def lookup(key: str, approvals: Path = APPROVALS) -> dict | None:
+    rec = _load(approvals).get(key)
+    return rec if isinstance(rec, dict) else None
+
+
 def approve(doc: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> str:
     key, kind = doc_key(doc, repo)
     if kind == "plan":
@@ -158,13 +174,7 @@ def approve(doc: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> str:
         raise ValueError("Open questions are not empty: resolve them before approving")
     text = re.sub(r"(?m)^Status:.*$", "Status: approved", text, count=1)
     doc.write_text(text, encoding="utf-8")
-    data = _load(approvals)
-    data[key] = {"sha256": _sha(doc), "approved_at": time.strftime("%Y-%m-%d")}
-    approvals.parent.mkdir(parents=True, exist_ok=True)
-    tmp = approvals.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, approvals)
-    return data[key]["sha256"]
+    return record(key, {"sha256": _sha(doc), "approved_at": time.strftime("%Y-%m-%d")}, approvals)["sha256"]
 
 
 def verify(doc: Path, repo: Path = ROOT, approvals: Path = APPROVALS) -> tuple[bool, str]:

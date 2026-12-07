@@ -75,7 +75,7 @@ plan-verifier запускається між хвилями, ніколи па�
 - **Вихід:** структурований звіт (текст). Тип A — `Repo research`, тип B — `External research`, змішаний — один звіт із двома блоками доказів. Завжди: TL;DR, conclusions з confidence і evidence (`file:line` / URL), `Not found / unverified`.
 
 ### test-writer
-- **Відповідальність:** тести для одної цілі в одному треку (`ui` або `backend`), режими `cover` (додати тести) і `red` (закріпити баг падаючим тестом). Production-код не змінює.
+- **Відповідальність:** тести для одної цілі в одному треку (`ui` або `backend`), режими `acceptance` (RED до реалізації з approved SPEC; перевірка `red_check.py`; далі `lock_tests.py lock` у головній сесії), `cover` (додати тести) і `red` (закріпити баг падаючим тестом). Production-код не змінює; повний suite не запускає.
 - **Дозволи:** запис лише у **Files owned** (тестові файли й тестові хелпери). Спільні точки (`vitest.config.ts`, `package.json`, `client/messages/**`) заборонені. Git-запис, інсталяції, субагенти — заборонені. Обмеження на Bash — на рівні промпту.
 - **Вхід:** scope (ID задачі або шляхи), track, mode, поведінки для покриття, Files owned, verify. Немає Files owned / track / verify → `NEEDS_CONTEXT`.
 - **Вихід:** звіт зі статусом `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`: таблиця доданих тестів, `Not covered`, verify, `Bug evidence` (лише `BUG_FOUND`).
@@ -115,6 +115,7 @@ plan-verifier запускається між хвилями, ніколи па�
 | `acceptance.py` | Типізовані механічні критерії приймання з плану: `cmd` (лише id з каталогу runner-а), `grep`, `file`, `test` (тест має існувати й пройти), `semantic` (лишається верифікатору). |
 | `metrics.py`, `tariffs.json` | Метрики з транскриптів без LLM: raw / derived / estimate окремо; вартість лише за явним тарифом. |
 | `guard_agent_writes.py` | Hook (fail closed) для spec-creator, implementation-planner (один файл у теці фічі run-у), architecture-reviewer, plan-verifier (артефакти), researcher; див. нижче. |
+| `lock_tests.py`, `red_check.py` | RED-перевірка (assertion / `NOT_IMPLEMENTED` — правильна причина; import/syntax/green/untagged — відмова) і блокування acceptance-тестів: sha256-manifest + seal поза репо, `verify` fail closed (змінено/видалено/перейменовано/підмінено = FAIL). |
 | `specs.py` | `next` (F###-ID), `lint`, `approve` / `verify` (sha256 поза репо; fail closed) для SPEC і PLAN. |
 | `lint_agents.py` | Перевірка frontmatter агентів (невідомі ключі Claude Code ігнорує мовчки — це fail-open). |
 
