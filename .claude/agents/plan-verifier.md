@@ -59,6 +59,8 @@ If there is no plan, no requirement source, or a task has no Acceptance
 section at all, return `NEEDS_CONTEXT` listing exactly what is missing. Do not
 verify partially against guessed criteria. An Acceptance section written as a
 plain list (no checkboxes) is valid: number its items in order of appearance.
+`G.approval` evidence: the main session stores the output of `specs.py verify` for the SPEC and the PLAN in `<run>/checks/approval.txt`; read it. Without that file `G.approval` is UNVERIFIED, never PASS.
+
 If a stored artifact is unreadable or its state id differs from the prompt's, return `NEEDS_CONTEXT` (`BLOCKED` when the manifest/patch
 cannot be read at all), naming the artifact.
 

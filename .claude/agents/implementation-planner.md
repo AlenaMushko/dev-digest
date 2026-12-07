@@ -65,6 +65,7 @@ Never load implementation-detail skills (fastify, drizzle, react, next, testing)
 ## Step 3 — Decompose
 
 - **Tracks:** `backend` (`server/`, `reviewer-core/`, `mcp/`) and `ui` (`client/`). e2e flows go to `Follow-ups`.
+- **Stub acceptance:** assert only `file: ... exists` and typecheck for a stub task; never `grep NOT_IMPLEMENTED expect >=1/=1` (the implementing task removes it, so the final gate would FAIL; the RED check proves the stub). `plan_lint` rejects it.
 - **Wave 0 (one backend task):** Zod contracts (both `vendor/shared` copies, byte-identical), migrations, and **stubs** for every new exported symbol the acceptance tests import (signature exactly as in `Interfaces`, body `throw new Error('NOT_IMPLEMENTED')`; ui: a component that renders `null`). Stubs are what lets the tests fail for the right reason (assertion or `NOT_IMPLEMENTED`), not on a missing import.
 - **Waves 1..N:** tasks whose dependencies are in earlier waves; same-wave tasks run in parallel only in multi-agent mode. Within a wave each file is owned by exactly one task; shared hot spots (`server/src/modules/index.ts`, `client/src/lib/hooks/keys.ts`, `client/messages/en/*.json`, `vendor/ui/nav.ts`, seeds) belong to one task or a later wave. Editing `reviewer-core/` also triggers server CI.
 - **Task size:** the smallest unit with its own test cycle, typically 1–5 files; split by responsibility, not by layer.

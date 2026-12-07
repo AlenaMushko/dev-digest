@@ -182,3 +182,10 @@ def test_parse_tasks_ignores_prose_in_parentheses_and_allows_modify_of_earlier_c
     assert tasks[0]["files"]["modify"] == ["server/src/index.ts"]
     assert pl.created_earlier(tasks, tasks[1]) == {"server/src/new_mod.ts"}
     assert pl.created_earlier(tasks, tasks[0]) == set()
+
+
+def test_stub_state_grep_is_rejected_but_expect_zero_is_fine(r):
+    bad = PLAN.replace("[T1.A1] cmd: typecheck server", "[T1.A1] grep: `NOT_IMPLEMENTED` in `server/src/**` expect =1")
+    ok = PLAN.replace("[T1.A1] cmd: typecheck server", "[T1.A1] grep: `NOT_IMPLEMENTED` in `server/src/**` expect 0")
+    assert has(run(r, bad), "Wave 0 stub body")
+    assert not has(run(r, ok), "Wave 0 stub body")

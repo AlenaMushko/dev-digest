@@ -124,6 +124,8 @@ def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS)
                 errs.append(f"{tid}: [{a['id']}] cmd '{a['spec'][:50]}' is not in the runner catalog")
             if a["type"] == "test":
                 tested |= set(AC_RX.findall(a["spec"]))
+            if a["type"] == "grep" and "NOT_IMPLEMENTED" in a["spec"] and not re.search(r"expect\s+0\s*$", a["spec"]):
+                errs.append(f"{tid}: [{a['id']}] asserts the Wave 0 stub body is present: a later task removes it, so the final gate would FAIL (use `file: ... exists` + typecheck; the RED check proves the stub)")
         for kind, paths in t["files"].items():
             for p in paths:
                 if p in locked_paths:
