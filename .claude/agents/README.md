@@ -67,6 +67,10 @@ plan-verifier запускається між хвилями, ніколи па�
 | `plan-verifier` | один раз на фінальному gate: AC → locked-тест → докази runner-а | артефакт run-у | головна сесія |
 | `doc-writer` | README / docs з mermaid; **ніколи SPEC/PLAN** | лише Files owned | головна сесія |
 
+## Запуск усього ланцюжка
+
+Скіл [`/sdd`](../skills/sdd/SKILL.md) проводить головну сесію через усі фази цієї карти (spec → plan → RED → хвилі → final gate → fix loop → finish) з зупинками для користувача; деталі, виклики скриптів і resume — у файлах скіла.
+
 ## Workflow v2 (оптимізація: однакові перевірки не повторюються, незалежність зберігається)
 
 Стабільні правила для всіх агентів — [`CONTEXT.md`](CONTEXT.md) (run ID, brief, компактний результат, progressive context loading, сфера задач, незалежність reviewer-ів). Рантайм-скрипти — `scripts/agent/`:
