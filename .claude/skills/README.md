@@ -21,6 +21,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Capture non-obvious lessons into each package's append-only `INSIGHTS.md` (fixed sections, quality gate, safe-append script) |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Pre-PR gate: routes every changed file to the matching skills, runs deterministic checks, verifies CRITICALs; one CRITICAL blocks `git push` / `gh pr create` / `gh pr merge` |
 | [sdd](sdd/SKILL.md) | Shared | `/sdd` — runs the whole Spec Driven Development pipeline (spec → plan → RED/lock → GREEN waves → final gate → bounded fix loop → docs/self-review); 3 user stops + 1 conditional, resumable |
+| [run-plan](run-plan/SKILL.md) | Shared | `/run-plan` — cheap autonomous run of an already approved spec+plan (no spec-creator/planner): RED/lock → GREEN (`mode:single\|multi`) → final gate on Sonnet → autonomous fix loop (`max-fix:N`) → docs/self-review; no approval stops |
 
 ## What Are Skills?
 

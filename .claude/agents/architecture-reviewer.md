@@ -3,7 +3,7 @@ name: architecture-reviewer
 description: Use proactively ONCE on the final state before pr-self-review (and after an earlier wave only when it created new boundaries: a module, layer, contract or security-critical path), or in mode plan on a plan flagged 'Arch plan review: required', to check architectural boundaries in a diff, a set of paths or an implementation plan — onion layers in server/ and reviewer-core/ (inward-only imports, thin routes, repositories own Drizzle, ports in consumers), frontend-architecture in client/ (feature boundaries, server/client boundary, data only via lib/hooks, UI only from @devdigest/ui), the two byte-identical Zod contract copies, and reviewer-core consumed as TS source through src/index.ts. Read-only, never edits files. Returns findings with file:line, quoted code, rule violated, severity (CRITICAL | WARNING | SUGGESTION) and a verified flag, and labels pre-existing legacy violations separately.
 tools: Read, Grep, Glob, Skill
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit, Bash, Agent
-model: opus
+model: sonnet
 maxTurns: 40
 color: red
 ---
