@@ -9,15 +9,15 @@ Who is guarded (identified by the hook payload's agent_type; the main session an
   architecture-reviewer, plan-verifier                         : Write ONLY to <run-dir>/artifacts/<agent_type>/<agent_id>/**
                                                   (current run from ~/.claude/agent-runs/CURRENT.json; .md/.json/.jsonl/.txt only);
                                                   Edit/MultiEdit/NotebookEdit/Bash are denied.
-  implementation-planner                           : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/plan/PLAN.md of the run's bound feature, and only
+  implementation-planner                           : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/plan.md of the run's bound feature, and only
                                                   while that feature's SPEC is approved with an intact sha256 (specs.py verify); an approved PLAN is
                                                   immutable. No Bash, NotebookEdit.
-  spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/spec/SPEC.md, where feature_dir is the one bound to
+  spec-creator                                     : Write/Edit/MultiEdit ONLY on <repo>/<feature_dir>/spec.md, where feature_dir is the one bound to
                                                   the current run (CURRENT.json, set by run.py new --feature-dir; none => deny). Approved/implemented
-                                                  specs are immutable. No Bash, NotebookEdit; symlinks denied. PLAN.md and code are never writable.
+                                                  specs are immutable. No Bash, NotebookEdit; symlinks denied. The plan and code are never writable.
   implementer-backend, implementer-ui, test-writer, doc-writer : may edit the repo (Files owned stays prompt-level), but NEVER locked acceptance
                                                   tests (<run-dir>/locked-tests.json), ~/.claude/**, .claude/**, scripts/agent/**, .git/**, server/clones/**
-                                                  (doc-writer may edit .claude/agents/README.md), and F### spec/SPEC.md + plan/PLAN.md; Bash is denied only when it mentions that state (not a sandbox:
+                                                  (doc-writer may edit .claude/agents/README.md), and spec.md/plan.md of any feature dir; Bash is denied only when it mentions that state (not a sandbox:
                                                   the sha256 verification in lock_tests.py is the independent control).
   researcher                                     : no file tools; Bash only for a read-only allowlist (single command, no pipes,
                                                   redirects, substitution; git subcommand + flag allowlist).
@@ -214,8 +214,8 @@ def confined_write_decision(agent_type: str, ti: dict, home: Path, repo: Path) -
             continue
         if any(rel.startswith(p) or rel + "/" == p for p in PROTECTED_REPO) and not (agent_type == "doc-writer" and rel == DOC_WRITER_EXCEPTION):
             return deny(f"{rel} is protected (agent configs, guard scripts, git internals): not writable by {agent_type}")
-        for tail in ("/spec/SPEC.md", "/plan/PLAN.md"):
-            if rel.endswith(tail) and specs.valid_feature_dir(rel[: -len(tail)]):
+        for tail in ("/spec.md", "/plan.md"):  # case-insensitive (macOS)
+            if rel.lower().endswith(tail) and specs.valid_feature_dir(rel[: -len(tail)]):
                 return deny(f"{rel} is a spec/plan document: only spec-creator / implementation-planner (and the user) write it, never {agent_type}")
         if locked is None:
             if re.search(r"\.(?:it\.)?(?:test|spec)\.tsx?$", rel):
@@ -351,7 +351,7 @@ def subagent_start(p: dict, home: Path) -> dict | None:
                  "and any spec already marked approved/implemented). Leave 'Status: draft'.") if fd else (
                  "No feature directory is bound to this run: you may NOT write files. Return NEEDS_CONTEXT and say so.")
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
-                f"Today: {TODAY()}. {where} No PLAN.md, no code, no Bash. If you have no AskUserQuestion tool, return the "
+                f"Today: {TODAY()}. {where} No plan.md, no code, no Bash. If you have no AskUserQuestion tool, return the "
                 "'Need clarification' block instead of guessing."}}
     if t == PLANNER:
         fd = current_feature_dir(home)

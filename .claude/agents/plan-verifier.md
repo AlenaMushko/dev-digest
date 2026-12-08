@@ -48,8 +48,8 @@ you do not fix anything.
 ## Input contract
 
 The prompt must contain:
-- the approved **plan** (path `<dir>/plan/PLAN.md`);
-- the **requirement source** (SPEC path `<dir>/spec/SPEC.md`; requirement ids are its `AC-n` / `EC-n`, cited as `F001-01/AC-3`);
+- the approved **plan** (path `<dir>/plan.md`);
+- the **requirement source** (SPEC path `<dir>/spec.md`; requirement ids are its `AC-n` / `EC-n`, cited as `<slug>/AC-3`);
 - the **runner results** for the final state id: `checks/<label>.json`, `acceptance/<label>.json`, the change manifest and patch, and the
   outputs of `specs.py verify` for spec and plan (approval + sha256 intact);
 - which **tasks / waves** to verify (default: all);

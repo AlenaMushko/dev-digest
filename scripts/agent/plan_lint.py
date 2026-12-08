@@ -22,7 +22,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import specs  # noqa: E402
 
-AC_RX = re.compile(r"(?:F\d{3}(?:-\d{2})?/)?\bAC-\d+\b")
+AC_RX = re.compile(r"(?:(?!AC-\d+/)[A-Za-z0-9][A-Za-z0-9-]*/)?\bAC-\d+\b")
 CMD_RX = re.compile(r"^(typecheck|unit|lint|contracts|integration|locked)(?:\s+\S+)?\s*$")
 LINE_RX = re.compile(r"^\s*[-*]\s*(?:\[[ xX]\]\s*)?\[(?P<id>[A-Za-z0-9._-]+)\]\s*(?P<type>cmd|grep|file|test|semantic)\s*:\s*(?P<spec>.+?)\s*$")
 HEADER_FIELDS = ("Plan for", "Spec", "Created", "Status")
@@ -33,12 +33,12 @@ def section(text: str, title: str) -> str:
     return m.group(1) if m else ""
 
 
-def norm_ids(raw: str, own: str) -> tuple[set[str], set[str]]:
-    """(AC ids of this spec, foreign ids) from free text; a `F001-01/AC-3` prefix equal to the spec's own id is the same as `AC-3`."""
+def norm_ids(raw: str, own: set[str]) -> tuple[set[str], set[str]]:
+    """(AC ids of this spec, foreign ids) from free text; a `<slug>/AC-3` prefix equal to the spec's own id (slug or sealed legacy id) is the same as `AC-3`."""
     mine, foreign = set(), set()
     for t in AC_RX.findall(raw):
         pre, _, ac = t.rpartition("/")
-        (mine if not pre or pre == own else foreign).add(ac if not pre or pre == own else t)
+        (mine if not pre or pre in own else foreign).add(ac if not pre or pre in own else t)
     return mine, foreign
 
 
@@ -77,13 +77,13 @@ def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS)
     plan = pp.read_text(encoding="utf-8")
     spec = sp.read_text(encoding="utf-8") if sp.is_file() else ""
     head = specs._header(plan)
-    own = re.findall(r"(F\d{3}(?:-\d{2})?)-[a-z0-9]", feature_dir)[-1]
+    own = specs.spec_ids(feature_dir)
     for f in HEADER_FIELDS:
         if not head.get(f):
             errs.append(f"plan header '{f}' is missing")
-    if head.get("Plan for") and head["Plan for"] != own:
-        errs.append(f"'Plan for' must be {own}")
-    if head.get("Spec") and head["Spec"] != specs.spec_rel(feature_dir):
+    if head.get("Plan for") and head["Plan for"] not in own:
+        errs.append(f"'Plan for' must be {feature_dir.rsplit('/', 1)[-1]}")
+    if head.get("Spec") and head["Spec"] not in specs.spec_paths(feature_dir):
         errs.append(f"'Spec' must be {specs.spec_rel(feature_dir)}")
     multi = bool(re.search(r"(?m)^Execution:\s*multi-agent", plan))
     if re.search(r"(?m)^Arch plan review:\s*required", plan):

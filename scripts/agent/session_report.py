@@ -178,8 +178,9 @@ def build(session: Path, tariffs: dict, feature_dir: Path | None) -> dict:
     main_pr = metrics.parse_transcript(session)
     main_sc = scan(session)
     spec_acs = None
-    if feature_dir and (feature_dir / "spec" / "SPEC.md").is_file():
-        spec_acs = len(set(re.findall(r"(?m)^\s*(?:[-*]\s+)?\*{0,2}(AC-\d+)\b", (feature_dir / "spec" / "SPEC.md").read_text(encoding="utf-8"))))
+    spec_file = feature_dir / "spec.md" if feature_dir else None
+    if spec_file and spec_file.is_file():
+        spec_acs = len(set(re.findall(r"(?m)^\s*(?:[-*]\s+)?\*{0,2}(AC-\d+)\b", spec_file.read_text(encoding="utf-8"))))
     return {"session": session.stem, "main": {"raw": main_pr["raw"], "reads": main_sc["reads"], "edits": main_sc["edits"]},
             "agents": agents, "spec_acs": spec_acs}
 

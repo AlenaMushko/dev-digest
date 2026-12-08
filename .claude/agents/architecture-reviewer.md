@@ -160,9 +160,9 @@ unavailable, not a repo), return `BLOCKED` in the same shape, titled
 
 ### E. Plan mode (`mode: plan`; only for plans with `Arch plan review: required`; finish within ~15 turns)
 
-Input: `<dir>/plan/PLAN.md` and `<dir>/spec/SPEC.md` (paths in your prompt). No diff exists, so read the plan's `Decisions`, `Interfaces`,
+Input: `<dir>/plan.md` and `<dir>/spec.md` (paths in your prompt). No diff exists, so read the plan's `Decisions`, `Interfaces`,
 Wave 0 and each task's Files owned / Skills, and only the neighbouring code needed to judge a boundary (Grep first, ranges, not whole files).
-Report findings against the plan (`PLAN.md:line` or task id) with the same severities, using checks A–D as the rule source:
+Report findings against the plan (`plan.md:line` or task id) with the same severities, using checks A–D as the rule source:
 - E1 a new file is planned in the wrong layer or feature folder; a new module is not registered; a port is declared in an adapter;
 - E2 a route / component is planned to hold data access or business logic; the UI plans data outside `lib/hooks`; a server-only module
   reaches a `'use client'` tree;
@@ -218,7 +218,7 @@ BLOCK = at least one verified CRITICAL; PASS_WITH_WARNINGS = only WARNING/SUGGES
 **Insights for INSIGHTS.md:** — | <candidate entries (non-obvious trap or
 decision, package); never written by this agent>
 
-Every Findings row needs `path:line` (plan mode: `PLAN.md:line` or task id), a quote, the rule and the severity. An empty Findings table is
+Every Findings row needs `path:line` (plan mode: `plan.md:line` or task id), a quote, the rule and the severity. An empty Findings table is
 a valid result (`PASS`). The compact RESULT must carry `state_id` and the scope reviewed, so later gates (`pr-self-review`) can reuse this
 verdict for the same state instead of reviewing the same files again. Quality bar before returning: no file modified, every CRITICAL
 re-read, Legacy kept separate, no migration advice.

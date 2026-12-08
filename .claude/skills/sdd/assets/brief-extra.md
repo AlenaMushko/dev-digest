@@ -1,7 +1,7 @@
 ## SDD run extras (append to the rules of the iteration via `run.py new --rule`)
 
 - Input kind: spec-path | feature-dir | idea
-- Feature dir: <specs/F###-slug>
+- Feature dir: <specs/<slug>>
 - Extra requirements (verbatim from `--prompt`, NOT part of the approved spec; coverage-checked in phase 1):
   > <text>
 - Designs (absolute paths): <list | none>

@@ -96,9 +96,9 @@ def ev_cmd(spec: str, checks: dict | None) -> tuple[str, str]:
 
 
 def name_pattern(name: str) -> str:
-    """vitest -t takes a REGEX: match the name literally, and an AC tag (`AC-3`, `F001-01/AC-3`) on word boundaries so AC-3 never matches AC-30."""
+    """vitest -t takes a REGEX: match the name literally, and an AC tag (`AC-3`, `<slug>/AC-3`) on word boundaries so AC-3 never matches AC-30."""
     lit = re.sub(r"([.*+?^${}()|\[\]\\/])", r"\\\1", name)
-    return rf"\b{lit}\b" if re.fullmatch(r"(?:F\d{3}(?:-\d{2})?/)?AC-\d+", name) else lit
+    return rf"\b{lit}\b" if re.fullmatch(r"(?:(?!AC-\d+/)[A-Za-z0-9][A-Za-z0-9-]*/)?AC-\d+", name) else lit
 
 
 def ev_test(spec: str, env: dict) -> tuple[str, str]:

@@ -69,7 +69,7 @@ def render_brief(run_id: str, feature: str, plan: str, run_dir: Path, env: dict,
 
 def cmd_new(a) -> int:
     if a.feature_dir is not None and not specs.valid_feature_dir(a.feature_dir):
-        print(f"invalid --feature-dir {a.feature_dir!r}: expected specs/F001-slug[/F001-01-slug] or <package>/specs/F001-slug[/...]", file=sys.stderr)
+        print(f"invalid --feature-dir {a.feature_dir!r}: expected specs/<slug>[/<sub-slug>] or <package>/specs/<slug>[/<sub-slug>]", file=sys.stderr)
         return 1
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
     run_dir = PLANS / a.feature / "runs" / run_id

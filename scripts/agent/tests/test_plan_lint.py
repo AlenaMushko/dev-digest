@@ -12,9 +12,9 @@ import acceptance  # noqa: E402
 import plan_lint as pl  # noqa: E402
 import specs  # noqa: E402
 
-FD = "specs/F001-demo"
+FD = "specs/demo"
 SPEC = """# Spec: demo
-Spec ID: F001
+Spec ID: demo
 Parent: none
 Created: 2026-12-07
 Status: draft
@@ -34,8 +34,8 @@ Supersedes: none
 n/a
 """
 PLAN = """# Plan: demo
-Plan for: F001
-Spec: specs/F001-demo/spec/SPEC.md
+Plan for: demo
+Spec: specs/demo/spec.md
 Created: 2026-12-07
 Status: draft
 Mode: standard
@@ -78,17 +78,17 @@ def r(tmp_path):
     (repo / FD / "plan").mkdir(parents=True)
     (repo / "server/src").mkdir(parents=True)
     (repo / "server/src/old.ts").write_text("x")
-    (repo / FD / "spec" / "SPEC.md").write_text(SPEC)
-    (repo / FD / "plan" / "PLAN.md").write_text(PLAN)
-    specs.approve(repo / FD / "spec" / "SPEC.md", repo, appr)
+    (repo / FD / "spec.md").write_text(SPEC)
+    (repo / FD / "plan.md").write_text(PLAN)
+    specs.approve(repo / FD / "spec.md", repo, appr)
     return {"repo": repo, "appr": appr}
 
 
 def run(r, plan=None, spec=None):
     if plan is not None:
-        (r["repo"] / FD / "plan" / "PLAN.md").write_text(plan)
+        (r["repo"] / FD / "plan.md").write_text(plan)
     if spec is not None:
-        (r["repo"] / FD / "spec" / "SPEC.md").write_text(spec)
+        (r["repo"] / FD / "spec.md").write_text(spec)
     return pl.lint(FD, r["repo"], r["appr"])[0]
 
 
@@ -108,7 +108,7 @@ def test_unapproved_or_tampered_spec_fails_closed(r):
 
 
 def test_missing_plan_fails(r):
-    (r["repo"] / FD / "plan" / "PLAN.md").unlink()
+    (r["repo"] / FD / "plan.md").unlink()
     assert has(pl.lint(FD, r["repo"], r["appr"])[0], "missing")
 
 
@@ -157,7 +157,7 @@ def test_spec_ac_must_be_in_its_verification_table(r):
 def test_arch_plan_review_note(r):
     errs, notes = pl.lint(FD, r["repo"], r["appr"])
     assert notes == []
-    (r["repo"] / FD / "plan" / "PLAN.md").write_text(PLAN.replace("Mode: standard", "Mode: standard\nArch plan review: required — contracts"))
+    (r["repo"] / FD / "plan.md").write_text(PLAN.replace("Mode: standard", "Mode: standard\nArch plan review: required — contracts"))
     assert any("architecture-reviewer" in n for n in pl.lint(FD, r["repo"], r["appr"])[1])
 
 

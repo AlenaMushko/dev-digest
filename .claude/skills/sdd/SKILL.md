@@ -24,7 +24,7 @@ restate them; obey them. Reply to the user in Ukrainian; code, paths, identifier
 
 ## Inputs
 
-- `$ARGUMENTS` positional: an existing spec file or feature dir (`specs/F###-slug`, `<pkg>/specs/F###-slug`), or free
+- `$ARGUMENTS` positional: an existing spec file or feature dir (`specs/<slug>`, `<pkg>/specs/<slug>`), or free
   text (a feature idea → no spec yet).
 - `--prompt "…"`: extra requirements. They go into `brief.md` only (an approved SPEC is immutable).
 - `--designs`: screenshot files or a dir. Absolute paths, passed to spec-creator and used in the coverage check.

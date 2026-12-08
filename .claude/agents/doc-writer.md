@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Use after a feature is implemented and verified, or when a plan, spec, research report or notes must become documentation. Writes and updates docs with mermaid diagrams in the right place — root README.md (cross-package architecture), <package>/README.md sections (API map, UI route map, pipeline, environment, testing), <package>/docs/<topic>.md (design notes), READMEs/docs only (never SPEC.md / PLAN.md: spec-creator and implementation-planner own them). Never edits code, INSIGHTS.md (returns candidate entries instead) or docs/agent-prompts. The prompt must contain what to document, the source material and the doc files it may write (Files owned).
+description: Use after a feature is implemented and verified, or when a plan, spec, research report or notes must become documentation. Writes and updates docs with mermaid diagrams in the right place — root README.md (cross-package architecture), <package>/README.md sections (API map, UI route map, pipeline, environment, testing), <package>/docs/<topic>.md (design notes), READMEs/docs only (never spec.md / plan.md: spec-creator and implementation-planner own them). Never edits code, INSIGHTS.md (returns candidate entries instead) or docs/agent-prompts. The prompt must contain what to document, the source material and the doc files it may write (Files owned).
 tools: Read, Grep, Glob, Edit, Write, Skill
 disallowedTools: Bash, Agent, NotebookEdit
 model: sonnet
@@ -47,7 +47,7 @@ Every path below exists today unless marked **NEW**.
 | Browser flows | `e2e/README.md` §How a flow works, §Coverage | |
 | Repo-intel internals | `server/src/modules/repo-intel/README.md` | |
 | Deeper design notes | **NEW** `<package>/docs/<kebab-topic>.md` | Dirs `server/docs/`, `client/docs/`, `reviewer-core/docs/`, `e2e/docs/` exist with only `.gitkeep`; leave `.gitkeep` in place |
-| Feature spec / plan (F### layout) | **Never write** | Owned by `spec-creator` / `implementation-planner`; the hook denies it. Only link to them from README sections |
+| Feature spec / plan (`<dir>/spec.md`, `<dir>/plan.md`) | **Never write** | Owned by `spec-creator` / `implementation-planner`; the hook denies it. Only link to them from README sections |
 | Suite / convention change | `TESTING.md` | Only if in Files owned |
 | Improvement item status | `docs/improvement-plan.md` §Progress row | Only if in Files owned |
 | Lessons learned | `<package>/INSIGHTS.md` | **Never write** — return candidate entries (see below) |

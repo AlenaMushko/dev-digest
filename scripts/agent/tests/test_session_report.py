@@ -137,10 +137,10 @@ def test_final_report_comes_from_subagent_handback_and_ac_formats(tmp_path):
     d = build(main)
     assert d["agents"][0]["digest"]["final"].startswith("RESULT status: OK")
     assert not any(f["flag"] == "tool_outside_contract" for f in sr.flags(d["agents"]))
-    fd = tmp_path / "feat" / "spec"
+    fd = tmp_path / "feat"
     fd.mkdir(parents=True)
-    (fd / "SPEC.md").write_text("- AC-1 (US-1). WHEN x\n- **AC-2** (US-1) WHEN y\n| EC-1 | covers | AC-1, AC-2 |\n")
-    assert sr.build(main, {"tariffs": []}, fd.parent)["spec_acs"] == 2
+    (fd / "spec.md").write_text("- AC-1 (US-1). WHEN x\n- **AC-2** (US-1) WHEN y\n| EC-1 | covers | AC-1, AC-2 |\n")
+    assert sr.build(main, {"tariffs": []}, fd)["spec_acs"] == 2
 
 
 def test_brief_verdict_and_markdown_skeleton_written(tmp_path, capsys):

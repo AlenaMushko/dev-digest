@@ -1,7 +1,7 @@
 ---
 name: run-plan
 description: "Runs an ALREADY APPROVED spec + plan to the end, fully autonomously and cheaply: RED acceptance tests (locked) -> GREEN implementation (single agent or parallel waves) -> final gate (architecture-reviewer + plan-verifier, both on Sonnet) -> bounded autonomous fix loop -> docs, insights, pr-self-review. Never runs spec-creator or implementation-planner (run those manually first). Use when the user types /run-plan <feature-dir> [mode:single|multi] [max-fix:N] or asks to implement an approved plan."
-argument-hint: "<feature-dir | PLAN.md path> [mode:single|multi] [max-fix:2] [--resume <run-id>]"
+argument-hint: "<feature-dir | plan.md path> [mode:single|multi] [max-fix:2] [--resume <run-id>]"
 ---
 
 # /run-plan — implement an approved plan, no human stops
@@ -16,7 +16,7 @@ Shared details are reused from `/sdd` (do not copy them here), read only when th
 [triage table](../sdd/assets/triage-table.md) (phase 4 report format).
 
 ## Inputs
-- positional: feature dir (`specs/F###-slug`, `<pkg>/specs/F###-slug`) or its `plan/PLAN.md`.
+- positional: feature dir (`specs/<slug>`, `<pkg>/specs/<slug>`) or its `plan.md`.
 - `mode:single` — tasks run one at a time, one fresh implementer per task, in plan order (cheapest; small features).
   `mode:multi` — parallel waves by the plan's DAG / non-overlapping `Files owned`. Default = the plan's own decision
   (single-agent vs multi-agent); the argument overrides it.

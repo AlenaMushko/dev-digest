@@ -267,14 +267,14 @@ def test_cli_exit_codes(env, monkeypatch):
 
 
 # ---------------------------------------------------------------- spec-creator (bound to ONE feature dir)
-FD = "specs/F001-demo"
+FD = "specs/demo"
 
 
 @pytest.fixture()
 def repo(tmp_path, env):
     r = tmp_path / "repo"
-    for d in (f"{FD}/spec", f"{FD}/F001-01-api/spec", "specs/F002-other/spec", "client/specs/F003-ui/spec", "docs/specs/old", "server/src"):
-        (r / d).mkdir(parents=True)
+    for d in (f"{FD}", f"{FD}/api", "specs/other", "client/specs/ui", "docs/specs/old", "server/src"):
+        (r / d).mkdir(parents=True, exist_ok=True)
     set_feature_dir(env, FD)
     return r
 
@@ -294,21 +294,21 @@ def D(p, env, repo):
 
 @pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
 def test_spec_creator_writes_only_the_bound_spec(env, repo, tool):
-    assert D(S(repo / FD / "spec" / "SPEC.md", tool), env, repo) == "allow"
+    assert D(S(repo / FD / "spec.md", tool), env, repo) == "allow"
 
 
 def test_spec_creator_sub_feature_binding(env, repo):
-    set_feature_dir(env, f"{FD}/F001-01-api")
-    assert D(S(repo / FD / "F001-01-api" / "spec" / "SPEC.md"), env, repo) == "allow"
-    assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny"  # the parent is another feature dir
+    set_feature_dir(env, f"{FD}/api")
+    assert D(S(repo / FD / "api" / "spec.md"), env, repo) == "allow"
+    assert D(S(repo / FD / "spec.md"), env, repo) == "deny"  # the parent is another feature dir
 
 
 @pytest.mark.parametrize("rel", [
-    "specs/F002-other/spec/SPEC.md",            # another feature: isolation
-    "client/specs/F003-ui/spec/SPEC.md",        # another package's feature
-    f"{FD}/plan/PLAN.md", f"{FD}/spec/NOTES.md", f"{FD}/SPEC.md", f"{FD}/F001-01-api/spec/SPEC.md",
+    "specs/other/spec.md",            # another feature: isolation
+    "client/specs/ui/spec.md",        # another package's feature
+    f"{FD}/plan.md", f"{FD}/notes.md", f"{FD}/SPEC.md", f"{FD}/spec/spec.md", f"{FD}/api/spec.md",
     "docs/specs/old/SPEC.md", "server/src/a.ts", "README.md", ".claude/agents/spec-creator.md",
-    f"{FD}/spec/../../../server/src/a.ts", "../outside/SPEC.md",
+    f"{FD}/../../../server/src/a.ts", "../outside/SPEC.md",
 ])
 def test_spec_creator_everything_else_denied(env, repo, rel):
     assert D(S(repo / rel), env, repo) == "deny"
@@ -316,39 +316,39 @@ def test_spec_creator_everything_else_denied(env, repo, rel):
 
 def test_spec_creator_denied_without_bound_feature_dir(env, repo):
     set_feature_dir(env, None)
-    assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny"
+    assert D(S(repo / FD / "spec.md"), env, repo) == "deny"
     (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").unlink()
-    assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny"
+    assert D(S(repo / FD / "spec.md"), env, repo) == "deny"
 
 
 def test_spec_creator_invalid_bound_dir_denied(env, repo):
-    for bad in ("../x", "specs/m9-legacy", "specs/F001-demo/../../server", "specs"):
+    for bad in ("../x", "specs/m9-legacy", "specs/demo/../../server", "specs"):
         set_feature_dir(env, bad)
-        assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny", bad
+        assert D(S(repo / FD / "spec.md"), env, repo) == "deny", bad
 
 
 def test_spec_creator_symlink_denied(env, repo):
     (repo / "server" / "src" / "a.ts").write_text("x")
-    (repo / FD / "spec" / "SPEC.md").symlink_to(repo / "server/src/a.ts")
-    assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny"
+    (repo / FD / "spec.md").symlink_to(repo / "server/src/a.ts")
+    assert D(S(repo / FD / "spec.md"), env, repo) == "deny"
 
 
-def test_spec_creator_symlinked_spec_dir_denied(env, repo):
+def test_spec_creator_symlinked_feature_dir_denied(env, repo):
     import shutil
-    shutil.rmtree(repo / FD / "spec")
-    (repo / FD / "spec").symlink_to(repo / "server" / "src")
-    assert D(S(repo / FD / "spec" / "SPEC.md"), env, repo) == "deny"
+    shutil.rmtree(repo / FD)
+    (repo / FD).symlink_to(repo / "server" / "src")
+    assert D(S(repo / FD / "spec.md"), env, repo) == "deny"
 
 
 @pytest.mark.parametrize("status", ["approved", "implemented", "Approved"])
 @pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
 def test_approved_spec_is_immutable_even_when_emptied(env, repo, status, tool):
-    (repo / FD / "spec" / "SPEC.md").write_text(f"# Spec: x\nSpec ID: F001\nStatus: {status}\n")
-    assert D(S(repo / FD / "spec" / "SPEC.md", tool, content=""), env, repo) == "deny"
+    (repo / FD / "spec.md").write_text(f"# Spec: x\nSpec ID: demo\nStatus: {status}\n")
+    assert D(S(repo / FD / "spec.md", tool, content=""), env, repo) == "deny"
 
 
 def test_draft_spec_stays_editable_and_unreadable_file_fails_closed(env, repo):
-    f = repo / FD / "spec" / "SPEC.md"
+    f = repo / FD / "spec.md"
     f.write_text("# Spec: x\nStatus: draft\n")
     assert D(S(f, "Edit", old_string="a", new_string="b"), env, repo) == "allow"
     f.chmod(0)
@@ -364,7 +364,7 @@ def test_draft_spec_stays_editable_and_unreadable_file_fails_closed(env, repo):
                                 {"edits": [{"old_string": "a", "new_string": "Status: approved"}]}])
 def test_agent_cannot_set_approved_status(env, repo, ti):
     tool = "MultiEdit" if "edits" in ti else "Write"
-    assert D(S(repo / FD / "spec" / "SPEC.md", tool, **ti), env, repo) == "deny"
+    assert D(S(repo / FD / "spec.md", tool, **ti), env, repo) == "deny"
 
 
 @pytest.mark.parametrize("tool", ["Bash", "NotebookEdit"])
@@ -374,12 +374,12 @@ def test_spec_creator_no_bash_or_notebook(env, repo, tool):
 
 
 def test_spec_creator_relative_path_denied(env, repo):
-    assert D(S(f"{FD}/spec/SPEC.md"), env, repo) == "deny"
+    assert D(S(f"{FD}/spec.md"), env, repo) == "deny"
 
 
 def test_subagent_start_tells_spec_creator_its_file_and_the_date(env, repo):
     out = g.subagent_start({"agent_type": "spec-creator", "agent_id": "agentSPEC001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
-    assert f"{FD}/spec/SPEC.md" in out and out.startswith("Today: 20")
+    assert f"{FD}/spec.md" in out and out.startswith("Today: 20")
     set_feature_dir(env, None)
     out = g.subagent_start({"agent_type": "spec-creator", "agent_id": "agentSPEC001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
     assert "may NOT write" in out
@@ -392,12 +392,12 @@ import specs  # noqa: E402
 @pytest.fixture()
 def prepo(tmp_path, env):
     r = tmp_path / "prepo"
-    for d in (f"{FD}/spec", f"{FD}/plan", "specs/F002-other/plan", "server/src"):
-        (r / d).mkdir(parents=True)
+    for d in (f"{FD}", f"{FD}", "specs/other", "server/src"):
+        (r / d).mkdir(parents=True, exist_ok=True)
     ptr = env["home"] / ".claude" / "agent-runs" / "CURRENT.json"
     ptr.write_text(json.dumps({"run_dir": str(env["run"]), "feature_dir": FD}))
-    spec = r / FD / "spec" / "SPEC.md"
-    spec.write_text("# Spec: x\nSpec ID: F001\nParent: none\nCreated: 2026-12-07\nStatus: draft\nSupersedes: none\n")
+    spec = r / FD / "spec.md"
+    spec.write_text("# Spec: x\nSpec ID: demo\nParent: none\nCreated: 2026-12-07\nStatus: draft\nSupersedes: none\n")
     env["spec"], env["appr"] = spec, env["home"] / ".claude" / "plans" / "approvals.json"
     return r
 
@@ -412,13 +412,13 @@ def approve_spec(env, repo):
 
 @pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
 def test_planner_writes_only_its_plan_once_the_spec_is_approved(env, prepo, tool):
-    assert D(P(prepo / FD / "plan" / "PLAN.md", tool), env, prepo) == "deny"  # spec still draft: fail closed
+    assert D(P(prepo / FD / "plan.md", tool), env, prepo) == "deny"  # spec still draft: fail closed
     approve_spec(env, prepo)
-    assert D(P(prepo / FD / "plan" / "PLAN.md", tool), env, prepo) == "allow"
+    assert D(P(prepo / FD / "plan.md", tool), env, prepo) == "allow"
 
 
-@pytest.mark.parametrize("rel", ["specs/F002-other/plan/PLAN.md", f"{FD}/spec/SPEC.md", f"{FD}/plan/NOTES.md", "server/src/a.ts",
-                                 ".claude/agents/x.md", f"{FD}/plan/../../../server/src/a.ts"])
+@pytest.mark.parametrize("rel", ["specs/other/plan.md", f"{FD}/spec.md", f"{FD}/notes.md", "server/src/a.ts",
+                                 ".claude/agents/x.md", f"{FD}/../../../server/src/a.ts"])
 def test_planner_everything_else_denied(env, prepo, rel):
     approve_spec(env, prepo)
     assert D(P(prepo / rel), env, prepo) == "deny"
@@ -426,7 +426,7 @@ def test_planner_everything_else_denied(env, prepo, rel):
 
 def test_planner_denied_when_spec_tampered_deleted_or_record_missing(env, prepo):
     approve_spec(env, prepo)
-    plan = prepo / FD / "plan" / "PLAN.md"
+    plan = prepo / FD / "plan.md"
     assert D(P(plan), env, prepo) == "allow"
     env["spec"].write_text(env["spec"].read_text() + "\nextra\n")
     assert D(P(plan), env, prepo) == "deny"
@@ -438,9 +438,9 @@ def test_planner_denied_when_spec_tampered_deleted_or_record_missing(env, prepo)
 
 def test_approved_plan_immutable_and_status_cannot_be_set(env, prepo):
     approve_spec(env, prepo)
-    plan = prepo / FD / "plan" / "PLAN.md"
+    plan = prepo / FD / "plan.md"
     assert D(P(plan, content="# Plan\nStatus: approved\n"), env, prepo) == "deny"
-    plan.write_text("# Plan\nPlan for: F001\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
+    plan.write_text("# Plan\nPlan for: demo\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
     assert D(P(plan, content="# Plan v2\nStatus: draft\n"), env, prepo) == "allow"
     plan.write_text("# Plan\nStatus: approved\n")
     assert D(P(plan, content=""), env, prepo) == "deny"
@@ -449,15 +449,15 @@ def test_approved_plan_immutable_and_status_cannot_be_set(env, prepo):
 def test_planner_needs_a_bound_feature_dir_and_has_no_bash(env, prepo):
     approve_spec(env, prepo)
     (env["home"] / ".claude" / "agent-runs" / "CURRENT.json").unlink()
-    assert D(P(prepo / FD / "plan" / "PLAN.md"), env, prepo) == "deny"
+    assert D(P(prepo / FD / "plan.md"), env, prepo) == "deny"
     for tool in ("Bash", "NotebookEdit"):
         p = {"agent_type": "implementation-planner", "agent_id": "agentPLAN001", "tool_name": tool, "tool_input": {"command": "ls"}}
         assert D(p, env, prepo) == "deny"
 
 
 def test_plan_approval_requires_an_intact_spec(env, prepo):
-    plan = prepo / FD / "plan" / "PLAN.md"
-    plan.write_text("# Plan\nPlan for: F001\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
+    plan = prepo / FD / "plan.md"
+    plan.write_text("# Plan\nPlan for: demo\nCreated: 2026-12-07\nStatus: draft\nSpec: x\n")
     with pytest.raises(ValueError, match="spec is approved"):
         specs.approve(plan, prepo, env["appr"])
     approve_spec(env, prepo)
@@ -469,7 +469,7 @@ def test_plan_approval_requires_an_intact_spec(env, prepo):
 
 def test_subagent_start_tells_planner_its_file(env, prepo):
     out = g.subagent_start({"agent_type": "implementation-planner", "agent_id": "agentPLAN001"}, env["home"])["hookSpecificOutput"]["additionalContext"]
-    assert f"{FD}/plan/PLAN.md" in out and out.startswith("Today: 20")
+    assert f"{FD}/plan.md" in out and out.startswith("Today: 20")
 
 
 # ---------------------------------------------------------------- confined agents: locked tests and workflow state
@@ -486,7 +486,7 @@ def C(agent, path, tool="Write", **ti):
 def crepo(tmp_path, env):
     r = tmp_path / "crepo"
     for d in ("server/test", "server/src", ".claude/agents", "scripts/agent", "client/src"):
-        (r / d).mkdir(parents=True)
+        (r / d).mkdir(parents=True, exist_ok=True)
     (r / "server/test/locked.test.ts").write_text("it('AC-1 x', () => {})\n")
     (r / "server/test/free.test.ts").write_text("it('unit', () => {})\n")
     lt.lock(["server/test/locked.test.ts"], env["run"], r, env["home"] / ".claude" / "plans" / "approvals.json")
@@ -567,6 +567,6 @@ def test_confined_agents_log_only_denials(env, monkeypatch):
 
 
 @pytest.mark.parametrize("agent", CONFINED_AGENTS)
-@pytest.mark.parametrize("rel", ["specs/F001-demo/spec/SPEC.md", "specs/F001-demo/plan/PLAN.md", "server/specs/F002-x/F002-01-y/spec/SPEC.md"])
+@pytest.mark.parametrize("rel", ["specs/demo/spec.md", "specs/demo/plan.md", "server/specs/x/y/spec.md"])
 def test_confined_agents_cannot_write_spec_or_plan(env, crepo, agent, rel):
     assert D(C(agent, crepo / rel), env, crepo) == "deny", rel

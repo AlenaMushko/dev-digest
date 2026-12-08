@@ -20,7 +20,7 @@ rules live in:
   `<run-dir>/artifacts/<your agent_type>/<your agent_id>/` (the exact path is given to you at start). Never to the
   repo, agent configs, the approved plan/spec, or another agent's artifacts. Researcher does not write files.
 - Document writers write one file each, inside the feature directory bound to the run (`run.py new --feature-dir`):
-  spec-creator `<dir>/spec/SPEC.md`, implementation-planner `<dir>/plan/PLAN.md`. Approved documents are immutable
+  spec-creator `<dir>/spec.md`, implementation-planner `<dir>/plan.md`. Approved documents are immutable
   (`scripts/agent/specs.py approve|verify`); the hook enforces it, not the prompt.
 - Artifacts from earlier runs are stale: only use artifacts under the current run ID.
 

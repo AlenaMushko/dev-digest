@@ -25,7 +25,7 @@ Do it in the main session (you can Read images); do not delegate to a writer age
      confirms the table).
    - GAP/CONFLICT + **draft** spec → `spec-creator` extends the spec (pass the table, the designs, the feature dir).
    - GAP/CONFLICT + **approved** spec → do not edit. Offer: (a) amendment: new superseding spec (`Supersedes:` header,
-     `specs.py next --parent` or a new F###), user re-approves; (b) record the gap as a Non-goal in the brief and
+     `specs.py next --parent` or a new slug), user re-approves; (b) record the gap as a Non-goal in the brief and
      continue; (c) stop. The user picks.
 5. Write the final verdict into the state file (`coverage: ok | amended | waived`). A design item that is GAP and
    was not amended or waived by the user must not be built.

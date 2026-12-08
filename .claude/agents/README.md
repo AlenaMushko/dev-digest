@@ -11,7 +11,7 @@
 
 | Агент | Відповідальність | Модель | Інструменти | Заборонено | Ліміт ходів |
 |---|---|---|---|---|---|
-| [`implementation-planner`](implementation-planner.md) | Перетворює approved spec на `plan/PLAN.md` у теці фічі (lite / standard; single-agent за замовчуванням) | `opus`, effort `high` | Read, Grep, Glob, Skill, AskUserQuestion, Write, Edit, MultiEdit | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/plan/PLAN.md`, і лише поки SPEC approved та цілий; approved PLAN незмінний, hook) | 40 |
+| [`implementation-planner`](implementation-planner.md) | Перетворює approved spec на `plan.md` у теці фічі (lite / standard; single-agent за замовчуванням) | `opus`, effort `high` | Read, Grep, Glob, Skill, AskUserQuestion, Write, Edit, MultiEdit | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/plan.md`, і лише поки SPEC approved та цілий; approved PLAN незмінний, hook) | 40 |
 | [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`, `mcp/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist через hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | не задано |
@@ -19,7 +19,7 @@
 | [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 40 |
 | [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob | Bash, Edit, MultiEdit, NotebookEdit, Skill, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 50 |
 | [`doc-writer`](doc-writer.md) | Пише й оновлює документацію з mermaid-діаграмами у правильному місці | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
-| [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `spec/SPEC.md` (EARS) у теці фічі `specs/F###-slug/` (2+ модулі) або `<package>/specs/F###-slug/`; у фонових subagent-ів може не бути `AskUserQuestion` → питання повертає головній сесії | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/spec/SPEC.md` теки, прив'язаної до run; approved spec незмінний, hook) | 50 |
+| [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `spec.md` (EARS) у теці фічі `specs/<slug>/` (2+ модулі) або `<package>/specs/<slug>/`; у фонових subagent-ів може не бути `AskUserQuestion` → питання повертає головній сесії | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/spec.md` теки, прив'язаної до run; approved spec незмінний, hook) | 50 |
 
 ## Потік роботи
 
@@ -58,9 +58,9 @@ plan-verifier запускається між хвилями, ніколи па�
 
 | Агент | Роль | Пише | Споживач |
 |---|---|---|---|
-| `spec-creator` | інтерв'ю + аналіз дизайнів → `spec/SPEC.md` (EARS, AC-id) | один файл у теці фічі run-у | користувач затверджує (`specs.py approve`) |
+| `spec-creator` | інтерв'ю + аналіз дизайнів → `spec.md` (EARS, AC-id) | один файл у теці фічі run-у | користувач затверджує (`specs.py approve`) |
 | `researcher` | факти про репо / зовнішній світ | нічого (лише звіт) | planner, головна сесія |
-| `implementation-planner` | approved spec → `plan/PLAN.md` (lite/standard, single/multi-agent, typed acceptance) | один файл у теці фічі | `plan_lint.py`, користувач |
+| `implementation-planner` | approved spec → `plan.md` (lite/standard, single/multi-agent, typed acceptance) | один файл у теці фічі | `plan_lint.py`, користувач |
 | `test-writer` | locked acceptance-тести (RED) до реалізації; `cover`/`red` пізніше | лише тести (Files owned) | `lock_tests.py`, implementer |
 | `implementer-backend` / `implementer-ui` | рівно одна задача плану; locked-тести лише читання | лише Files owned | runner, ревʼюери |
 | `architecture-reviewer` | межі шарів, контракти; режими `diff` / `paths` / `plan` | артефакт run-у | головна сесія, pr-self-review (повторно використовує вердикт) |
@@ -88,7 +88,7 @@ plan-verifier запускається між хвилями, ніколи па�
 | `lock_tests.py`, `red_check.py` | (`verify.py` додає перевірку `locked` автоматично, коли є manifest) RED-перевірка (assertion / `NOT_IMPLEMENTED` — правильна причина; import/syntax/green/untagged — відмова) і блокування acceptance-тестів: sha256-manifest + seal поза репо, `verify` fail closed (змінено/видалено/перейменовано/підмінено = FAIL). |
 | `evidence.py` | Повторне використання доказів: результат runner-а для ТОГО САМОГО state id і команди (pr-self-review не ганяє typecheck/lint повторно), вердикт architecture-reviewer `PASS*` (pr-self-review пропускає onion/frontend для тих самих файлів). `BLOCK`, інший state, SKIPPED/BLOCKED, `uncertain` → ніколи не reuse. `record-arch` фіксує вердикт. |
 | `plan_lint.py` | Детермінована перевірка плану проти spec (замість агента): spec approved і цілий, кожен AC покритий задачею й тестом, `cmd` лише з каталогу runner-а, locked-тести не у Files owned, контракти лише у Wave 0, у multi-режимі немає спільних файлів у хвилі. Fail closed. |
-| `specs.py` | `next` (F###-ID), `lint`, `approve` / `verify` (sha256 поза репо; fail closed) для SPEC і PLAN. |
+| `specs.py` | `next` (slug dir; errors if it exists), `lint`, `approve` / `verify` (sha256 поза репо; fail closed) для SPEC і PLAN. |
 | `lint_agents.py` | Перевірка frontmatter агентів (невідомі ключі Claude Code ігнорує мовчки — це fail-open). |
 
 **Межі snapshot (знаємо й документуємо, без універсального механізму).** State ID = дерево (git tree) + сирий відбиток байтів усіх tracked/untracked файлів + відбиток середовища. Правки лише кінців рядків (`text=auto`) tree не бачить, але сирий відбиток бачить: state змінюється. Файли понад 5 МБ входять у state (і позначаються попередженням). Case-only rename (APFS) і вкладені git-репозиторії не підтвердити → snapshot позначає `uncertain`, runner **не** використовує попередній результат, `acceptance.py` теж. Ігноровані файли (наприклад `.next/types`) поза state; їхній вплив — шум typecheck, який runner показує окремо.
