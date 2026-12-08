@@ -94,6 +94,11 @@ actionable cold.
 **Rule:** ALWAYS check a task that depends on special characters with a unicode-aware read of the file (`python3 -I -c "…count(chr(0xa0))"`, and match escapes case-insensitively: it was ` `) before locking, because agent summaries and terminal rendering both hide the difference.
 **Evidence:** `reviewer-core/test/slugify.test.ts` → test "AC-7 treats U+00A0 (NBSP) as whitespace"; `scripts/agent/lock_tests.py lock --relock --by-user`
 
+### 2026-12-08 — Approve a spec only through specs.py, never by editing Status
+**Insight:** Context: approving a SPEC in the SDD flow. Mistake: switching `Status: draft` to `approved` with `sed`, which writes no sha256 record, so `specs.py verify` fails and the plan stage cannot start. `specs.py approve` also refuses a numbered line (`1.`) under `## Open questions` (specs.py:172-174), even when the text says none are open.
+**Rule:** ALWAYS run `python3 scripts/agent/specs.py approve <SPEC> --by-user` after the user approves, and keep planner notes in `## Open questions` as `-` bullets — because only the script records the hash that `verify`, the hooks and `/run-plan` check.
+**Evidence:** `scripts/agent/specs.py:171-177`; F002 approval run (2026-12-08), `verify` exit 0 after the fix
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -122,6 +127,11 @@ actionable cold.
 **Insight:** `red_check.py` marks a test untagged unless its name matches `\bAC-\d+\b`, so an NFR test named "NFR-3 …" fails the RED gate; naming it "NFR-3 … AC-3 …" passes but makes the `-t 'AC-3'` acceptance selector also run the timing test. Separately, `verify.py run --label final --base wave1` with 0 changed files reuses results without recording typecheck/unit under `final`, so `acceptance.py --checks-label final` reports SKIPPED; `contracts` and `locked` are not part of the default set for an unchanged tree.
 **Rule:** ALWAYS run the final gate as `verify.py run --label final --no-reuse` (no `--base`) plus an explicit `--checks contracts`, because only a full run records every check under the label; and extend `TAG_RX` with `NFR-\d+` instead of putting an AC id into an NFR test name, because the AC gate would otherwise depend on timing.
 **Evidence:** `scripts/agent/red_check.py` → `TAG_RX`; `scripts/agent/verify.py run --label final --no-reuse`; run `20261207-194308-9e9a` (F001 slugify)
+
+### 2026-12-08 — A subagent transcript ends on a tool call; ignore the harness handback tool
+**Insight:** Context: analysing a session's subagents from `~/.claude/projects/<proj>/<session>/subagents/agent-<id>.jsonl`. Mistake: treating an empty final assistant text as "agent returned no result" and the injected `SubagentHandback` tool as a contract violation; both produced false flags. The report reaches the parent, not the subagent file, and every subagent calls the handback tool.
+**Rule:** ALWAYS judge "no result" by a missing transcript or a failed launch status, and exclude `SubagentHandback` from tool-contract checks — because both are platform behaviour, not agent faults.
+**Evidence:** `scripts/agent/session_report.py` (`HARNESS_TOOLS`, `flags()`); checked on sessions 0098eb01 and 48391540
 
 ## Recurring Errors & Fixes
 
