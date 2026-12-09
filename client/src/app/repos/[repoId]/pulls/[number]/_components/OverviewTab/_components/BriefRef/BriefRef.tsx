@@ -17,12 +17,9 @@ export interface BriefRefProps {
 const text: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
   fontSize: 12,
-  maxWidth: 360,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  display: "inline-block",
-  verticalAlign: "bottom",
+  maxWidth: "100%",
+  overflowWrap: "anywhere",
+  textAlign: "left",
 };
 const control: React.CSSProperties = {
   ...text,

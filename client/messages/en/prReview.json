@@ -189,9 +189,9 @@
       "riskAreas": "Risk areas",
       "noRisks": "No notable risks found.",
       "riskBasis": {
-        "finding": "From a review finding",
-        "inferred": "Inferred from the change",
-        "signal": "From a code signal"
+        "finding": "From review finding",
+        "inferred": "Inferred — area to check",
+        "signal": "Rule-based signal"
       },
       "basis": {
         "finding": "Review finding",
@@ -247,7 +247,8 @@
         "empty": "Empty",
         "not_enabled": "Not enabled"
       },
-      "degraded": "Some sources were unavailable, so this brief may be less complete.",
+      "degraded": "The AI summary could not be generated. Only the facts collected from this PR are shown.",
+      "sourcesUnavailable": "Some sources were unavailable, so this brief may be less complete.",
       "error": {
         "llm_schema": "The model returned an unexpected response. Try again.",
         "llm_timeout": "The model took too long to respond. Try again.",

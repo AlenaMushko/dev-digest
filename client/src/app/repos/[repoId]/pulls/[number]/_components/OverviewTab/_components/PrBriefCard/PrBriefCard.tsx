@@ -125,6 +125,8 @@ export function PrBriefCard({ prId, prHeadSha }: PrBriefCardProps) {
   const blockers = review ? review.findings.filter((f) => f.severity === "CRITICAL" && !f.dismissed_at).length : 0;
   const shed = shedSummary(brief.coverage);
   const degraded = brief.coverage.llm === "failed";
+  // Source availability comes from the sources' own statuses, never from the LLM outcome.
+  const sourcesUnavailable = brief.sources.some((src) => UNAVAILABLE_SOURCE_STATUSES.has(src.status));
   const degradedCode: BriefErrorCode = brief.coverage.error ?? "internal";
 
   return frame(
@@ -197,6 +199,12 @@ export function PrBriefCard({ prId, prHeadSha }: PrBriefCardProps) {
         </div>
       )}
 
+      {sourcesUnavailable && (
+        <div style={s.banner("var(--warn, var(--border-strong))")}>
+          <span>{t("sourcesUnavailable")}</span>
+        </div>
+      )}
+
       <ul style={s.sources}>
         {brief.sources.map((src) => (
           <li key={src.kind} style={s.source}>
@@ -216,6 +224,8 @@ export function PrBriefCard({ prId, prHeadSha }: PrBriefCardProps) {
     </>,
   );
 }
+
+const UNAVAILABLE_SOURCE_STATUSES: ReadonlySet<string> = new Set(["missing", "stale", "degraded", "skipped"]);
 
 function Skeletons() {
   return (

@@ -30,7 +30,6 @@ function RiskRow({ risk, repoFullName, onNavigateRef }: { risk: BriefRisk; repoF
         <span style={{ fontSize: 13.5, fontWeight: 600 }}>{risk.title}</span>
         <span style={{ fontSize: 12, fontWeight: 600, color: SEVERITY_COLOR[risk.severity] }}>{t(`severity.${risk.severity}`)}</span>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t(`riskBasis.${risk.basis}`)}</span>
-        {first && !open && <BriefRef fileRef={first} repoFullName={repoFullName} onNavigateRef={onNavigateRef} />}
         <button
           type="button"
           aria-expanded={open}
@@ -41,6 +40,11 @@ function RiskRow({ risk, repoFullName, onNavigateRef }: { risk: BriefRisk; repoF
           <ToggleIcon size={14} aria-hidden />
         </button>
       </div>
+      {first && !open && (
+        <div style={{ marginTop: 4, paddingLeft: 24 }}>
+          <BriefRef fileRef={first} repoFullName={repoFullName} onNavigateRef={onNavigateRef} />
+        </div>
+      )}
       {open && (
         <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
           {risk.explanation && <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>{risk.explanation}</p>}
