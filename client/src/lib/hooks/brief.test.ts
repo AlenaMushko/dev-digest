@@ -94,13 +94,13 @@ describe("usePrBrief polling", () => {
       await vi.advanceTimersByTimeAsync(BRIEF_POLL_MS);
     });
     expect(api.count(`GET ${GET_PATH}`)).toBe(2);
-    expect(result.current.data?.latest_generation?.status).toBe("running");
+    await vi.waitFor(() => expect(result.current.data?.latest_generation?.status).toBe("running")); // notifyManager delivers via real setTimeout(0)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(BRIEF_POLL_MS);
     });
     expect(api.count(`GET ${GET_PATH}`)).toBe(3);
-    expect(result.current.data?.latest_generation?.status).toBe("succeeded");
+    await vi.waitFor(() => expect(result.current.data?.latest_generation?.status).toBe("succeeded"));
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(BRIEF_POLL_MS * 5);

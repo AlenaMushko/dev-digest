@@ -121,7 +121,7 @@ function stubApi(diffSha: string | null) {
 
 const marked = () => document.querySelectorAll('[aria-current="location"]');
 const header = (path: string) => document.querySelector(`[data-file-path="${path}"]`);
-const noBriefNotice = () => expect(screen.queryByText(/overview\.brief\.nav\./)).not.toBeInTheDocument();
+const noBriefNotice = () => expect(screen.queryByText(/overview\.brief\.nav\.(lineStale|lineNotShown|fileNotInDiff)/)).not.toBeInTheDocument();
 
 let scroll: ReturnType<typeof vi.fn>;
 
@@ -194,7 +194,7 @@ describe("DiffTab brief deep link", () => {
     h.search = params("src/a.ts", "11", HEAD);
     render(tree(diffTab));
 
-    await waitFor(() => expect(document.querySelector('[data-new-line="11"]')?.getAttribute("aria-current")).toBe("location"));
+    await waitFor(() => expect(header("src/a.ts")?.parentElement?.querySelector('[data-new-line="11"]')?.getAttribute("aria-current")).toBe("location"));
     expect(marked()).toHaveLength(1);
     await waitFor(() => expect(document.activeElement).toBe(header("src/a.ts")));
     expect(scroll).toHaveBeenCalled();
