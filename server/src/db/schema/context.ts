@@ -117,10 +117,37 @@ export const references = pgTable(
   }),
 );
 
+/**
+ * `onboarding` — one row per repo: the last good tour group (`json`,
+ * `generated_at`, `tour_*`) plus the latest attempt group (`status`,
+ * `generation_id`, timestamps, `error`, `attempt_*`).
+ *
+ * Migration note: `json` and `generated_at` drop NOT NULL (and the default).
+ * There is no backfill, so this is not reversible once NULL rows exist
+ * (re-adding NOT NULL would fail on them).
+ */
 export const onboarding = pgTable('onboarding', {
   repoId: uuid('repo_id')
     .primaryKey()
     .references(() => repos.id, { onDelete: 'cascade' }),
-  json: jsonb('json').notNull(),
-  generatedAt: timestamp('generated_at', { withTimezone: true }).defaultNow().notNull(),
+  // tour group (last successful generation)
+  json: jsonb('json'),
+  generatedAt: timestamp('generated_at', { withTimezone: true }),
+  tourIndexSha: text('tour_index_sha'),
+  tourHeadSha: text('tour_head_sha'),
+  tourModel: text('tour_model'),
+  tourTokensIn: integer('tour_tokens_in'),
+  tourTokensOut: integer('tour_tokens_out'),
+  tourCoverage: jsonb('tour_coverage'),
+  // attempt group (latest attempt, any outcome)
+  status: text('status', { enum: ['queued', 'running', 'succeeded', 'failed'] }),
+  generationId: uuid('generation_id'),
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  error: text('error'),
+  attemptModel: text('attempt_model'),
+  attemptTokensIn: integer('attempt_tokens_in'),
+  attemptTokensOut: integer('attempt_tokens_out'),
+  attemptCoverage: jsonb('attempt_coverage'),
 });
