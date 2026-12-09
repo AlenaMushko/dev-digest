@@ -18,6 +18,7 @@ import { AppError } from './platform/errors.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
 import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
+import { createOnboardingService } from './modules/onboarding/service.js';
 
 // Attach the DI container to every request/instance.
 declare module 'fastify' {
@@ -83,6 +84,14 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     if (reaped > 0) app.log.info({ reaped }, 'reaped stale running agent_runs on boot');
   } catch (err) {
     app.log.warn({ err: (err as Error).message }, 'stale-run reaping failed (non-fatal)');
+  }
+
+  // Onboarding generations left queued/running by a dead process become failed/interrupted (AC-56).
+  try {
+    const reaped = await createOnboardingService(container).reapInterrupted();
+    if (reaped > 0) app.log.info({ reaped }, 'reaped interrupted onboarding generations on boot');
+  } catch (err) {
+    app.log.warn({ err: (err as Error).message }, 'onboarding reaping failed (non-fatal)');
   }
 
   // Security headers (X-Content-Type-Options, X-Frame-Options, …). The API
