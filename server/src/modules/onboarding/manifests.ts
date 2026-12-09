@@ -1,18 +1,49 @@
+import { MANIFEST_ALLOWLIST, MAX_FILES_READ } from './constants.js';
 import type { ManifestReader } from './ports.js';
 import type { ManifestFile } from './types.js';
 
+type SkipReason = 'not_found' | 'too_large' | 'unreadable';
+
+/** A workspace dir chosen by the caller is only ever a plain relative path of safe segments. */
+const SAFE_DIR_RE = /^[A-Za-z0-9_@.-]+(?:\/[A-Za-z0-9_@.-]+)*$/;
+
+function isSafeDir(dir: string): boolean {
+  if (dir.length > 200 || !SAFE_DIR_RE.test(dir)) return false;
+  return dir.split('/').every((seg) => seg !== '.' && seg !== '..');
+}
+
 /**
  * Reads the AC-1 allowlist (plus `<dir>/package.json` for the dirs `chooseDirs`
- * picks from the root manifests) through the `ManifestReader` port; at most 40
- * reads (AC-4). Stub, implemented in T6.
+ * picks from the root manifests) through the `ManifestReader` port only; never
+ * walks directories and never asks for another `.env*` file. At most 40
+ * successful reads (AC-4); a refused read is recorded with its reason.
  */
 export async function collectManifests(
-  _reader: ManifestReader,
-  _cloneRoot: string,
-  _chooseDirs: (root: ManifestFile[]) => string[],
+  reader: ManifestReader,
+  cloneRoot: string,
+  chooseDirs: (root: ManifestFile[]) => string[],
 ): Promise<{
   read: ManifestFile[];
-  skipped: { path: string; reason: 'not_found' | 'too_large' | 'unreadable' }[];
+  skipped: { path: string; reason: SkipReason }[];
 }> {
-  throw new Error('NOT_IMPLEMENTED');
+  const read: ManifestFile[] = [];
+  const skipped: { path: string; reason: SkipReason }[] = [];
+
+  const attempt = async (rel: string): Promise<void> => {
+    if (read.length >= MAX_FILES_READ) return;
+    const res = await reader.read(cloneRoot, rel);
+    if (res.ok) read.push({ path: rel, text: res.text });
+    else skipped.push({ path: rel, reason: res.reason });
+  };
+
+  for (const rel of MANIFEST_ALLOWLIST) await attempt(rel);
+
+  const seen = new Set<string>();
+  for (const dir of chooseDirs([...read])) {
+    if (read.length >= MAX_FILES_READ) break;
+    if (!isSafeDir(dir) || seen.has(dir)) continue;
+    seen.add(dir);
+    await attempt(`${dir}/package.json`);
+  }
+  return { read, skipped };
 }
