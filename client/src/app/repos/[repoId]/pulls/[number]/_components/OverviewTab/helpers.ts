@@ -4,6 +4,8 @@
    Every pattern below is linear (no nested quantifiers) so a hostile body can't
    trigger catastrophic backtracking. */
 
+import type { BriefFileRef } from "@devdigest/shared";
+
 const ENTITIES: Record<string, string> = {
   "&amp;": "&",
   "&lt;": "<",
@@ -28,4 +30,22 @@ export function descriptionToMarkdown(body: string): string {
   t = t.replace(/<\/?[a-zA-Z][^<>]*>/g, "");
   t = t.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTITIES[e] ?? e);
   return t.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Query-only deep link into Files changed (the parent pushes it on the current PR route).
+    `line` and `sha` are omitted when the ref has no start line. */
+export function briefDiffHref(ref: BriefFileRef): string {
+  let href = `?tab=diff&file=${encodeURIComponent(ref.path)}`;
+  if (ref.start_line != null) {
+    href += `&line=${ref.start_line}`;
+    if (ref.sha) href += `&sha=${encodeURIComponent(ref.sha)}`;
+  }
+  return href;
+}
+
+/** `path:start-end` / `path:line` / `path`. */
+export function formatRef(ref: BriefFileRef): string {
+  if (ref.start_line == null) return ref.path;
+  if (ref.end_line != null && ref.end_line !== ref.start_line) return `${ref.path}:${ref.start_line}-${ref.end_line}`;
+  return `${ref.path}:${ref.start_line}`;
 }
