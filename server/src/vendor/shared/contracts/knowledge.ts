@@ -25,26 +25,214 @@ export const Conformance = z.object({
 });
 export type Conformance = z.infer<typeof Conformance>;
 
-// ---- Onboarding ----
-export const OnboardingLink = z.object({
-  label: z.string(),
+// ---- Onboarding tour ----
+// Five fixed sections, explicit nulls, no defaults (safe as a response schema).
+export const OnboardingSectionKind = z.enum([
+  'architecture',
+  'critical_paths',
+  'run_locally',
+  'reading_path',
+  'first_tasks',
+]);
+export type OnboardingSectionKind = z.infer<typeof OnboardingSectionKind>;
+
+export const OnboardingSectionStatus = z.enum(['ok', 'degraded', 'unavailable']);
+export type OnboardingSectionStatus = z.infer<typeof OnboardingSectionStatus>;
+
+export const OnboardingStatementType = z.enum([
+  'stack',
+  'structure',
+  'entrypoint',
+  'data_flow',
+  'dependency',
+]);
+export type OnboardingStatementType = z.infer<typeof OnboardingStatementType>;
+
+export const OnboardingTaskKind = z.enum(['read', 'run', 'change_small', 'add_test', 'doc']);
+export type OnboardingTaskKind = z.infer<typeof OnboardingTaskKind>;
+
+export const OnboardingGenerationStatus = z.enum(['queued', 'running', 'succeeded', 'failed']);
+export type OnboardingGenerationStatus = z.infer<typeof OnboardingGenerationStatus>;
+
+export const OnboardingErrorCode = z.enum([
+  'llm_schema',
+  'llm_timeout',
+  'llm_error',
+  'no_llm_key',
+  'input_too_large',
+  'no_facts',
+  'interrupted',
+  'enqueue_failed',
+  'internal_error',
+]);
+export type OnboardingErrorCode = z.infer<typeof OnboardingErrorCode>;
+
+// Evidence ids are fact ids (file:<path>, dir:<name>, dep:<name>, ...).
+const OnboardingEvidence = z.array(z.string()).min(1).max(5);
+
+export const OnboardingStatement = z.object({
+  type: OnboardingStatementType,
+  text: z.string().max(200),
+  evidence: OnboardingEvidence,
+});
+export type OnboardingStatement = z.infer<typeof OnboardingStatement>;
+
+export const OnboardingPathItem = z.object({
+  id: z.string(),
   path: z.string(),
+  explanation: z.string().max(120).nullable(),
 });
-export type OnboardingLink = z.infer<typeof OnboardingLink>;
+export type OnboardingPathItem = z.infer<typeof OnboardingPathItem>;
 
-export const OnboardingSection = z.object({
-  kind: z.string(),
-  title: z.string(),
-  body: z.string(), // markdown
-  diagram: z.string().nullish(), // mermaid
-  links: z.array(OnboardingLink),
+export const OnboardingRunStep = z.object({
+  id: z.string(),
+  command: z.string(),
+  comment: z.string().max(80).nullable(),
 });
-export type OnboardingSection = z.infer<typeof OnboardingSection>;
+export type OnboardingRunStep = z.infer<typeof OnboardingRunStep>;
 
-export const Onboarding = z.object({
-  sections: z.array(OnboardingSection),
+export const OnboardingTask = z.object({
+  title: z.string().max(80),
+  description: z.string().max(240),
+  kind: OnboardingTaskKind,
+  evidence: OnboardingEvidence,
+  paths: z.array(z.string()),
 });
-export type Onboarding = z.infer<typeof Onboarding>;
+export type OnboardingTask = z.infer<typeof OnboardingTask>;
+
+const sectionBase = {
+  status: OnboardingSectionStatus,
+  reason: z.string().nullable(),
+};
+
+export const OnboardingArchitectureSection = z.object({
+  kind: z.literal('architecture'),
+  ...sectionBase,
+  body_md: z.string(),
+  statements: z.array(OnboardingStatement),
+  diagram: z.string().nullable(), // mermaid
+});
+export type OnboardingArchitectureSection = z.infer<typeof OnboardingArchitectureSection>;
+
+export const OnboardingCriticalPathsSection = z.object({
+  kind: z.literal('critical_paths'),
+  ...sectionBase,
+  items: z.array(OnboardingPathItem),
+});
+export type OnboardingCriticalPathsSection = z.infer<typeof OnboardingCriticalPathsSection>;
+
+export const OnboardingRunLocallySection = z.object({
+  kind: z.literal('run_locally'),
+  ...sectionBase,
+  steps: z.array(OnboardingRunStep),
+});
+export type OnboardingRunLocallySection = z.infer<typeof OnboardingRunLocallySection>;
+
+export const OnboardingReadingPathSection = z.object({
+  kind: z.literal('reading_path'),
+  ...sectionBase,
+  items: z.array(OnboardingPathItem),
+});
+export type OnboardingReadingPathSection = z.infer<typeof OnboardingReadingPathSection>;
+
+export const OnboardingFirstTasksSection = z.object({
+  kind: z.literal('first_tasks'),
+  ...sectionBase,
+  items: z.array(OnboardingTask),
+});
+export type OnboardingFirstTasksSection = z.infer<typeof OnboardingFirstTasksSection>;
+
+// Exactly five sections, in this order.
+export const OnboardingTour = z.object({
+  sections: z.tuple([
+    OnboardingArchitectureSection,
+    OnboardingCriticalPathsSection,
+    OnboardingRunLocallySection,
+    OnboardingReadingPathSection,
+    OnboardingFirstTasksSection,
+  ]),
+});
+export type OnboardingTour = z.infer<typeof OnboardingTour>;
+
+const OnboardingCounts = z.record(z.number().int());
+
+export const OnboardingCoverage = z.object({
+  index_status: z.enum(['full', 'partial', 'degraded', 'failed', 'none']),
+  index_reason: z.string().nullable(),
+  files_indexed: z.number().int(),
+  index_complete: z.boolean().nullable(),
+  index_bounded: z.number().int().nullable(),
+  hotness_available: z.boolean(),
+  llm: z.enum(['ok', 'failed']),
+  ecosystem: z.enum(['js_ts', 'other']),
+  index_sha: z.string().nullable(),
+  head_sha: z.string().nullable(),
+  head_matches_index: z.boolean(),
+  snapshot: z.enum(['consistent', 'changed']),
+  manifests_read: z.array(z.string()),
+  manifests_skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+  packages_included: z.number().int(),
+  packages_total: z.number().int(),
+  shed: z.object({
+    excerpts: z.number().int(),
+    dependencies: z.number().int(),
+    endpoints: z.number().int(),
+    packages: z.number().int(),
+  }),
+  // Counts per redaction class.
+  redactions: z.object({ input: OnboardingCounts, output: OnboardingCounts }),
+  dropped: z.object({
+    paths: z.number().int(),
+    tasks: z.number().int(),
+    statements: z.number().int(),
+    commands: z.number().int(),
+    comments: z.number().int(),
+    explanations: z.number().int(),
+  }),
+});
+export type OnboardingCoverage = z.infer<typeof OnboardingCoverage>;
+
+export const OnboardingTourRecord = z.object({
+  json: OnboardingTour,
+  generated_at: z.string(),
+  index_sha: z.string().nullable(),
+  head_sha: z.string().nullable(),
+  model: z.string(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  coverage: OnboardingCoverage,
+});
+export type OnboardingTourRecord = z.infer<typeof OnboardingTourRecord>;
+
+export const OnboardingLatestGeneration = z.object({
+  generation_id: z.string(),
+  status: OnboardingGenerationStatus,
+  error: OnboardingErrorCode.nullable(),
+  requested_at: z.string(),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  model: z.string().nullable(),
+  tokens_in: z.number().int().nullable(),
+  tokens_out: z.number().int().nullable(),
+  coverage: OnboardingCoverage.nullable(),
+});
+export type OnboardingLatestGeneration = z.infer<typeof OnboardingLatestGeneration>;
+
+// GET /repos/:id/onboarding
+export const OnboardingState = z.object({
+  tour: OnboardingTourRecord.nullable(),
+  latest_generation: OnboardingLatestGeneration.nullable(),
+  stale: z.boolean(),
+  cooldown_retry_after_seconds: z.number().int().nullable(),
+});
+export type OnboardingState = z.infer<typeof OnboardingState>;
+
+// POST /repos/:id/onboarding -> 202
+export const OnboardingGenerateAccepted = z.object({
+  generation_id: z.string(),
+  status: OnboardingGenerationStatus,
+});
+export type OnboardingGenerateAccepted = z.infer<typeof OnboardingGenerateAccepted>;
 
 // ---- Eval ----
 export const EvalPerTrace = z.object({
