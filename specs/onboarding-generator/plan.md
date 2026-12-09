@@ -2,7 +2,7 @@
 Plan for: onboarding-generator
 Spec: specs/onboarding-generator/spec.md
 Created: 2026-12-09
-Status: draft
+Status: approved
 Mode: standard
 Execution: single-agent — (a) two independent tracks with disjoint file sets: HELD (backend: `server/`; ui: `client/`; the only link is the contract copy made in Wave 0); (b) more than 6 tasks: HELD (21); (c) wall-clock matters more than tokens: NOT HELD (not stated by the user; a 66-AC spec re-paid by every extra agent). Not all three hold, so single-agent is the default. Override: `/run-plan mode:multi` is safe because the waves are built for it (file sets are disjoint inside each wave, the ui track needs only T1), and the ui track (T12-T14, T17, T19, T21) can then run beside the backend track.
 Arch plan review: required — new server module (`onboarding`) with a domain layer, a migration, a contract replaced in both `vendor/shared` copies, additive methods on the repo-intel facade, security-critical surfaces (`server/src/modules/**/repository*`, `server/src/db/migrations/**`, `*/src/vendor/shared/**`, untrusted-content prompt building, secret redaction), and two packages (`server`, `client`).
