@@ -10,7 +10,11 @@ vi.mock("mermaid", () => ({
   default: { initialize: vi.fn(), parse: vi.fn().mockResolvedValue(false), render: vi.fn() },
 }));
 
-const STATEMENT = { type: "structure", text: "Two top-level dirs: backend and fe.", evidence: ["dir:backend"] } as const;
+const STATEMENT: OnboardingArchitectureSection["statements"][number] = {
+  type: "structure",
+  text: "Two top-level dirs: backend and fe.",
+  evidence: ["dir:backend"],
+};
 
 function arch(over: Partial<OnboardingArchitectureSection>): OnboardingArchitectureSection {
   return { kind: "architecture", status: "ok", reason: null, body_md: "", statements: [], diagram: null, ...over };
