@@ -105,12 +105,35 @@ const sectionBase = {
   reason: z.string().nullable(),
 };
 
+export const OnboardingComponentKind = z.enum([
+  'proxy',
+  'client',
+  'server',
+  'auth',
+  'database',
+  'cache',
+  'queue',
+  'storage',
+  'email',
+]);
+export type OnboardingComponentKind = z.infer<typeof OnboardingComponentKind>;
+
+export const OnboardingComponent = z.object({
+  index: z.number().int().min(0).max(11),
+  kind: OnboardingComponentKind,
+  name: z.string().max(60),
+  version: z.string().max(20).nullable(),
+  evidence: z.array(z.string()).min(1).max(5),
+});
+export type OnboardingComponent = z.infer<typeof OnboardingComponent>;
+
 export const OnboardingArchitectureSection = z.object({
   kind: z.literal('architecture'),
   ...sectionBase,
   body_md: z.string(),
   statements: z.array(OnboardingStatement),
   diagram: z.string().nullable(), // mermaid
+  components: z.array(OnboardingComponent).max(12).optional(),
 });
 export type OnboardingArchitectureSection = z.infer<typeof OnboardingArchitectureSection>;
 

@@ -218,6 +218,11 @@ actionable cold.
 **Rule:** ALWAYS use the non-compact `SeverityBadge` where the severity word must be visible (diff row badges) — because compact is icon-only and tests asserting the word fail.
 **Evidence:** `FindingCard/FindingCard.tsx` → `<SeverityBadge … compact />` | test `DiffTab.test.tsx` severity-word assertion
 
+### 2026-12-09 — jsdom drops `!important` from `style.setProperty`; test via the style attribute
+**Insight:** `el.style.setProperty('stroke', v, 'important')` is lost when jsdom serialises the style attribute, so a test reading `getAttribute('style')` for `!important` fails; Mermaid's injected CSS also needs `!important` to lose to an inline stroke.
+**Rule:** ALWAYS set an inline `!important` through `setAttribute('style', …)` when a test asserts it, and verify real Mermaid node ids (`flowchart-n<i>-…`) by hand on a rendered page — because jsdom cannot prove either.
+**Evidence:** `client/src/components/mermaid-diagram/helpers.ts` → `applyNodeStroke`; `ArchitectureSection.components.test.tsx` "AC-24"
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing

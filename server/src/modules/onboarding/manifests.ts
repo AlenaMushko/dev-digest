@@ -1,4 +1,6 @@
-import { MANIFEST_ALLOWLIST, MAX_FILES_READ } from './constants.js';
+import { COMPOSE_FILES, MANIFEST_ALLOWLIST, MAX_FILES_READ } from './constants.js';
+import { parseComposeServices } from './domain/compose.js';
+import { redactText } from './domain/redact.js';
 import type { ManifestReader } from './ports.js';
 import type { ManifestFile } from './types.js';
 
@@ -46,4 +48,39 @@ export async function collectManifests(
     await attempt(`${dir}/package.json`);
   }
   return { read, skipped };
+}
+
+const EXTRA_CONTEXTS = 4;
+const EXTRA_TOP_DIRS = 4;
+
+function normaliseContext(raw: string): string | null {
+  let d = raw.trim().replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  if (d === '' || d === '.') return null;
+  return isSafeDir(d) ? d : null;
+}
+
+/** Extra `<dir>/package.json` dirs: <= 4 compose build contexts, then <= 4 top dirs. */
+export function extraManifestDirs(
+  root: ManifestFile[],
+  topDirs: string[],
+  chosen: string[],
+): string[] {
+  const contexts = new Set<string>();
+  for (const m of root) {
+    if (!(COMPOSE_FILES as readonly string[]).includes(m.path)) continue;
+    for (const svc of parseComposeServices(redactText(m.text).text)) {
+      const d = svc.build === null ? null : normaliseContext(svc.build);
+      if (d !== null) contexts.add(d);
+    }
+  }
+  const ctx = [...contexts].sort().slice(0, EXTRA_CONTEXTS);
+  const taken = new Set<string>([...chosen, ...ctx]);
+  const tops: string[] = [];
+  for (const d of topDirs) {
+    if (tops.length >= EXTRA_TOP_DIRS) break;
+    if (taken.has(d) || !isSafeDir(d)) continue;
+    taken.add(d);
+    tops.push(d);
+  }
+  return [...ctx, ...tops];
 }

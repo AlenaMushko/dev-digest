@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { applyNodeStroke } from "./helpers";
 
 let seq = 0;
 
@@ -19,7 +20,15 @@ function looksLikeMermaid(src: string): boolean {
  * rendering — mermaid otherwise injects a "Syntax error" bomb graphic into the
  * DOM on bad input instead of throwing. Junk/unparseable input renders nothing.
  */
-export function MermaidDiagram({ chart }: { chart: string }) {
+export function MermaidDiagram({
+  chart,
+  nodeStroke,
+  ariaLabel,
+}: {
+  chart: string;
+  nodeStroke?: Record<string, string>;
+  ariaLabel?: string;
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<"pending" | "ok" | "invalid">("pending");
 
@@ -55,12 +64,20 @@ export function MermaidDiagram({ chart }: { chart: string }) {
     };
   }, [chart]);
 
+  const strokeKey = JSON.stringify(nodeStroke ?? null);
+  React.useEffect(() => {
+    if (state === "ok" && ref.current && nodeStroke) applyNodeStroke(ref.current, nodeStroke);
+    // nodeStroke is tracked through strokeKey (a new object each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, chart, strokeKey]);
+
   // Not a (valid) diagram → render nothing rather than a broken box.
   if (state === "invalid") return null;
 
   return (
     <div
       ref={ref}
+      {...(ariaLabel ? { role: "img", "aria-label": ariaLabel } : {})}
       style={{
         display: state === "ok" ? "flex" : "none",
         justifyContent: "center",

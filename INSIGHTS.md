@@ -109,6 +109,11 @@ actionable cold.
 **Rule:** ALWAYS have test-writer dry-run each acceptance assertion against the planned implementation (and `pnpm lint` on the new test files) before locking — because a locked test that is unsatisfiable, environment-dependent or lint-failing costs a hard stop and a relock later.
 **Evidence:** run `20261208-174515-8c3c` (F002); `lock_tests.py lock --relock --by-user`; `reviewer-core/test/prompt-project-context.test.ts` → "AC-26 EC-6"
 
+### 2026-12-09 — Sub-feature spec: bare "parent AC-n" breaks plan_lint, and the write guard is bound per run
+**Insight:** a sub-feature spec that cites parent ids as "parent AC-36" makes `plan_lint` read them as the sub-spec's own ids ("not in Verification table", "covered by no task"); only the `<slug>/AC-n` form counts as foreign. Separately, `spec-creator` was blocked because the run's write guard was still bound to the parent dir — `run.py new --feature-dir` had not been run for the sub-feature.
+**Rule:** ALWAYS cite parent requirements as `<parent-slug>/AC-n` in sub-feature spec and plan, and ALWAYS run `run.py new --feature <slug> --feature-dir <sub-dir>` before spawning spec-creator/implementation-planner — because fixing either after approval forces a spec re-approval.
+**Evidence:** `scripts/agent/plan_lint.py` `norm_ids`; `specs/onboarding-generator/system-diagram/spec.md` (18 citations rewritten, re-approved)
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph

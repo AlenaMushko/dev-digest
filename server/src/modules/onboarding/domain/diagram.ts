@@ -1,5 +1,6 @@
 import type { EdgeRow } from '../../repo-intel/index.js';
-import type { DiagramNode, ScoredFile } from '../types.js';
+import type { OnboardingComponent } from '@devdigest/shared';
+import type { ComponentEdge, DetectedComponents, DiagramNode, ScoredFile } from '../types.js';
 
 const MAX_NODES = 12;
 const MAX_LABEL = 60;
@@ -63,4 +64,42 @@ export function buildDiagram(
 
   const nodeLines = nodes.map((n) => `  n${n.index}["${sanitizeLabel(labels.get(n.index) ?? n.dir)}"]`);
   return { source: ['flowchart TD', ...nodeLines, ...edgeLines].join('\n'), nodes };
+}
+
+const VERSION_RE = /^\d{1,4}(\.\d{1,4})?$/;
+const MAX_EDGE_LABEL = 24;
+
+function componentLabel(c: OnboardingComponent): string {
+  const version = c.version !== null && VERSION_RE.test(c.version) ? ` ${c.version}` : '';
+  return sanitizeLabel(`${c.name}${version}`);
+}
+
+/** Edge-label allowlist `[A-Za-z0-9 ._-]`, other chars -> `_`, at most 24 chars, blank -> ''. */
+function sanitizeEdgeLabel(label: string): string {
+  const cleaned = [...label.replace(/[^A-Za-z0-9 ._-]/gu, '_')].slice(0, MAX_EDGE_LABEL).join('');
+  return cleaned.trim() === '' ? '' : cleaned;
+}
+
+/** Server-built system flowchart (AC-14/15): quoted sanitized labels only; node id `n<index>`. */
+export function buildSystemDiagram(components: OnboardingComponent[], edges: ComponentEdge[]): string {
+  const known = new Set(components.map((c) => c.index));
+  const nodeLines = components.map((c) => `  n${c.index}["${componentLabel(c)}"]`);
+  const edgeLines: string[] = [];
+  for (const e of edges) {
+    if (!known.has(e.from) || !known.has(e.to)) continue;
+    const label = sanitizeEdgeLabel(e.label);
+    edgeLines.push(label === '' ? `  n${e.from} --> n${e.to}` : `  n${e.from} -->|${label}| n${e.to}`);
+  }
+  return ['flowchart LR', ...nodeLines, ...edgeLines].join('\n');
+}
+
+/** System diagram only with >= 2 components and >= 1 valid edge (AC-16); else null. */
+export function pickSystemDiagram(
+  detected: DetectedComponents,
+): { source: string; components: OnboardingComponent[] } | null {
+  const { components, edges } = detected;
+  if (components.length < 2) return null;
+  const known = new Set(components.map((c) => c.index));
+  if (!edges.some((e) => known.has(e.from) && known.has(e.to))) return null;
+  return { source: buildSystemDiagram(components, edges), components };
 }

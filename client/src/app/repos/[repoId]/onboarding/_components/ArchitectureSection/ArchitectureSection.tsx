@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Markdown } from "@devdigest/ui";
 import type { OnboardingArchitectureSection } from "@devdigest/shared";
 import { MermaidDiagram } from "@/components/mermaid-diagram";
+import { componentStrokes, componentsLabelText } from "./helpers";
 
 interface ArchitectureSectionProps {
   section: OnboardingArchitectureSection;
@@ -28,8 +29,10 @@ const list: React.CSSProperties = { margin: "12px 0 0", paddingLeft: 18, fontSiz
 
 /** Architecture card body: sanitized Markdown, statements as plain text, optional diagram (a failed render shows nothing). */
 export function ArchitectureSection({ section }: ArchitectureSectionProps) {
+  const t = useTranslations("onboarding");
   if (section.status === "unavailable") return <StatusNote section={section} />;
   // The server already renders every kept statement into body_md (AC-19); list only those it does not contain.
+  const components = section.components?.length ? section.components : null;
   const extra = section.statements.filter((s) => !section.body_md.includes(s.text));
   return (
     <div>
@@ -44,7 +47,11 @@ export function ArchitectureSection({ section }: ArchitectureSectionProps) {
       )}
       {section.diagram ? (
         <div style={{ marginTop: 12 }}>
-          <MermaidDiagram chart={section.diagram} />
+          <MermaidDiagram
+            chart={section.diagram}
+            nodeStroke={components ? componentStrokes(components) : undefined}
+            ariaLabel={components ? t("architecture.diagramLabel", { components: componentsLabelText(components) }) : undefined}
+          />
         </div>
       ) : null}
     </div>

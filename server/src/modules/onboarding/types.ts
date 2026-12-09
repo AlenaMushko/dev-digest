@@ -1,4 +1,5 @@
 import type {
+  OnboardingComponent,
   OnboardingCoverage,
   OnboardingErrorCode,
   OnboardingGenerationStatus,
@@ -139,6 +140,20 @@ export interface TourInput {
   redactionsInput: RedactionCounts;
   droppedCommands: number;
   droppedPaths: number;
+  /** System-diagram components (optional; stored on the architecture section). */
+  components?: OnboardingComponent[];
+}
+
+/** Directed edge between two components, by `OnboardingComponent.index`. */
+export interface ComponentEdge {
+  from: number;
+  to: number;
+  label: string;
+}
+
+export interface DetectedComponents {
+  components: OnboardingComponent[];
+  edges: ComponentEdge[];
 }
 
 /** `onboarding` table row as the domain sees it; `dbNow` is the DB clock at read time. */

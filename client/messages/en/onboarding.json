@@ -17,6 +17,7 @@
     "reading_path": { "title": "Reading path" },
     "first_tasks": { "title": "First tasks" }
   },
+  "architecture": { "diagramLabel": "System diagram: {components}" },
   "regenerate": "Regenerate",
   "regenerating": "Regenerating…",
   "regenerateIn": "Regenerate in {seconds}s",

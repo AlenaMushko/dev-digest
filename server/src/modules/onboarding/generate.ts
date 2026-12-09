@@ -16,7 +16,7 @@ import {
   MIN_LLM_WINDOW_MS,
 } from './constants.js';
 import { ONBOARDING_SCHEMA_NAME, OnboardingLlmOutput } from './llm-schema.js';
-import { collectManifests } from './manifests.js';
+import { collectManifests, extraManifestDirs } from './manifests.js';
 import type {
   Clock,
   CostEstimator,
@@ -37,7 +37,8 @@ import type {
   ScoredFile,
   ShedCounts,
 } from './types.js';
-import { buildDiagram } from './domain/diagram.js';
+import { detectComponents } from './domain/components.js';
+import { buildDiagram, pickSystemDiagram } from './domain/diagram.js';
 import { buildFacts } from './domain/facts.js';
 import { groundOutput } from './domain/grounding.js';
 import { classifyLlmError } from './domain/lifecycle.js';
@@ -196,7 +197,7 @@ export class GenerationRunner {
           const globs = buildFacts({ manifests: root, ranked: [], edges: [], endpointFacts: [], topDirs: [] })
             .workspaceGlobs;
           pkgSel = selectWorkspaceDirs(globs, ranked, MAX_WORKSPACE_PACKAGES);
-          return pkgSel.dirs;
+          return [...pkgSel.dirs, ...extraManifestDirs(root, topDirsOf(ranked), pkgSel.dirs)];
         })
       : { read: [] as ManifestFile[], skipped: [] };
 
@@ -214,7 +215,9 @@ export class GenerationRunner {
       snap.facts.map((f) => f.path),
       manifestNamedPaths(collected.read, facts, ranked),
     );
-    const diagram = buildDiagram(ranked, snap.edges, new Map());
+    // System mode: deterministic components + diagram; the model never touches either (AC-17).
+    const system = pickSystemDiagram(detectComponents({ manifests: collected.read, facts, ranked }));
+    const diagram = system ? { source: system.source, nodes: [] } : buildDiagram(ranked, snap.edges, new Map());
 
     // Redaction counts of the input: redact the raw texts again (idempotent for the facts themselves).
     let redactionsInput: RedactionCounts = {};
@@ -246,7 +249,7 @@ export class GenerationRunner {
       const { tour, coverage } = buildTour({
         facts, steps, critical, reading, diagram, grounded: null,
         coverageBase: coverageBase(shed, headStart),
-        redactionsInput, droppedCommands, droppedPaths: 0,
+        redactionsInput, droppedCommands, droppedPaths: 0, components: system?.components,
       });
       return {
         status: 'failed', error, model, tokensIn: null, tokensOut: null, coverage, llmOk: false,
@@ -270,7 +273,7 @@ export class GenerationRunner {
       excerpts: excerptsOf(collected.read, facts),
       candidates: { critical, reading },
       steps,
-      diagramNodes: diagram?.nodes,
+      diagramNodes: system ? undefined : diagram?.nodes,
       schemaJson: JSON.stringify(toJsonSchema(OnboardingLlmOutput, ONBOARDING_SCHEMA_NAME)),
       count: (t) => d.tokens.count(t),
     });
@@ -326,10 +329,10 @@ export class GenerationRunner {
       critical,
       reading,
       validFiles: new Set(ranked.map((f) => f.path)),
-      nodeCount: diagram?.nodes.length ?? 0,
+      nodeCount: system ? 0 : (diagram?.nodes.length ?? 0),
     });
     // Model labels reach the diagram only through the sanitising builder (AC-18).
-    const finalDiagram = buildDiagram(ranked, snap.edges, grounded.diagramLabels);
+    const finalDiagram = system ? diagram : buildDiagram(ranked, snap.edges, grounded.diagramLabels);
 
     // AC-58: did the index or HEAD move while the model was thinking?
     const state = await d.intel.getIndexState(repoId);
@@ -341,7 +344,7 @@ export class GenerationRunner {
     const { tour, coverage } = buildTour({
       facts, steps, critical, reading, diagram: finalDiagram, grounded,
       coverageBase: changed ? { ...base, snapshot: 'changed' } : base,
-      redactionsInput, droppedCommands, droppedPaths: 0,
+      redactionsInput, droppedCommands, droppedPaths: 0, components: system?.components,
     });
     await this.finish(
       repoId,

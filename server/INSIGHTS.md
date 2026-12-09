@@ -312,6 +312,11 @@ actionable cold.
 **Rule:** ALWAYS run `pnpm db:migrate` after pulling or creating a migration and before verifying a feature in the live app, and NEVER return a raw 5xx `message` to the client (generic `Internal error`, log the real one) — because tests cannot see drift in the long-lived dev DB, and driver messages carry SQL and params.
 **Evidence:** `server/src/app.ts` setErrorHandler | `server/test/error-handler-internal.test.ts`
 
+### 2026-12-09 — Compose parser must handle the inline `depends_on: [a, b]` form
+**Insight:** a block-only `depends_on` parser silently returns `[]` for the flow-list form, so edges vanish with no error; a locked test of another task (AC-6) caught it, not the parser's own tests.
+**Rule:** ALWAYS cover block list, block map and inline flow list for every YAML field a line-based parser reads — because the silent miss shows up two tasks later as a missing graph edge.
+**Evidence:** `server/src/modules/onboarding/domain/compose.ts` → `parseComposeServices`; `server/test/onboarding-compose-internal.test.ts`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"

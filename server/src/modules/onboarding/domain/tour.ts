@@ -99,6 +99,7 @@ export function buildTour(input: TourInput): { tour: OnboardingTour; coverage: O
       body_md: body,
       statements: grounded?.statements ?? [],
       diagram: diagram?.source ?? null,
+      ...(input.components !== undefined ? { components: input.components } : {}),
     },
     {
       kind: 'critical_paths',
