@@ -31,17 +31,48 @@ import type {
 } from './ports.js';
 import type { BriefFacts, BriefPrRow, Deadline, FinishInput, GroundedBrief } from './types.js';
 
-/** Maps a provider/timeout/config error to an error code (AC-31). */
+/** What actually went wrong with the model call; logged, never shown. */
+export type LlmFailureKind = 'truncated' | 'schema' | 'provider' | 'timeout' | 'config';
+
+function structuredFailure(err: unknown): { finishReason: string | null } | null {
+  if (err === null || typeof err !== 'object') return null;
+  // OpenRouter path (reviewer-core `StructuredOutputError`): duck-typed, it carries `finishReason`.
+  const e = err as { name?: unknown; finishReason?: unknown };
+  if (e.name === 'StructuredOutputError') return { finishReason: typeof e.finishReason === 'string' ? e.finishReason : null };
+  // OpenAI / Anthropic adapters: `ExternalServiceError` whose details carry the raw output.
+  if (err instanceof ExternalServiceError) {
+    const d = err.details;
+    if (d !== null && typeof d === 'object' && 'raw' in d) {
+      const fr = (d as { finishReason?: unknown }).finishReason;
+      return { finishReason: typeof fr === 'string' ? fr : null };
+    }
+  }
+  return null;
+}
+
+export function describeLlmFailure(err: unknown): LlmFailureKind {
+  if (err instanceof ConfigError) return 'config';
+  if (err instanceof TimeoutError) return 'timeout';
+  const sf = structuredFailure(err);
+  if (sf) return sf.finishReason === 'length' ? 'truncated' : 'schema';
+  return 'provider';
+}
+
+/** Maps a provider/timeout/config error to an error code (AC-31). Truncation is a schema failure (EC-39). */
 export function classifyLlmError(
   err: unknown,
 ): 'llm_schema' | 'llm_timeout' | 'llm_error' | 'no_llm_key' {
-  if (err instanceof ConfigError) return 'no_llm_key';
-  if (err instanceof TimeoutError) return 'llm_timeout';
-  if (err instanceof ExternalServiceError) {
-    const d = err.details;
-    if (d !== null && typeof d === 'object' && 'raw' in d) return 'llm_schema';
+  switch (describeLlmFailure(err)) {
+    case 'config':
+      return 'no_llm_key';
+    case 'timeout':
+      return 'llm_timeout';
+    case 'truncated':
+    case 'schema':
+      return 'llm_schema';
+    default:
+      return 'llm_error';
   }
-  return 'llm_error';
 }
 
 export interface BriefRunnerDeps {
@@ -164,6 +195,18 @@ export class BriefGenerationRunner {
           result = await withTimeout(call, window);
         } catch (err) {
           failure = err instanceof TimeoutError ? 'llm_timeout' : (classifyLlmError(err) as Failure);
+          // Sanitized diagnostics: failure kind, error class, HTTP status, redacted + truncated message (never the key or raw output).
+          const e = err as { name?: string; status?: number; message?: string };
+          d.log.warn(
+            {
+              prId,
+              failureKind: describeLlmFailure(err),
+              errName: e?.name ?? 'unknown',
+              errStatus: typeof e?.status === 'number' ? e.status : null,
+              errMessage: String(e?.message ?? '').replace(/(sk-|Bearer\s+)[\w.-]+/gi, '[redacted]').slice(0, 400),
+            },
+            'brief llm call failed',
+          );
         }
       }
     }

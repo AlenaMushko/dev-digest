@@ -87,7 +87,7 @@ Supersedes: none
 **Goals**
 1. A reviewer clicks "Generate brief" on the Overview tab. The page then shows a summary of why the PR exists, up to 6 risk areas with file refs, and up to 8 prioritized review-focus items (AC-45 to AC-53).
 2. Facts are collected deterministically, each with explicit provenance per source. No raw diff hunk or source line from the diff ever reaches the model (AC-1 to AC-10).
-3. A generation attempt makes exactly one provider HTTP request, with an estimated input ≤ 8,000 tokens (local tokenizer + margin) and a hard output cap of 1,500 tokens (AC-11 to AC-16, NFR-2).
+3. A generation attempt makes exactly one provider HTTP request, with an estimated input ≤ 8,000 tokens (local tokenizer + margin) and a hard output cap of 6,000 tokens, which also bounds hidden reasoning tokens (AC-11 to AC-16, NFR-2).
 4. Every file ref and line anchor is validated against deterministic evidence. Risks without evidence are dropped (AC-17 to AC-23).
 5. Briefs are cached per PR, tied to the head SHA, and marked stale rather than regenerated automatically. A failed regeneration keeps the last good brief (AC-24 to AC-36).
 6. Clicking a ref opens Files changed at the validated file and line, or GitHub for files outside the diff (AC-54 to AC-57).
@@ -193,15 +193,15 @@ Priorities: **P1** = required for release. **P2** = in this delivery, after P1. 
 
   The following are never shed: PR metadata, the intent statement and scopes (at most 5 items each, at most 200 characters each), core and wiring file facts (at most 100), and CRITICAL findings (at most 30).
 
-  **Estimate, not guarantee.** The 8,000 figure is a local estimate (`cl100k_base` or the `ceil(chars/4)` fallback, `adapters/tokenizer/index.ts:7-32`) plus the 15% margin. The provider's own count may differ (other tokenizers, message framing), and no provider-side input limit is set. The brief service shall store the estimate as `coverage.input_tokens_estimated`, and the provider-reported `tokens_in`/`tokens_out` separately (AC-36). The only hard, provider-enforced limit is the output cap `maxTokens: 1500` (AC-13); for OpenAI reasoning models it is sent as `max_completion_tokens` (`openai.ts:28-39`) and then also bounds reasoning tokens.
+  **Estimate, not guarantee.** The 8,000 figure is a local estimate (`cl100k_base` or the `ceil(chars/4)` fallback, `adapters/tokenizer/index.ts:7-32`) plus the 15% margin. The provider's own count may differ (other tokenizers, message framing), and no provider-side input limit is set. The brief service shall store the estimate as `coverage.input_tokens_estimated`, and the provider-reported `tokens_in`/`tokens_out` separately (AC-36). The only hard, provider-enforced limit is the output cap `maxTokens: 6000` (AC-13); for OpenAI reasoning models it is sent as `max_completion_tokens` (`openai.ts:28-39`) and then also bounds reasoning tokens.
 - **AC-12** [P1] (US-6) IF the input still exceeds the AC-11 budget after all shedding steps, THEN the brief service shall make no provider request and end the attempt with error `input_too_large`, applying AC-23.
 - **AC-13** [P1] (US-6) WHEN facts are ready, the brief service shall make exactly one `completeStructured` call with:
   - `maxRetries: 0` (no schema-repair re-prompt);
   - `transportRetries: 0`;
-  - `maxTokens: 1500`, `timeoutMs: 45000`;
+  - `maxTokens: 6000`, `timeoutMs: 45000` (revision 2026-12-09: raised from 1,500 after a live run showed a reasoning model spending 1,340 of 1,500 output tokens on hidden reasoning, so `finish_reason = length` cut the JSON mid-string; the cap covers reasoning plus the visible JSON);
   - an outer `withTimeout` of 45 s.
 
-  There shall be no job-level retry, so one generation attempt sends at most one provider HTTP request (no adapter retry, no SDK retry, no job retry). IF the output fails the schema (including output cut off at the `maxTokens` cap), THEN the attempt shall end with `llm_schema`, with no further request.
+  There shall be no job-level retry, so one generation attempt sends at most one provider HTTP request (no adapter retry, no SDK retry, no job retry). IF the output fails the schema (including output cut off at the `maxTokens` cap), THEN the attempt shall end with `llm_schema`, with no further request. The service shall log (sanitized: no key, no raw output) whether the failure was truncation (`finish_reason = length`), another schema failure or a provider error, and a truncation shall be recorded as `llm_schema` (EC-39), never as `llm_error`.
 - **AC-14** [P1] (US-6) `StructuredRequest` shall gain an optional `transportRetries?: number` in both `vendor/shared/adapters.ts` copies. WHEN it is defined, the OpenAI and Anthropic adapters shall apply it at both retry layers:
   - the adapter layer, as `withRetry({ retries: transportRetries })`;
   - the SDK layer, as the per-request option `{ maxRetries: transportRetries }` passed to `chat.completions.create` / `messages.create`, overriding the SDK default of 2 (Problem §Retry gap).
@@ -507,8 +507,8 @@ After a `429`/`503` on `POST` the control returns to the row that matches the re
   - Hard stop: 60 s from handler start (AC-31).
 - **NFR-2 Cost.**
   - Estimated input ≤ 8,000 tokens by AC-11's measure (local tokenizer, including the 15% margin). This is an estimate, not a provider guarantee; the provider-reported `tokens_in` is stored and may differ.
-  - Output ≤ 1,500 tokens: a hard cap enforced by the provider through `maxTokens` (AC-13).
-  - Exactly one provider HTTP request per attempt (AC-13, AC-14: no adapter, SDK or job retry), so the estimated worst case is about 9,500 tokens per attempt.
+  - Output ≤ 6,000 tokens (reasoning plus visible JSON): a hard cap enforced by the provider through `maxTokens` (AC-13).
+  - Exactly one provider HTTP request per attempt (AC-13, AC-14: no adapter, SDK or job retry), so the estimated worst case is about 14,000 tokens per attempt.
   - USD (from the provider-reported tokens) is stored and logged. No automatic generation.
 - **NFR-3 Bounds.**
   - Output: risks ≤ 6, refs per risk ≤ 3, evidence per item ≤ 5, focus items ≤ 8.

@@ -312,7 +312,7 @@ d('brief generation (integration)', () => {
     expect(JSON.stringify(llm.calls[0]!.messages)).not.toContain(MARKER);
   });
 
-  it('AC-13 exactly one completeStructured call with maxRetries 0, transportRetries 0, maxTokens 1500, timeoutMs 45000', async () => {
+  it('AC-13 exactly one completeStructured call with maxRetries 0, transportRetries 0, maxTokens 6000, timeoutMs 45000', async () => {
     const prId = await newPr();
     const state = await generate(prId);
     expect(state.brief?.coverage.llm).toBe('ok');
@@ -320,7 +320,7 @@ d('brief generation (integration)', () => {
     expect(llm.calls[0]).toMatchObject({
       maxRetries: 0,
       transportRetries: 0,
-      maxTokens: 1500,
+      maxTokens: 6000,
       timeoutMs: 45000,
       schemaName: BRIEF_SCHEMA_NAME,
     });

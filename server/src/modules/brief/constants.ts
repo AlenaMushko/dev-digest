@@ -12,7 +12,8 @@ export const TERMINAL_WRITE_RESERVE_MS = 2000;
 // LLM call
 export const INPUT_TOKEN_BUDGET = 8000;
 export const TOKEN_SAFETY_MARGIN = 1.15;
-export const LLM_MAX_TOKENS = 1500;
+/** Output cap incl. hidden reasoning tokens (reasoning models spend most of it before the JSON). */
+export const LLM_MAX_TOKENS = 6000;
 export const LLM_TIMEOUT_MS = 45000;
 
 // Storage / versions
