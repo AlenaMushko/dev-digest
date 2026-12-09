@@ -17,6 +17,7 @@ export const queryKeys = {
   repos: () => ["repos"] as const,
   pulls: (repoId: Id) => ["pulls", repoId] as const,
   pull: (prId: Id) => ["pull", prId] as const,
+  onboarding: (repoId: Id) => ["onboarding", repoId] as const,
   context: (repoId: Id) => ["context", repoId] as const,
   contextDoc: (repoId: Id, path: Id) => ["context-doc", repoId, path] as const,
   /** Prefix: every "Used by" count (any repo, any path). */
@@ -63,5 +64,4 @@ export const queryKeys = {
   smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
-  onboarding: (repoId: Id) => ["onboarding", repoId] as const,
 };
