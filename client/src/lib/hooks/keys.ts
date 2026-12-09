@@ -53,4 +53,5 @@ export const queryKeys = {
   smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
+  onboarding: (repoId: Id) => ["onboarding", repoId] as const,
 };
