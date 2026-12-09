@@ -36,8 +36,10 @@ import type {
   BlastResult,
   DegradedReason,
   FileRankRow,
+  IndexCoverage,
   IndexResult,
   IndexState,
+  OnboardingSnapshot,
   RefRow,
   RepoIntel,
   RepoMapResult,
@@ -636,6 +638,15 @@ export class RepoIntelService implements RepoIntel {
       paths.push(chain);
     }
     return paths;
+  }
+
+  // --- Onboarding tour (stub, implemented in T7) --------------------------
+  async getIndexCoverage(_repoId: string): Promise<IndexCoverage> {
+    throw new Error('NOT_IMPLEMENTED');
+  }
+
+  async getOnboardingSnapshot(_repoId: string): Promise<OnboardingSnapshot> {
+    throw new Error('NOT_IMPLEMENTED');
   }
 }
 

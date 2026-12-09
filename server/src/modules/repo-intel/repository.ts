@@ -17,7 +17,13 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
-import type { DegradedReason, FileRankRow, IndexState, IndexStatus } from './types.js';
+import type {
+  DegradedReason,
+  FileRankRow,
+  IndexState,
+  IndexStatus,
+  OnboardingSnapshot,
+} from './types.js';
 
 /** Chunk size for batched inserts — same value blast already uses. */
 const INSERT_CHUNK_SIZE = 500;
@@ -659,5 +665,15 @@ export class RepoIntelRepository {
     for (let i = 0; i < values.length; i += INSERT_CHUNK_SIZE) {
       await this.db.insert(t.fileFacts).values(values.slice(i, i + INSERT_CHUNK_SIZE));
     }
+  }
+
+  /** Raw `repo_index_state.stats` for a repo, `null` when there is no row (stub, T7). */
+  async getIndexStats(_repoId: string): Promise<Record<string, unknown> | null> {
+    throw new Error('NOT_IMPLEMENTED');
+  }
+
+  /** State + ranked files + edges + endpoint facts in one read-only transaction (stub, T7). */
+  async readOnboardingSnapshot(_repoId: string): Promise<OnboardingSnapshot> {
+    throw new Error('NOT_IMPLEMENTED');
   }
 }

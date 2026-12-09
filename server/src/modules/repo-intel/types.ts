@@ -31,6 +31,50 @@ export type DegradedReason =
   | 'repo_too_large'
   | 'no_data';
 
+/** Coverage numbers from `repo_index_state.stats`; never inferred from hotness values. */
+export interface IndexCoverage {
+  hotnessAvailable: boolean;
+  totalCandidates: number | null;
+  bounded: number | null;
+  skippedTooLarge: number | null;
+}
+
+/** Ranked file, already junk-filtered with the `getTopFilesByRank` rule. */
+export interface RankedFileRow {
+  path: string;
+  pagerank: number;
+  hotness: number;
+}
+
+/** Directed import edge: `from` imports `to`. */
+export interface EdgeRow {
+  from: string;
+  to: string;
+}
+
+/** Endpoint / cron facts of one file (only files with at least one). */
+export interface FileFactsRow {
+  path: string;
+  endpoints: string[];
+  crons: string[];
+}
+
+/**
+ * Consistent read-model for the onboarding tour. Rows are empty unless
+ * `indexStatus === 'full'` and `flagOn`.
+ */
+export interface OnboardingSnapshot {
+  flagOn: boolean;
+  indexStatus: IndexStatus | 'none';
+  indexReason: DegradedReason | null;
+  indexSha: string | null;
+  filesIndexed: number;
+  coverage: IndexCoverage;
+  files: RankedFileRow[];
+  edges: EdgeRow[];
+  facts: FileFactsRow[];
+}
+
 export interface IndexResult {
   status: IndexStatus;
   filesIndexed: number;
@@ -189,4 +233,10 @@ export interface RepoIntel {
     opts?: { exclude?: string[] },
   ): Promise<string[]>;
   getCriticalPaths(repoId: string): Promise<string[][]>;
+
+  // --- Onboarding tour (additive) -----------------------------------------
+  /** Index coverage taken from `repo_index_state.stats` (`false`/`null` when absent). */
+  getIndexCoverage(repoId: string): Promise<IndexCoverage>;
+  /** State + ranked files, edges and endpoint facts from one consistent read. */
+  getOnboardingSnapshot(repoId: string): Promise<OnboardingSnapshot>;
 }
