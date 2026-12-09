@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@devdigest/shared';
-import type { Candidate, Excerpt, Facts, RunStep, ShedCounts } from '../types.js';
+import type { Candidate, DiagramNode, Excerpt, Facts, RunStep, ShedCounts } from '../types.js';
 import {
   EXCERPT_MAX_BYTES,
   INPUT_TOKEN_BUDGET,
@@ -63,6 +63,7 @@ interface Render {
   excerpts: Excerpt[];
   candidates: { critical: Candidate[]; reading: Candidate[] };
   steps: RunStep[];
+  diagramNodes?: DiagramNode[];
 }
 
 const fid = (id: string) => neutralizeLine(id);
@@ -120,6 +121,11 @@ function renderUser(r: Render, dependencies: string[], endpoints: Facts['endpoin
     'RUN STEPS (one comment per id)',
     ...r.steps.map((s) => `- ${neutralizeLine(s.id)}: ${neutralizeLine(s.command)}`),
   ];
+  // The model labels nodes by index (AC-14); without this list it can only guess what each index is.
+  if (r.diagramNodes && r.diagramNodes.length > 0) {
+    parts.push('', 'DIAGRAM NODES (label each index with a short name for this directory)');
+    for (const n of r.diagramNodes) parts.push(`- ${n.index}: ${neutralizePath(n.dir)}`);
+  }
   if (r.excerpts.length > 0) {
     parts.push('', 'FILE EXCERPTS');
     for (const e of r.excerpts) parts.push(untrustedBlock(e.path, capExcerpt(e.text)));
@@ -134,6 +140,7 @@ export function buildOnboardingRequest(input: {
   excerpts: Excerpt[];
   candidates: { critical: Candidate[]; reading: Candidate[] };
   steps: RunStep[];
+  diagramNodes?: DiagramNode[];
   schemaJson: string;
   count: (text: string) => number;
 }):

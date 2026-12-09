@@ -270,6 +270,7 @@ export class GenerationRunner {
       excerpts: excerptsOf(collected.read, facts),
       candidates: { critical, reading },
       steps,
+      diagramNodes: diagram?.nodes,
       schemaJson: JSON.stringify(toJsonSchema(OnboardingLlmOutput, ONBOARDING_SCHEMA_NAME)),
       count: (t) => d.tokens.count(t),
     });
