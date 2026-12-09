@@ -19,64 +19,12 @@ function looksLikeMermaid(src: string): boolean {
  * rendering — mermaid otherwise injects a "Syntax error" bomb graphic into the
  * DOM on bad input instead of throwing. Junk/unparseable input renders nothing.
  */
-const NEON_CSS = `
-.dd-mermaid-interactive .node, .dd-mermaid-interactive .flowchart-link { transition: opacity .15s, filter .15s; }
-.dd-mermaid-interactive .node { cursor: pointer; }
-.dd-mermaid-interactive.dd-active .node:not(.dd-hl), .dd-mermaid-interactive.dd-active .flowchart-link:not(.dd-hl) { opacity: .2; }
-.dd-mermaid-interactive .node.dd-hl rect, .dd-mermaid-interactive .node.dd-hl polygon, .dd-mermaid-interactive .node.dd-hl circle { stroke: var(--accent) !important; stroke-width: 2px !important; }
-.dd-mermaid-interactive .node.dd-hl, .dd-mermaid-interactive .flowchart-link.dd-hl { filter: drop-shadow(0 0 6px var(--accent)) drop-shadow(0 0 14px var(--accent)); }
-.dd-mermaid-interactive .flowchart-link.dd-hl { stroke: var(--accent) !important; stroke-width: 2.5px !important; opacity: 1; }
-`;
-
-const nodeKey = (el: Element) => /^flowchart-(.+)-\d+$/.exec(el.id)?.[1] ?? null;
-const edgeEnds = (el: Element) => {
-  const cls = [...el.classList];
-  return [cls.find((c) => c.startsWith("LS-"))?.slice(3), cls.find((c) => c.startsWith("LE-"))?.slice(3)];
-};
-
-/** Hover a node or an edge → it, its edges and its neighbours glow, the rest dims (flowchart only). */
-function attachHover(root: HTMLElement): () => void {
-  const nodes = [...root.querySelectorAll<SVGGElement>("g.node")];
-  const edges = [...root.querySelectorAll<SVGPathElement>("path.flowchart-link")];
-  const clear = () => {
-    root.classList.remove("dd-active");
-    for (const el of [...nodes, ...edges]) el.classList.remove("dd-hl");
-  };
-  const light = (keys: Set<string>, edgeSet: SVGPathElement[]) => {
-    root.classList.add("dd-active");
-    for (const n of nodes) if (keys.has(nodeKey(n) ?? "")) n.classList.add("dd-hl");
-    for (const e of edgeSet) e.classList.add("dd-hl");
-  };
-  const over = (ev: Event) => {
-    clear();
-    const target = ev.target as Element;
-    const node = target.closest("g.node");
-    if (node) {
-      const key = nodeKey(node);
-      if (!key) return;
-      const related = edges.filter((e) => edgeEnds(e).includes(key));
-      const keys = new Set([key, ...related.flatMap((e) => edgeEnds(e).filter((k): k is string => !!k))]);
-      light(keys, related);
-      return;
-    }
-    const edge = target.closest("path.flowchart-link") as SVGPathElement | null;
-    if (edge) light(new Set(edgeEnds(edge).filter((k): k is string => !!k)), [edge]);
-  };
-  root.addEventListener("mouseover", over);
-  root.addEventListener("mouseleave", clear);
-  return () => {
-    root.removeEventListener("mouseover", over);
-    root.removeEventListener("mouseleave", clear);
-  };
-}
-
-export function MermaidDiagram({ chart, interactive = false }: { chart: string; interactive?: boolean }) {
+export function MermaidDiagram({ chart }: { chart: string }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<"pending" | "ok" | "invalid">("pending");
 
   React.useEffect(() => {
     let cancelled = false;
-    let detach: (() => void) | null = null;
     const src = (chart ?? "").trim();
     if (!looksLikeMermaid(src)) {
       setState("invalid");
@@ -96,10 +44,7 @@ export function MermaidDiagram({ chart, interactive = false }: { chart: string; 
         }
         const { svg } = await mermaid.render(`dd-mermaid-${seq++}`, src);
         if (cancelled) return;
-        if (ref.current) {
-          ref.current.innerHTML = svg;
-          detach = interactive ? attachHover(ref.current) : null;
-        }
+        if (ref.current) ref.current.innerHTML = svg;
         setState("ok");
       } catch {
         if (!cancelled) setState("invalid");
@@ -107,19 +52,15 @@ export function MermaidDiagram({ chart, interactive = false }: { chart: string; 
     })();
     return () => {
       cancelled = true;
-      detach?.();
     };
-  }, [chart, interactive]);
+  }, [chart]);
 
   // Not a (valid) diagram → render nothing rather than a broken box.
   if (state === "invalid") return null;
 
   return (
-    <>
-      {interactive ? <style>{NEON_CSS}</style> : null}
-      <div
+    <div
       ref={ref}
-      className={interactive ? "dd-mermaid-interactive" : undefined}
       style={{
         display: state === "ok" ? "flex" : "none",
         justifyContent: "center",
@@ -130,7 +71,6 @@ export function MermaidDiagram({ chart, interactive = false }: { chart: string; 
         overflowX: "auto",
       }}
     />
-    </>
   );
 }
 

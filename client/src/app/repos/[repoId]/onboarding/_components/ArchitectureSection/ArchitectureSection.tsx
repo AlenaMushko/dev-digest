@@ -44,7 +44,7 @@ export function ArchitectureSection({ section }: ArchitectureSectionProps) {
       )}
       {section.diagram ? (
         <div style={{ marginTop: 12 }}>
-          <MermaidDiagram chart={section.diagram} interactive />
+          <MermaidDiagram chart={section.diagram} />
         </div>
       ) : null}
     </div>
