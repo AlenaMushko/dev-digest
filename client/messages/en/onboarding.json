@@ -39,7 +39,7 @@
     "retry": "Retry"
   },
   "notCloned": "This repository is not cloned yet. Sync it to generate a tour.",
-  "resync": "Re-sync",
+  "resync": "Resync",
   "indexNotReady": "The repository index is not ready yet. The tour will be available once indexing finishes.",
   "stale": "This tour was generated from an older snapshot of the repository.",
   "degraded": "Degraded: {reason}",

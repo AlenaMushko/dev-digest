@@ -27,6 +27,7 @@ const entry: React.CSSProperties = {
   color: "var(--text-secondary)",
   fontSize: 13,
   textAlign: "left",
+  textDecoration: "none",
   cursor: "pointer",
 };
 const entryCurrent: React.CSSProperties = { background: "var(--bg-hover)", color: "var(--text-primary)" };
@@ -48,15 +49,15 @@ export function SectionNav({ onSelect }: SectionNavProps) {
         {t("nav.label")}
       </div>
       {SECTION_KINDS.map((kind) => (
-        <button
+        <a
           key={kind}
-          type="button"
+          href={`#${sectionAnchorId(kind)}`}
           style={{ ...entry, ...(current === kind ? entryCurrent : {}) }}
           aria-current={current === kind ? "location" : undefined}
           onClick={() => handleSelect(kind)}
         >
           {t(`nav.${kind}`)}
-        </button>
+        </a>
       ))}
     </nav>
   );
