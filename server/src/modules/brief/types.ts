@@ -133,6 +133,10 @@ export interface NamedFact {
   value: string;
 }
 
+export interface ScopeFact extends NamedFact {
+  side: 'in' | 'out';
+}
+
 /** The deterministic fact object with stable ids (AC-8). */
 export interface BriefFacts {
   pr: { title: string; author: string; branch: string; base: string; additions: number; deletions: number };
@@ -144,7 +148,7 @@ export interface BriefFacts {
   callers: CallerFact[];
   endpoints: NamedFact[];
   crons: NamedFact[];
-  scopes: NamedFact[];
+  scopes: ScopeFact[];
   issues: NamedFact[];
   docs: NamedFact[];
   signals: SignalFact[];
