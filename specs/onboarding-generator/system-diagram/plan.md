@@ -2,7 +2,7 @@
 Plan for: system-diagram
 Spec: specs/onboarding-generator/system-diagram/spec.md
 Created: 2026-12-09
-Status: draft
+Status: approved
 Mode: standard
 Execution: single-agent — (a) two tracks with disjoint files (backend, ui): held; (b) more than 6 tasks: NOT held (6 tasks, and the server chain T2 → T3 → T5 is sequential); (c) wall-clock matters more than tokens: NOT held (the user asked for a bounded plan; only T6 can run in parallel with the server work). One `implementer-backend` runs T1-T5 in order; T6 is run by a separate `implementer-ui` in Wave 1, in parallel with T2 and T4, because its file set (`client/`) is disjoint from theirs (`server/`), so there is no file conflict and no shared hot spot; T1 (Wave 0) has already changed the client contract copy.
 Arch plan review: required — the plan changes a contract (both `knowledge.ts` copies) and spans 2 packages (server, client). No new module or layer: everything stays inside `server/src/modules/onboarding/` and the existing client Architecture card.
