@@ -198,6 +198,14 @@ export interface FingerprintInput {
   headSha: string;
   filesHeadSha: string | null;
   intentHeadSha: string | null;
+  /** PR title (AC-26 item 2). */
+  title: string;
+  /** Description excerpt before redaction, first `MAX_DESCRIPTION_CHARS` chars (AC-1, AC-26 item 2); null when no body. */
+  descriptionExcerpt: string | null;
+  /** Intent `generated_at` ISO string (AC-26 item 3); null when no intent. */
+  intentGeneratedAt: string | null;
+  /** Linked issue titles from the intent sources (AC-26 item 4); sorted by `canonicalFingerprint`. */
+  issueTitles: string[];
   blastIndexSha: string | null;
   findingStatuses: FindingStatusRow[];
   provider: string;
