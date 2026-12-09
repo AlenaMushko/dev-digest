@@ -19,4 +19,10 @@ describe("NAV", () => {
     const keys = [...NAV.flatMap((g) => g.items).map((it) => it.gKey), SETTINGS_ITEM.gKey].filter(Boolean);
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it("places Onboarding Tour between Pull Requests", () => {
+    const keys = NAV.flatMap((g) => g.items).map((it) => it.key);
+    const i = keys.indexOf("onboarding-tour");
+    expect(keys[i - 1]).toBe("pulls");
+  });
 });

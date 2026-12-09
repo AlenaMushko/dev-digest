@@ -22,11 +22,18 @@ export function isTextInput(el: EventTarget | null): boolean {
   );
 }
 
+/** Exactly `/onboarding` or `/repos/<id>/onboarding` (optional trailing slash). */
+function isOnboardingPath(pathname: string): boolean {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 1) return segments[0] === "onboarding";
+  return segments.length === 3 && segments[0] === "repos" && segments[2] === "onboarding";
+}
+
 /** Derive the active sidebar key from the current pathname. */
 export function activeKeyFor(pathname: string): string {
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.includes("/multi-agent")) return "multi-agent";
-  if (pathname.includes("/onboarding")) return "onboarding-tour";
+  if (isOnboardingPath(pathname)) return "onboarding-tour";
   if (pathname.includes("/context")) return "context";
   if (pathname.includes("/conventions")) return "conventions";
   if (pathname.includes("/pulls")) return "pulls";
