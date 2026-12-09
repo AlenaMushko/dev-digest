@@ -38,7 +38,7 @@ function createModelResolver(container: Container): ModelResolver {
   return {
     choose: (workspaceId) => resolveFeatureModel(container, workspaceId, 'risk_brief'),
     resolve: async (choice) => {
-      const picked = await pickAvailableLLM(choice, (p) => container.llm(p));
+      const picked = await pickAvailableLLM(choice, (p) => container.llmSingleShot(p));
       return { llm: picked.llm, provider: picked.choice.provider, model: picked.choice.model };
     },
   };

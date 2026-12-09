@@ -18,9 +18,10 @@ export default async function briefRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
 
+  const log = app.log.child({ module: 'brief' });
   const runner = createBriefRunner(container, {
-    info: (fields, msg) => app.log.info(fields, msg),
-    warn: (fields, msg) => app.log.warn(fields, msg),
+    info: (fields, msg) => log.info(fields, msg),
+    warn: (fields, msg) => log.warn(fields, msg),
   });
   container.jobs.register(BRIEF_JOB_KIND, (p) => runner.run(p as { prId: string; generationId: string }));
 
