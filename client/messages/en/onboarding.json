@@ -27,7 +27,6 @@
   "copyPath": "Copy path",
   "copyFailed": "Couldn’t copy to the clipboard",
   "open": "Open",
-  "dirPanel": { "title": "{dir}: key files", "close": "Close", "empty": "No key files or statements for this directory in the tour." },
   "unknownError": "Unknown error",
   "generate": {
     "title": "Generate onboarding tour",
