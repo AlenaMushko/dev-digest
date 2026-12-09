@@ -55,9 +55,9 @@ No locked test needs weakening and no `Supersedes` is needed (see Verification, 
 - Parsing `schema.prisma`, Dockerfiles, Kubernetes, Terraform or lockfiles; reading env VALUES; detecting components from README text, file or directory names.
 - An API version (`/v1`) or any version not stated in a manifest range or an image tag.
 - Changing the LLM output schema, the system prompt text, or the architecture prose generation (a prose-aware component block in the prompt is deferred, Q6).
-- Changing `buildDiagram` (parent AC-18) or the Mermaid theme.
+- Changing `buildDiagram` (onboarding-generator/AC-18) or the Mermaid theme.
 - Backfilling stored tours; they get the new diagram on the next Regenerate.
-- Run-locally steps for the new manifests (parent AC-6 is unchanged).
+- Run-locally steps for the new manifests (onboarding-generator/AC-6 is unchanged).
 
 ## User stories
 
@@ -72,7 +72,7 @@ No locked test needs weakening and no `Supersedes` is needed (see Verification, 
 
 ### Component detection (server, pure domain)
 
-- **AC-1** (US-1, US-2) WHEN a generation builds its facts, the onboarding service shall compute components with a pure function `detectComponents` over the read manifests (after redaction, parent AC-59), the facts object and the ranked files, doing no I/O and no LLM call. Each component has `kind` ∈ `proxy` | `client` | `server` | `auth` | `database` | `cache` | `queue` | `storage` | `email`, a display `name`, a `version` (string or null) and `evidence[1..5]`.
+- **AC-1** (US-1, US-2) WHEN a generation builds its facts, the onboarding service shall compute components with a pure function `detectComponents` over the read manifests (after redaction, onboarding-generator/AC-59), the facts object and the ranked files, doing no I/O and no LLM call. Each component has `kind` ∈ `proxy` | `client` | `server` | `auth` | `database` | `cache` | `queue` | `storage` | `email`, a display `name`, a `version` (string or null) and `evidence[1..5]`.
 - **AC-2** (US-2, US-4) The detector shall map a source to a component only through a closed rule table in the domain module, from exactly these sources: (a) dependency names in `dependencies` and `devDependencies` of the root and of every read `<dir>/package.json`; (b) the repository name of a compose service `image`; (c) `.env.example` variable NAMES. A dependency, image or variable that is not in the table shall create no component. README text, file names, directory names, endpoints and LLM output shall never create a component.
   - The table shall at least cover:
     - client: React, Next.js, Vue, Angular, Svelte;
@@ -89,7 +89,7 @@ No locked test needs weakening and no `Supersedes` is needed (see Verification, 
 - **AC-4** (US-1) The detector shall yield at most one `client` and at most one `server` component per read `package.json`, chosen by table priority; WHEN `@nestjs/core` is present, `express` and `fastify` of the same manifest shall not create a separate server component.
 - **AC-5** (US-1) WHEN a server-side dependency of a known ORM (Prisma, TypeORM, Drizzle, Sequelize, Knex, Mongoose) is found, the detector shall NOT create a node for it; it shall record the ORM display name as the label of the edge from the primary server to a database component. IF no database component exists, THEN the ORM shall appear nowhere in the diagram.
 - **AC-6** (US-1, US-2) The detector shall read from a compose file only, per service: `image`, `build` (string form or `context`), and `depends_on` (list form or map form), line-based, from text already redacted, with the image string capped at 80 characters and the service name validated by `SERVICE_NAME_RE` (`server/src/modules/onboarding/constants.ts:73`). An image that does not parse (variable interpolation, YAML anchor, over 80 characters) shall be ignored without error.
-- **AC-7** (US-1, US-4) The detector shall use `.env.example` variable NAMES only (parent AC-3): a name matching a closed prefix rule (for example `AWS_S3_*` → AWS S3, `SES_*` / `AWS_SES_*` → AWS SES, `JWT_*` → JWT, `REDIS_*` → Redis) creates a component of that kind with `version = null`. Values are never read.
+- **AC-7** (US-1, US-4) The detector shall use `.env.example` variable NAMES only (onboarding-generator/AC-3): a name matching a closed prefix rule (for example `AWS_S3_*` → AWS S3, `SES_*` / `AWS_SES_*` → AWS SES, `JWT_*` → JWT, `REDIS_*` → Redis) creates a component of that kind with `version = null`. Values are never read.
 - **AC-8** (US-1) The detector shall merge sources into one component per (`kind`, `name`), and order components by kind rank (`proxy`, `client`, `server`, `auth`, `database`, `cache`, `queue`, `storage`, `email`) then `name` ascending. Node index is the position in that order (`n0…`). IF more than 12 components remain, THEN only the first 12 shall be kept and edges to dropped ones removed. For a merged component the version shall come from the first source in the order: root manifest, then other manifests by path ascending.
 - **AC-9** (US-1, US-2) The detector shall produce directed edges only from these rules, then de-duplicate, drop self-edges, and sort by (from, to):
   1. each `client` → the primary server (the first `server` in AC-8 order);
@@ -99,33 +99,33 @@ No locked test needs weakening and no `Supersedes` is needed (see Verification, 
 
   An edge shall exist only between two kept components. The edge label shall be the ORM name (AC-5) for primary server → database, otherwise empty.
 - **AC-10** (US-2) The detector shall give every component 1 to 5 evidence ids that exist in `facts.index`: `manifest:<path>` of the file the component was found in, `service:<name>` for a compose service, and `dep:<name>` or `dir:<name>` where the index contains it (the index holds `dep:` only for ROOT dependencies, `facts.ts:236`). An id absent from the index shall never be emitted, and a component left with no valid evidence shall be dropped.
-- **AC-11** (US-2) WHEN the same manifests, facts and ranked files are given twice, the components, the edges and the diagram source shall be identical (extends parent AC-7).
+- **AC-11** (US-2) WHEN the same manifests, facts and ranked files are given twice, the components, the edges and the diagram source shall be identical (extends onboarding-generator/AC-7).
 
-### Extra manifest reads (amends parent AC-1)
+### Extra manifest reads (amends onboarding-generator/AC-1)
 
-- **AC-12** (US-1) WHEN the manifests are collected, the onboarding service shall, after the workspace dirs of parent AC-5, request `<dir>/package.json` for additional directories, in this order: (1) at most 4 compose `build` context directories, path ascending; (2) at most 4 top-level directories of ranked files by descending summed score (`topDirsOf`, `generate.ts:97-107`) that are not yet chosen. The union is returned through the existing `chooseDirs` callback (`generate.ts:195-201`); the allowlist itself and the `collectManifests` limits are unchanged.
-- **AC-13** (US-2, US-4) The extra reads shall use only `readContainedText` through the existing `ManifestReader` port, accept only directories that pass `isSafeDir` (`manifests.ts:10-13`; so `..`, absolute paths and quote characters are rejected and `./x` is normalised to `x`), and be subject to parent AC-4 (32 KiB, UTF-8, symlink containment, skip reason recorded). The number of SUCCESSFUL reads per generation shall stay ≤ 40 (`MAX_FILES_READ`, `constants.ts:39`); at most 8 extra read attempts are added to the existing ≤ 41 (21 allowlist + 20 workspace).
+- **AC-12** (US-1) WHEN the manifests are collected, the onboarding service shall, after the workspace dirs of onboarding-generator/AC-5, request `<dir>/package.json` for additional directories, in this order: (1) at most 4 compose `build` context directories, path ascending; (2) at most 4 top-level directories of ranked files by descending summed score (`topDirsOf`, `generate.ts:97-107`) that are not yet chosen. The union is returned through the existing `chooseDirs` callback (`generate.ts:195-201`); the allowlist itself and the `collectManifests` limits are unchanged.
+- **AC-13** (US-2, US-4) The extra reads shall use only `readContainedText` through the existing `ManifestReader` port, accept only directories that pass `isSafeDir` (`manifests.ts:10-13`; so `..`, absolute paths and quote characters are rejected and `./x` is normalised to `x`), and be subject to onboarding-generator/AC-4 (32 KiB, UTF-8, symlink containment, skip reason recorded). The number of SUCCESSFUL reads per generation shall stay ≤ 40 (`MAX_FILES_READ`, `constants.ts:39`); at most 8 extra read attempts are added to the existing ≤ 41 (21 allowlist + 20 workspace).
 
 ### Diagram (server)
 
-- **AC-14** (US-1) WHEN the system diagram is used, the onboarding service shall build the Mermaid source in a pure function `buildSystemDiagram` as: the header `flowchart LR`; one line `nI["<label>"]` per component; one line `nA --> nB` or `nA -->|<label>| nB` per edge. It shall emit no `classDef`, `class`, `style`, `click`, `subgraph`, `:::` or comment line, and no shape other than the quoted rectangle. `buildDiagram` (parent AC-18) shall be unchanged.
+- **AC-14** (US-1) WHEN the system diagram is used, the onboarding service shall build the Mermaid source in a pure function `buildSystemDiagram` as: the header `flowchart LR`; one line `nI["<label>"]` per component; one line `nA --> nB` or `nA -->|<label>| nB` per edge. It shall emit no `classDef`, `class`, `style`, `click`, `subgraph`, `:::` or comment line, and no shape other than the quoted rectangle. `buildDiagram` (onboarding-generator/AC-18) shall be unchanged.
 - **AC-15** (US-4) A node label shall be the closed-table display name, plus a space and the validated version when `version` is not null, passed through `sanitizeLabel` (`diagram.ts:10-12`). An edge label shall be a closed-table ORM name passed through the allowlist `[A-Za-z0-9 ._-]`, at most 24 characters. No string taken from a repo (image tag, dependency range, env name, service name, directory) shall appear in a label other than a version that matches the AC-3 pattern.
-- **AC-16** (US-3) The onboarding service shall use the system diagram only WHEN at least 2 components and at least 1 edge exist. IF fewer, THEN it shall build the parent AC-18 directory diagram exactly as today, and the section shall carry no `components`.
+- **AC-16** (US-3) The onboarding service shall use the system diagram only WHEN at least 2 components and at least 1 edge exist. IF fewer, THEN it shall build the onboarding-generator/AC-18 directory diagram exactly as today, and the section shall carry no `components`.
 
 ### Model isolation (server)
 
 - **AC-17** (US-4) WHILE the system diagram is used, the onboarding service shall (a) not apply `diagram_labels` from the model, (b) not send a diagram-node block to the model (`diagramNodes` undefined in `buildOnboardingRequest`, `generate.ts:273`), and (c) keep `components`, labels and edges free of any model output. The LLM output schema (`llm-schema.ts`) shall not change.
-- **AC-18** (US-3) WHEN the LLM request fails or is not made (parent AC-22, AC-63), the skeleton architecture section shall carry the same deterministic system diagram and `components` as a successful generation would, WHERE components were detected.
+- **AC-18** (US-3) WHEN the LLM request fails or is not made (onboarding-generator/AC-22, onboarding-generator/AC-63), the skeleton architecture section shall carry the same deterministic system diagram and `components` as a successful generation would, WHERE components were detected.
 
 ### Contract (both copies)
 
 - **AC-19** (US-1) The `OnboardingArchitectureSection` contract (`knowledge.ts:108-114`) shall gain exactly one field, `components`, an OPTIONAL array (`.optional()`, no `.default`) of `OnboardingComponent = { index: int 0..11, kind: enum of the nine kinds, name: string ≤ 60, version: string ≤ 20 | null (explicit null), evidence: string[1..5] }`, byte-identical in `server/src/vendor/shared` and `client/src/vendor/shared`; `scripts/check-contracts.sh` shall pass and the `mcp` typecheck shall stay green. All existing fields keep their current required/nullable shape. (The optional array is a deliberate exception to the explicit-null convention; see Open questions Q10.)
-- **AC-20** (US-5) WHEN a stored tour has no `components`, parsing shall succeed and `parseStoredTour` shall return a value deeply equal to the input with no key added (parent AC-36; the locked case `server/test/onboarding-tour.test.ts:367-369`). IF a present `components` is invalid (unknown kind, more than 12, bad evidence), THEN `tour` shall be `null` as for any invalid stored JSON (parent AC-36).
+- **AC-20** (US-5) WHEN a stored tour has no `components`, parsing shall succeed and `parseStoredTour` shall return a value deeply equal to the input with no key added (onboarding-generator/AC-36; the locked case `server/test/onboarding-tour.test.ts:367-369`). IF a present `components` is invalid (unknown kind, more than 12, bad evidence), THEN `tour` shall be `null` as for any invalid stored JSON (onboarding-generator/AC-36).
 - **AC-21** (US-1) The onboarding service shall emit `components` only WHEN the system diagram is used, and every `components[i].index` shall equal the node index `nI` of the same component in `diagram`; `components` shall be absent WHEN the directory diagram is used.
 
 ### Security and observability (server)
 
-- **AC-22** (US-4) The server shall log no component name, image, version, evidence id or env name; the generation log line may carry at most the integer count of components (parent AC-53).
+- **AC-22** (US-4) The server shall log no component name, image, version, evidence id or env name; the generation log line may carry at most the integer count of components (onboarding-generator/AC-53).
 
 ### UI (client)
 
@@ -168,7 +168,7 @@ No locked test needs weakening and no `Supersedes` is needed (see Verification, 
 
 - **NFR-1 Bounds:** ≤ 40 successful manifest reads per generation (the existing `MAX_FILES_READ`); extra attempts ≤ 8; components ≤ 12 and therefore nodes ≤ 12; node label ≤ 60 chars; edge label ≤ 24 chars; evidence ≤ 5 ids per component; compose parse reads only `image`, `build`, `depends_on` per service.
 - **NFR-2 Latency:** on the parent NFR-1 reference fixture (40 manifests of 32 KiB) `detectComponents` plus `buildSystemDiagram` p95 ≤ 100 ms (unit benchmark, 20 runs after 2 warm-ups). The parent's deterministic-phase budget (p95 ≤ 5 s) is unchanged.
-- **NFR-3 Cost:** no additional LLM request and no change of the LLM schema. The extra `package.json` files enter the prompt only as excerpts under the parent AC-13 budget (≤ 24,000 counted tokens, shedding unchanged).
+- **NFR-3 Cost:** no additional LLM request and no change of the LLM schema. The extra `package.json` files enter the prompt only as excerpts under the onboarding-generator/AC-13 budget (≤ 24,000 counted tokens, shedding unchanged).
 - **NFR-4 Determinism:** components, edges and diagram source are reproducible (AC-11).
 - **NFR-5 Contract compatibility:** one optional field; stored tours without it parse unchanged; no migration; `json` stays ≤ 256 KiB (parent NFR-9; 12 components add < 4 KiB).
 - **NFR-6 Security:** zero model-originated and zero repo-originated free text in the diagram (AC-15, AC-17).
@@ -227,7 +227,7 @@ Locked tests that must stay green unchanged: `server/test/onboarding-diagram.tes
 |---|---|---|---|---|
 | Root and `<dir>/package.json` (deps, devDeps) | clone via `readContainedText` | server onboarding (`manifests.ts`) | JSON ≤ 32 KiB | **untrusted** (repo content) |
 | Compose `image`, `build`, `depends_on` | clone via `readContainedText` | server onboarding | YAML text ≤ 32 KiB, line-parsed | **untrusted** |
-| `.env.example` names | clone via `readContainedText` | server onboarding | names only (parent AC-3) | **untrusted**, values discarded |
+| `.env.example` names | clone via `readContainedText` | server onboarding | names only (onboarding-generator/AC-3) | **untrusted**, values discarded |
 | Ranked files / top dirs | repo-intel snapshot `getOnboardingSnapshot` | server repo-intel facade (unchanged) | `ScoredFile[]` | derived from untrusted repo |
 | Facts index | `buildFacts` | server onboarding | `FactIndex` | derived |
 | Rule table and display names | domain constant | server onboarding | code | trusted |
@@ -240,7 +240,7 @@ Locked tests that must stay green unchanged: `server/test/onboarding-diagram.tes
 ## Untrusted inputs
 
 - **Manifests, compose, `.env.example`** are attacker-controllable by any commit.
-  - Text passes parent AC-59 redaction before parsing and is read only through `readContainedText` (size, UTF-8, containment, AC-13).
+  - Text passes onboarding-generator/AC-59 redaction before parsing and is read only through `readContainedText` (size, UTF-8, containment, AC-13).
   - The extra directories pass `isSafeDir`; a hostile directory or context name is never read and never rendered.
   - A repo-controlled string is never copied into a label: names come from the closed table; the only repo-derived label part is a version that matches `^\d{1,4}(\.\d{1,4})?$` (AC-3, AC-15). Edge labels come from the table too.
   - The Mermaid source contains only quoted labels, `n<int>` ids and `-->`; rendering stays `securityLevel: "strict"`.
@@ -259,9 +259,9 @@ Resolved at approval on 2026-12-09: the user approved this spec with the default
 5. **Q5 Detection from README text, `schema.prisma`, Dockerfile, NestJS decorators.** Default: non-goal (ungrounded or out of scope). The README mentions of S3 / SES / JWT in CookBook appear only if `.env.example` or dependencies show them.
 6. **Q6 Prose-aware prompt.** Whether the architecture prose should receive the detected components (a new prompt block). Default: defer; this spec leaves the LLM request unchanged (AC-17, NFR-3).
 7. **Q7 UX improvements.** (a, default) Accessible name of the diagram (AC-26): in scope. (b) Legend of colours: non-goal (names carry the meaning). (c) A "detected from" tooltip: non-goal (no hover).
-8. **Q8 Extra excerpts.** The new `package.json` files also enter the prompt as excerpts (existing flow, shed lowest-score first by parent AC-13). Default: yes. Alternative: exclude them from the prompt, at the cost of less context for the prose.
+8. **Q8 Extra excerpts.** The new `package.json` files also enter the prompt as excerpts (existing flow, shed lowest-score first by onboarding-generator/AC-13). Default: yes. Alternative: exclude them from the prompt, at the cost of less context for the prose.
 9. **Q9 Current-state screenshots.** `Screenshot 2026-12-09 at 14.20.01.png` and `…14.24.54.png` do not exist at the given paths (a Glob of the Desktop found no `Screenshot 2026-12-09*` file), so the requirements use the user's description plus the two target images. Re-supply them if they show anything else.
-10. **Q10 Optional field.** `components` is `.optional()`, not an explicit null or `.default([])`, because the locked case `onboarding-tour.test.ts:367-369` compares the parsed stored tour with `toEqual` and a required field would invalidate every stored tour (parent AC-36). Default: keep optional; confirm that this one exception to the explicit-null convention is accepted.
+10. **Q10 Optional field.** `components` is `.optional()`, not an explicit null or `.default([])`, because the locked case `onboarding-tour.test.ts:367-369` compares the parsed stored tour with `toEqual` and a required field would invalidate every stored tour (onboarding-generator/AC-36). Default: keep optional; confirm that this one exception to the explicit-null convention is accepted.
 
 ## Open questions
 
