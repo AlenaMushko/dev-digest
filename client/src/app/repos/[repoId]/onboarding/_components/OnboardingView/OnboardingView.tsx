@@ -125,7 +125,7 @@ export function OnboardingView({ repoId }: { repoId: string }) {
         const repoKnown = owner !== "" && name !== "";
         const linkSha = repoKnown ? sha : null;
         return [
-          { kind: "architecture", node: <ArchitectureSection section={arch} /> },
+          { kind: "architecture", node: <ArchitectureSection section={arch} paths={[...critical.items, ...reading.items]} /> },
           { kind: "critical_paths", node: <PathsSection section={critical} owner={owner} name={name} indexSha={linkSha} /> },
           { kind: "run_locally", node: <RunLocallySection section={run} /> },
           { kind: "reading_path", node: <PathsSection section={reading} owner={owner} name={name} indexSha={linkSha} /> },

@@ -35,7 +35,7 @@ const edgeEnds = (el: Element) => {
 };
 
 /** Hover a node or an edge → it, its edges and its neighbours glow, the rest dims (flowchart only). */
-function attachHover(root: HTMLElement): () => void {
+function attachHover(root: HTMLElement, onNodeClick?: (label: string) => void): () => void {
   const nodes = [...root.querySelectorAll<SVGGElement>("g.node")];
   const edges = [...root.querySelectorAll<SVGPathElement>("path.flowchart-link")];
   const clear = () => {
@@ -62,15 +62,33 @@ function attachHover(root: HTMLElement): () => void {
     const edge = target.closest("path.flowchart-link") as SVGPathElement | null;
     if (edge) light(new Set(edgeEnds(edge).filter((k): k is string => !!k)), [edge]);
   };
+  const click = (ev: Event) => {
+    const node = (ev.target as Element).closest("g.node");
+    const label = node?.textContent?.trim();
+    if (label) onNodeClick?.(label);
+  };
   root.addEventListener("mouseover", over);
   root.addEventListener("mouseleave", clear);
+  if (onNodeClick) root.addEventListener("click", click);
   return () => {
+    root.removeEventListener("click", click);
     root.removeEventListener("mouseover", over);
     root.removeEventListener("mouseleave", clear);
   };
 }
 
-export function MermaidDiagram({ chart, interactive = false }: { chart: string; interactive?: boolean }) {
+export function MermaidDiagram({
+  chart,
+  interactive = false,
+  onNodeClick,
+}: {
+  chart: string;
+  interactive?: boolean;
+  /** Interactive flowcharts only: called with the clicked node's label. */
+  onNodeClick?: (label: string) => void;
+}) {
+  const clickRef = React.useRef(onNodeClick);
+  clickRef.current = onNodeClick;
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<"pending" | "ok" | "invalid">("pending");
 
@@ -98,7 +116,7 @@ export function MermaidDiagram({ chart, interactive = false }: { chart: string; 
         if (cancelled) return;
         if (ref.current) {
           ref.current.innerHTML = svg;
-          detach = interactive ? attachHover(ref.current) : null;
+          detach = interactive ? attachHover(ref.current, clickRef.current ? (l) => clickRef.current?.(l) : undefined) : null;
         }
         setState("ok");
       } catch {
