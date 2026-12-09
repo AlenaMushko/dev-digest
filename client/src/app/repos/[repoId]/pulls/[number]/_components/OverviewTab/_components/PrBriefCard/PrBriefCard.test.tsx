@@ -483,7 +483,7 @@ describe("PrBriefCard: POST errors (AC-62)", () => {
   ])("AC-62 a %i response calls notify.error with brief.error.%s and re-enables the button", async (status, code) => {
     setQuery("data", state({ brief: null, latest_generation: null }));
     const errorSpy = vi.spyOn(notify, "error").mockImplementation(() => {});
-    mockFetch({ [POST]: { status, body: { error: { code: "x", message: "server said no" } } } });
+    mockFetch({ [POST]: () => ({ status, body: { error: { code: "x", message: "server said no" } } }) });
     renderCard();
 
     fireEvent.click(screen.getByRole("button", { name: GENERATE_OR_REGENERATE }));
