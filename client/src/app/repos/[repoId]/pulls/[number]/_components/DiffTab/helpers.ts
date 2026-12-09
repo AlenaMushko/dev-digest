@@ -146,3 +146,20 @@ export function tokenBaseline(reviews: readonly ReviewRecord[]): TokenBaseline {
 export function newTokensSince(baseline: TokenBaseline, reviews: readonly ReviewRecord[]): number {
   return reviews.filter((r) => !baseline.ids.has(r.id)).reduce((n, r) => n + tokensOf(r), 0);
 }
+
+export interface BriefDeepLink {
+  file: string | null;
+  line: number | null;
+  lineHonoured: boolean;
+  notice: "lineStale" | "fileNotInDiff" | null;
+}
+
+/** Brief deep link params (`file`, `line`, `sha`) — stub, Wave 0. */
+export function parseBriefDeepLink(
+  _params: URLSearchParams,
+  _paths: ReadonlySet<string>,
+  _headSha: string | null,
+  _diffSha: string | null,
+): BriefDeepLink {
+  throw new Error("NOT_IMPLEMENTED");
+}
