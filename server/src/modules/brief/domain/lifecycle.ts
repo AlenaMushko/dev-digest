@@ -1,8 +1,4 @@
-// Deliberate exception (as onboarding/domain/lifecycle.ts): imports the platform error classes
-// for `classifyLlmError`, mirroring the onboarding mapping.
 import type { BriefGeneration, BriefStaleReason, PrRiskBrief } from '@devdigest/shared';
-import { ConfigError, ExternalServiceError } from '../../../platform/errors.js';
-import { TimeoutError } from '../../../platform/resilience.js';
 import { MAX_DESCRIPTION_CHARS } from '../constants.js';
 import type { BriefRow, Deadline, FingerprintInput } from '../types.js';
 
@@ -73,17 +69,4 @@ export function computeBriefFingerprint(
 export function createDeadline(startMs: number, budgetMs: number): Deadline {
   const atMs = startMs + budgetMs;
   return { atMs, remainingMs: (nowMs: number) => Math.max(0, atMs - nowMs) };
-}
-
-/** Maps a provider/timeout/config error to an error code (AC-31). */
-export function classifyLlmError(
-  err: unknown,
-): 'llm_schema' | 'llm_timeout' | 'llm_error' | 'no_llm_key' {
-  if (err instanceof ConfigError) return 'no_llm_key';
-  if (err instanceof TimeoutError) return 'llm_timeout';
-  if (err instanceof ExternalServiceError) {
-    const d = err.details;
-    if (d !== null && typeof d === 'object' && 'raw' in d) return 'llm_schema';
-  }
-  return 'llm_error';
 }

@@ -119,7 +119,7 @@ export function buildFacts(input: {
     const h = parseHunkRanges(p.row.patch, i);
     if (!h.valid) filesWithoutPatch += 1;
     hunks.push(...h.hunks);
-    for (const d of parseDependencyFacts(p.row.path, p.row.patch, i)) deps.push({ ...d, id: `dep:${deps.length}` });
+    for (const d of parseDependencyFacts(p.row.path, p.row.patch, i)) deps.push({ ...d, name: text(d.name, MAX_TITLE_CHARS), id: `dep:${deps.length}` });
     files.push({
       id: `file:${i}`,
       path: p.row.path,

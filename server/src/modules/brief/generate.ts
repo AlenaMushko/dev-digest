@@ -1,5 +1,6 @@
 import { buildSmartDiff } from '@devdigest/reviewer-core';
 import type { BriefErrorCode, PrRiskBrief, SmartDiffRole, StructuredResult } from '@devdigest/shared';
+import { ConfigError, ExternalServiceError } from '../../platform/errors.js';
 import { toJsonSchema } from '../../platform/structured.js';
 import { TimeoutError, withTimeout } from '../../platform/resilience.js';
 import {
@@ -14,7 +15,7 @@ import { fitToBudget } from './domain/budget.js';
 import { buildDegradedContent } from './domain/degraded.js';
 import { buildFacts } from './domain/facts.js';
 import { groundOutput } from './domain/grounding.js';
-import { classifyLlmError, computeBriefFingerprint, createDeadline } from './domain/lifecycle.js';
+import { computeBriefFingerprint, createDeadline } from './domain/lifecycle.js';
 import { buildFingerprintInput } from './fingerprint.js';
 import { BRIEF_SCHEMA_NAME, BriefLlmOutput } from './llm-schema.js';
 import type {
@@ -29,6 +30,19 @@ import type {
   TokenCounter,
 } from './ports.js';
 import type { BriefFacts, BriefPrRow, Deadline, FinishInput, GroundedBrief } from './types.js';
+
+/** Maps a provider/timeout/config error to an error code (AC-31). */
+export function classifyLlmError(
+  err: unknown,
+): 'llm_schema' | 'llm_timeout' | 'llm_error' | 'no_llm_key' {
+  if (err instanceof ConfigError) return 'no_llm_key';
+  if (err instanceof TimeoutError) return 'llm_timeout';
+  if (err instanceof ExternalServiceError) {
+    const d = err.details;
+    if (d !== null && typeof d === 'object' && 'raw' in d) return 'llm_schema';
+  }
+  return 'llm_error';
+}
 
 export interface BriefRunnerDeps {
   store: BriefStore;
