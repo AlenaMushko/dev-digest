@@ -89,11 +89,11 @@ def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS)
     if re.search(r"(?m)^Arch plan review:\s*required", plan):
         notes.append("Arch plan review: required -> run architecture-reviewer in plan mode before approving the plan")
 
-    acs = set(AC_RX.findall(section(spec, "Acceptance criteria")))
+    acs, _ = norm_ids(section(spec, "Acceptance criteria"), own)  # foreign `<slug>/AC-n` citations are not this spec's ACs
     if not acs:
         errs.append("the spec defines no AC-n ids")
     ver = section(spec, "Verification")
-    errs += [f"{a} is not in the spec's Verification table" for a in sorted(acs, key=lambda x: int(x[3:])) if a not in set(AC_RX.findall(ver))]
+    errs += [f"{a} is not in the spec's Verification table" for a in sorted(acs, key=lambda x: int(x[3:])) if a not in norm_ids(ver, own)[0]]
 
     tasks = parse_tasks(plan)
     if not tasks:
