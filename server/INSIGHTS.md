@@ -307,6 +307,11 @@ actionable cold.
 **Rule:** ALWAYS drain the JobRunner (await the job or poll jobs to a terminal status) before closing the app/DB in `.it` teardown, and never assert `jobs.status` without polling — because the terminal job write happens after the handler returns.
 **Evidence:** `server/src/platform/jobs.ts:88`; `server/test/onboarding-lifecycle.it.test.ts` teardown; `server/test/onboarding-generate.it.test.ts` test "AC-31"
 
+### 2026-12-09 — "Failed query" toast on a new route = dev DB missed a migration, and 5xx leaked SQL
+**Insight:** the studio showed drizzle's `Failed query: select … params: <repo id>` because the running dev DB (`localhost:5433`) never had 0016 applied (migrations are not run on boot), while every test lane (Testcontainers runs all migrations) was green. The global error handler also echoed `err.message` for any 5xx, so the SQL reached the toast.
+**Rule:** ALWAYS run `pnpm db:migrate` after pulling or creating a migration and before verifying a feature in the live app, and NEVER return a raw 5xx `message` to the client (generic `Internal error`, log the real one) — because tests cannot see drift in the long-lived dev DB, and driver messages carry SQL and params.
+**Evidence:** `server/src/app.ts` setErrorHandler | `server/test/error-handler-internal.test.ts`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"

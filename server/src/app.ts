@@ -181,8 +181,14 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     }
     app.log.error(err);
     const e = err as { statusCode?: number; message?: string };
-    reply.status(e.statusCode ?? 500).send({
-      error: { code: 'internal_error', message: e.message ?? 'Internal error' },
+    // 5xx messages can carry SQL text and query params (drizzle "Failed query: …");
+    // the full error is logged above, the client only gets a generic message.
+    const status = e.statusCode ?? 500;
+    reply.status(status).send({
+      error: {
+        code: 'internal_error',
+        message: status >= 500 ? 'Internal error' : (e.message ?? 'Internal error'),
+      },
     });
   });
 
