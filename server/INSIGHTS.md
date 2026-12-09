@@ -213,6 +213,11 @@ actionable cold.
 **Rule:** ALWAYS decide which layer owns an input refusal before locking tests — keep the contract loose (`max` only) when the spec's status code belongs to the service, because a stricter schema changes 400 into 422 (both vendor/shared copies must change together).
 **Evidence:** `server/src/vendor/shared/contracts/project-context.ts` → `SaveContextDocumentInput`; test `server/test/project-context-save.it.test.ts` "AC-26"
 
+### 2026-12-09 — Put `createXService(container)` in routes.ts or wiring.ts, not service.ts
+**Insight:** a factory exported from `service.ts` pulls `platform/container` and the concrete repository into the application layer (architecture review F1).
+**Rule:** ALWAYS build the service from the container in `routes.ts` (or a module `wiring.ts`) and have `app.ts` import it from there — because services take ports by deps object and must not know the Container or the Drizzle repository.
+**Evidence:** `server/src/modules/onboarding/wiring.ts` → `createOnboardingService()`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -266,6 +271,11 @@ actionable cold.
 **Evidence:** `server/test/project-context-run.it.test.ts` → `withoutIntent`; `server/src/platform/container.ts` → `pickAvailableLLM`
 > **Update 2026-12-09:** recurred in the project-context-edit final gate (locked F002 AC-29, 27 s run, a stray blank line left between the PR description and the diff after `withoutIntent` stripped the intent block in only one of the two runs); the standalone rerun passed 15/15 and the same-state runner rerun 162/162. A one-off red here is this flake; relock or isolate the test from real providers only with the user.
 
+### 2026-12-09 — Drizzle: decode `now()` with mapWith; setWhere reads the existing row
+**Insight:** a raw `sql\`now()\`` in a select comes back as a string with postgres-js, and in `onConflictDoUpdate({ setWhere })` a `${table.col}` reference resolves to the existing row, so a claim condition needs no prior SELECT.
+**Rule:** ALWAYS decode DB-clock values with `sql<Date>\`now()\`.mapWith(<timestamptz column>)` and put lease/cooldown predicates in `setWhere` — because it keeps claim and decision in one statement on the DB clock.
+**Evidence:** `server/src/modules/onboarding/repository.ts` → `readRow()`, `claim()`
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews
@@ -291,6 +301,11 @@ actionable cold.
 **Insight:** `ReviewService.cancelRun` marks the run cancelled and calls `runBus.complete()`, which deletes the cancel flag; the executor never sees the cancel and later writes `done`. F002 re-arms with `runBus.cancel(runId)` after `complete()`; for an orphaned run (no live runner) nothing clears that flag again.
 **Rule:** ALWAYS re-check who clears a flag you re-arm after a bus `complete()` — because the orphaned-run case leaves the id in the cancelled set for the process lifetime.
 **Evidence:** `server/src/modules/reviews/service.ts` → `cancelRun`; `server/src/platform/sse.ts` → `complete`; test `project-context-run.it.test.ts` "AC-32 a cancelled run keeps the snapshot"
+
+### 2026-12-09 — [REVIEW NEEDED] Integration lane fails on an unhandled rejection after teardown
+**Insight:** a job handler still running when an `.it` test closes the app makes `JobRunner` (unguarded `jobs` update) throw `CONNECTION_ENDED`; vitest then exits 1 even though every test passed. A test that reads `jobs.status` right after the state turns `failed` can also see `running` under load.
+**Rule:** ALWAYS drain the JobRunner (await the job or poll jobs to a terminal status) before closing the app/DB in `.it` teardown, and never assert `jobs.status` without polling — because the terminal job write happens after the handler returns.
+**Evidence:** `server/src/platform/jobs.ts:88`; `server/test/onboarding-lifecycle.it.test.ts` teardown; `server/test/onboarding-generate.it.test.ts` test "AC-31"
 
 ## Session Notes
 

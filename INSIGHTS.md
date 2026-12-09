@@ -126,6 +126,11 @@ actionable cold.
 **Rule:** ALWAYS first look for a change that alters only how the contract is expressed (schema spelling, helper) and keeps explicit nulls, required fields and values — because a lint warning is not worth a client-visible semantic change; NEVER move to optional/absent without explicit approval. If the converter cannot produce the spelling, stop and propose an alternative instead of changing semantics.
 **Evidence:** `mcp/src/core/schemas.ts` → `nullableAnyOf` | `mcp/test/output-schema-portability.test.ts`
 
+### 2026-12-09 — Commit only your hunks of files that hold another feature's uncommitted changes
+**Insight:** shared files (`modules/index.ts`, `_journal.json`, `keys.ts`, `nav.ts`, `meta.json`) were dirty from another feature, so `git add` would have committed foreign work.
+**Rule:** ALWAYS build the blob from `git show HEAD:<file>` plus only your own lines, write it with `git hash-object -w --stdin`, stage it with `git update-index --cacheinfo`, then commit — because the working tree keeps the other feature's changes untouched.
+**Evidence:** onboarding-generator commits `c16319c` (journal), `979ec22` (`modules/index.ts`), `3e0a091` (`nav.ts`)
+
 ## Tool & Library Notes
 
 ### 2026-12-07 — Claude Code hook: only exit 2 denies; agent definitions are cached per session
@@ -142,6 +147,11 @@ actionable cold.
 **Insight:** Context: analysing a session's subagents from `~/.claude/projects/<proj>/<session>/subagents/agent-<id>.jsonl`. Mistake: treating an empty final assistant text as "agent returned no result" and the injected `SubagentHandback` tool as a contract violation; both produced false flags. The report reaches the parent, not the subagent file, and every subagent calls the handback tool.
 **Rule:** ALWAYS judge "no result" by a missing transcript or a failed launch status, and exclude `SubagentHandback` from tool-contract checks — because both are platform behaviour, not agent faults.
 **Evidence:** `scripts/agent/session_report.py` (`HARNESS_TOOLS`, `flags()`); checked on sessions 0098eb01 and 48391540
+
+### 2026-12-09 — red_check.py quirks when writing RED tests
+**Insight:** only `AC-n` counts as a tag (an EC test must be named `EC-n (AC-m) …`); `--allow-green` needs the full test names; RTL `getBy*`/`findBy*` failures classify as `wrong_reason` (only AssertionError or NOT_IMPLEMENTED are red); and in zsh `--files $VAR` is not word-split, so vitest finds no files.
+**Rule:** ALWAYS name EC tests with an AC tag, wrap presence checks in `waitFor(() => expect(queryBy…).not.toBeNull())`, and pass `--files` explicitly or from Python/bash arrays — because otherwise the RED check reports wrong_reason or INCOMPLETE.
+**Evidence:** `scripts/agent/red_check.py` → `classify()`, `TAG_RX`
 
 ## Recurring Errors & Fixes
 
