@@ -33,7 +33,8 @@
       "config": "Config",
       "preview": "Preview",
       "stats": "Stats",
-      "versions": "Versions"
+      "versions": "Versions",
+      "context": "Context"
     }
   },
   "card": {

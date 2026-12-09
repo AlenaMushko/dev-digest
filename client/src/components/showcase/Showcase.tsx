@@ -150,6 +150,9 @@ export function Gallery() {
         <div style={s.w420}>
           <Markdown>{"A finding with **bold**, `inline code`, and a [link](https://example.com).\n\n- one\n- two"}</Markdown>
         </div>
+        <div style={s.w420}>
+          <Markdown skipHtml>{"With `skipHtml`: <script>alert(1)</script> raw HTML is dropped, `Promise<void>` stays."}</Markdown>
+        </div>
       </Group>
 
       <Group title="Form controls (real, controlled)">
@@ -167,6 +170,9 @@ export function Gallery() {
           <FormField label="Notes">
             <Textarea value={text} onChange={setText} placeholder="Free text…" rows={3} />
           </FormField>
+        </div>
+        <div style={s.w280}>
+          <Textarea value={text} onChange={setText} ariaLabel="Document editor" rows={3} mono />
         </div>
         <Checkbox checked={check} onChange={setCheck} label="On new PR" />
         <Checkbox checked={false} disabled label="Locked" />

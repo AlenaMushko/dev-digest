@@ -7,12 +7,18 @@ export function Textarea({
   placeholder,
   rows = 5,
   mono,
+  ariaLabel,
+  autoFocus,
+  onKeyDown,
 }: {
   value: string;
   onChange?: (v: string) => void;
   placeholder?: string;
   rows?: number;
   mono?: boolean;
+  ariaLabel?: string;
+  autoFocus?: boolean;
+  onKeyDown?: React.KeyboardEventHandler<HTMLTextAreaElement>;
 }) {
   return (
     <textarea
@@ -20,6 +26,9 @@ export function Textarea({
       value={value}
       rows={rows}
       placeholder={placeholder}
+      aria-label={ariaLabel}
+      autoFocus={autoFocus}
+      onKeyDown={onKeyDown}
       onChange={(e) => onChange?.(e.target.value)}
       style={{
         width: "100%",

@@ -54,7 +54,7 @@ describe("A2 Agent Editor (smoke)", () => {
   });
 
   it("offers a Skills tab that ?tab=skills selects", () => {
-    expect(VALID_TABS).toEqual(["config", "skills"]);
+    expect(VALID_TABS).toEqual(["config", "skills", "context"]);
     const onTab = vi.fn();
     renderWithIntl(<AgentEditor agent={AGENT} tab="config" onTab={onTab} />);
     fireEvent.click(screen.getByText("Skills"));

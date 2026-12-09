@@ -25,14 +25,16 @@ export function safeUrlTransform(url: string): string {
  * attacker-chosen URL the moment the text is shown, and a URL can carry
  * whatever context the model was tricked into writing into it. Images are
  * therefore rendered as inert text with their URL visible, never loaded.
+ * `skipHtml` drops raw HTML nodes (e.g. `<script>`) instead of showing them as text.
  */
-export function Markdown({ children }: { children?: string | null }) {
+export function Markdown({ children, skipHtml }: { children?: string | null; skipHtml?: boolean }) {
   if (!children) return null;
   return (
     <div className="dd-md" style={{ fontSize: "inherit", lineHeight: 1.55 }}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         urlTransform={safeUrlTransform}
+        skipHtml={skipHtml}
         components={{
           img: ({ alt, src }) => (
             <span className="mono" data-testid="md-image-placeholder" style={{ color: "var(--text-secondary)" }}>

@@ -13,12 +13,67 @@
     "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
   },
   "mode": {
-    "preview": "preview",
-    "edit": "edit"
+    "preview": "Preview",
+    "edit": "Edit",
+    "label": "Document mode"
   },
   "editor": {
     "loadError": "Couldn’t load spec",
     "save": "Save",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "label": "Edit {path}",
+    "notEditable": "This document can’t be edited here.",
+    "localOnlyNotice": "Saved only to the local clone of {repo} — not committed to git. Refresh keeps your edit; Resync replaces it with the upstream version. New reviews that use this document will read the saved text.",
+    "unsaved": "Unsaved changes",
+    "cancel": "Cancel",
+    "saved": "Document saved",
+    "tooLarge": "Too large: {kib} KiB (limit 64 KiB)",
+    "conflict": "This document changed on disk after you opened it. Your draft is kept.",
+    "reloadLatest": "Reload latest",
+    "copyMyText": "Copy my text",
+    "discardConfirm": "Discard your unsaved changes?",
+    "saveError": {
+      "invalid_context_path": "The document path is not valid.",
+      "context_doc_not_found": "The document no longer exists.",
+      "context_doc_too_large": "The document is too large to save (limit 64 KiB).",
+      "context_doc_not_editable": "This document can’t be edited.",
+      "invalid_context_content": "The document content is not valid text.",
+      "context_doc_write_failed": "Could not save the document. Try again.",
+      "generic": "Could not save the document."
+    }
+  },
+  "repoScopeHint": "Attachments apply only to reviews of pull requests in {repo}.",
+  "noRepos": "Add a repository to attach project context.",
+  "addRepo": "Add a repository",
+  "retry": "Retry",
+  "notCloned": "This repository isn’t cloned yet.",
+  "refresh": "Refresh",
+  "usedBy": "Used by {agents} agents · {skills} skills",
+  "attachedOf": "{n} of {m} attached",
+  "attachedCount": "{n} attached",
+  "tokens": "≈ {count} tokens",
+  "tokensPending": "≈ …",
+  "filter": "Filter documents…",
+  "viaSkill": "via {skill}",
+  "skipped": "skipped",
+  "reason": {
+    "not_found": "not found",
+    "too_large": "too large",
+    "unreadable": "unreadable"
+  },
+  "detach": "Detach",
+  "showExcerpt": "Show excerpt",
+  "hideExcerpt": "Hide excerpt",
+  "moveUp": "Move up",
+  "moveDown": "Move down",
+  "tooLarge": "Too large to attach",
+  "skillTabTitle": "Project context to use",
+  "serializesAs": "Serializes as",
+  "selectDocument": "Select a document to preview it.",
+  "typeTag": {
+    "specs": "specs",
+    "docs": "docs",
+    "insights": "insights",
+    "other": "other"
   }
 }

@@ -27,8 +27,9 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions · context"]
+  CTX["/repos/:repoId/context<br/>project documents"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -37,7 +38,41 @@ flowchart TD
   SKILLS -->|"GET/POST /skills · GET/PUT/DELETE /skills/:id"| API
   SKILL -->|"/skills/:id/agents · /stats · /versions · /versions/:v/restore"| API
   SETTINGS -->|"/settings · /providers"| API
+  CTX -->|"GET /repos/:id/context · GET|PUT /context/file · /context/usage"| API
+  AGENT -->|"GET|PUT /agents/:id/context"| API
+  SKILL -->|"GET|PUT /skills/:id/context"| API
 ```
+
+**Project Context (F002).** Hooks live in `src/lib/hooks/context.ts` (plus `useContextFiles` in
+`core.ts`).
+
+- `/repos/:repoId/context` (`src/app/repos/[repoId]/context/_components/ProjectContextView/`) is a
+  viewer and editor: a tree of the repo's `specs` / `docs` / `insights` markdown files (type tag, token
+  count), a sanitized markdown preview (raw HTML stripped) and a "used by N agents, M skills" line.
+  Refresh re-fetches; a repo that is not cloned (`409 repo_not_cloned`) shows a re-sync button.
+- **Editing a document.** A `Preview | Edit` toggle (`_components/ModeToggle/`) switches the right pane
+  to a plain-text editor (`_components/DocumentEditor/`, state in `useDocumentEditor.ts`). Edit is
+  unavailable when the document has no `content` / `content_hash` (too large or unreadable). The
+  editor shows a notice that the save goes only to the local clone (not committed; Resync replaces
+  it), a byte counter against the 64 KiB cap, and **Save** / **Cancel**. **Ctrl/Cmd+S** in the
+  textarea saves. Save is enabled only when the draft is dirty, within the cap and not pending; it
+  sends `expected_hash` from the loaded document via `useSaveContextDocument` (`hooks/context.ts`),
+  which on success writes the returned `SpecFile` into the document cache and invalidates the file
+  list, usage and all agent / skill attachment queries; errors are shown inline (`meta.inlineError`).
+  A `409 context_doc_conflict` shows a banner with **Reload latest** (confirms, drops the draft,
+  refetches) and **Copy my text**; other known codes map to dedicated messages
+  (`saveErrorKey`). A dirty draft is guarded by a `window.confirm` discard prompt on selecting
+  another document or Refresh, and by a `beforeunload` handler; an "unsaved" badge marks it.
+- **Context tab** on the agent editor (`AgentEditor/_components/ContextTab/`) and on the skill
+  detail (`SkillDetail/_components/ContextTab/`) share `src/components/context-doc-list`:
+  filterable list, attach/detach, reorder (move buttons and drag-and-drop), excerpt toggle, per-item
+  token counts and a total, a "skipped" reason for unreadable documents, and "via skill" origin
+  labels for documents an agent inherits. Attachments are scoped to the active repo; changes are
+  saved with an optimistic `PUT`. The skill tab also shows how the documents are serialized into
+  the prompt.
+- **Run trace drawer:** `RunTraceDrawer/_components/ProjectContextBlock/` renders the run's
+  `project_context` snapshot as an "untrusted" prompt block (copy, full-screen view, skipped
+  documents listed with their reason); stored text is shown as plain text only.
 
 The **Files changed** tab (`src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/`)
 has two orders behind one toggle: **Smart** (opt-in; files grouped core → tests →

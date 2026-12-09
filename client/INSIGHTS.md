@@ -196,6 +196,7 @@ actionable cold.
 **Insight:** `<Markdown>` from `@devdigest/ui` removes raw HTML blocks entirely (`<script>…</script>` disappears), so a "shown as text" acceptance check is not literally met — it is safe, but invisible.
 **Rule:** ALWAYS phrase XSS acceptance checks as "no element created" for `<Markdown>` — because escaping-as-text would need a change to the shared component.
 **Evidence:** `client/src/app/skills/_components/SkillDetail/_components/PreviewTab/PreviewTab.test.tsx`
+> **Update 2026-12-08:** Only block-level HTML disappears; inline raw HTML (e.g. `<script>x</script>` in a paragraph) renders as literal text. F002's Project Context page therefore strips tags first with `stripRawHtml` (`ProjectContextView/helpers.ts`), which also removes `<div>`-like text inside code fences; fixing it once inside the shared Markdown would be cleaner.
 
 ### 2026-11-26 — vendor/ui Modal closes only through onClose (backdrop + X), never on Esc
 **Insight:** `Modal` in `@devdigest/ui` wires `onClose` to the backdrop click AND renders the X only when `onClose` is set; it has no Escape handler. Omitting `onClose` therefore makes a dialog closable only by its own footer buttons.

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IntentTraceInfo } from './intent.js';
+import { ProjectContextSnapshot } from './project-context.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -91,6 +92,8 @@ export const RunTrace = z.object({
   specs_read: z.array(z.string()),
   /** Intent Layer provenance; nullish so older traces still parse. */
   intent: IntentTraceInfo.nullish(),
+  /** F002 attached project documents; nullish so pre-F002 traces parse. */
+  project_context: ProjectContextSnapshot.nullish(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

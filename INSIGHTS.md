@@ -37,6 +37,11 @@ actionable cold.
 **Rule:** ALWAYS store `specs.py verify` output for SPEC and PLAN in `checks/approval.txt` right before launching the two final reviewers, because without it G.approval can never be PASS.
 **Evidence:** `.claude/agents/plan-verifier.md` → "G.approval evidence"; `.claude/skills/sdd/SKILL.md` → phase 6
 
+### 2026-12-08 — Move sealed specs by re-keying approval records, never by re-approving
+**Insight:** Context: renaming the SDD layout from `F###-slug/spec/SPEC.md` to `<slug>/spec.md`. Approvals are keyed by repo-relative path with a sha256, so a plain `git mv` breaks `verify`, and editing headers (`Spec ID: F002`) would break the hash. Case-insensitive macOS also makes `is_file()` treat `SPEC.md` as `spec.md`, so layout checks need an exact-name listing.
+**Rule:** ALWAYS move sealed documents byte-for-byte and re-key their records with `python3 scripts/agent/specs.py migrate-records --map OLD=NEW` (all-or-nothing, refuses on any sha256 mismatch), and map the sealed header ids through `LEGACY_IDS` in `specs.py` — because re-approving or editing a sealed file destroys the integrity proof; never use `is_file()` alone to tell `spec.md` from `SPEC.md`.
+**Evidence:** `scripts/agent/specs.py` → `migrate_records()`, `_exact_file()`, `LEGACY_IDS`; test `test_migrate_records_requires_unchanged_bytes_and_is_all_or_nothing`
+
 ## What Doesn't Work
 
 ### 2026-12-04 — Verify research claims against primary sources
@@ -99,6 +104,11 @@ actionable cold.
 **Rule:** ALWAYS run `python3 scripts/agent/specs.py approve <SPEC> --by-user` after the user approves, and keep planner notes in `## Open questions` as `-` bullets — because only the script records the hash that `verify`, the hooks and `/run-plan` check.
 **Evidence:** `scripts/agent/specs.py:171-177`; F002 approval run (2026-12-08), `verify` exit 0 after the fix
 
+### 2026-12-08 — Locked acceptance tests must be checked against the intended implementation and the real environment
+**Insight:** F002 needed three user-approved relocks: EC-6 counted `## Diff to review` headings inside an untrusted doc block, EC-23 forbade the wrapper's own `</untrusted>` in text it also required to be the wrapped block, and AC-29 compared full prompts that contain a derived-intent block produced by a real provider via keys in `server/.env`. Two locked client tests also carried `as any` that fails `pnpm lint` and only surfaced at the final gate. red_check was green for all of them because it only proves "fails for the right reason".
+**Rule:** ALWAYS have test-writer dry-run each acceptance assertion against the planned implementation (and `pnpm lint` on the new test files) before locking — because a locked test that is unsatisfiable, environment-dependent or lint-failing costs a hard stop and a relock later.
+**Evidence:** run `20261208-174515-8c3c` (F002); `lock_tests.py lock --relock --by-user`; `reviewer-core/test/prompt-project-context.test.ts` → "AC-26 EC-6"
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -134,6 +144,11 @@ actionable cold.
 **Evidence:** `scripts/agent/session_report.py` (`HARNESS_TOOLS`, `flags()`); checked on sessions 0098eb01 and 48391540
 
 ## Recurring Errors & Fixes
+
+### 2026-12-09 — run.py writes ONE global CURRENT.json, so a concurrent session silently redirects every default --run-dir
+**Insight:** another session started its own run mid-task; `snapshot.py take`, `verify.py` and `lock_tests.py verify` with no `--run-dir` then used the other run (the `locked` check even vanished from the verify table instead of failing loudly).
+**Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
+**Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
 
 ## Session Notes
 

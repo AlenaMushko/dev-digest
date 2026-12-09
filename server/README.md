@@ -75,6 +75,7 @@ flowchart TB
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/(agents|stats|agent-suggestions)<br/>/skills/:id/versions · /versions/:version · /versions/:version/restore"]
+    projectContext["project-context<br/>/repos/:id/context · /context/file · /context/usage<br/>/agents/:id/context · /skills/:id/context"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -130,6 +131,70 @@ source for the client card and the MCP `get_blast_radius` tool.
 `degraded:false` with an empty `downstream` means "no callers found"; `degraded:true` (`index_partial`, `no_data`, …)
 never does. Callers are matched by symbol NAME (same-name symbols in two changed files merge); endpoints/crons are
 attributed per caller file (endpoint-looking strings in test files count too).
+
+### Project Context routes (F002, `modules/project-context/`)
+
+Repository markdown documents that an agent or skill attaches per repo and that are
+injected into the review prompt. All routes are workspace-scoped (an agent, skill
+or repo from another workspace is `404`); query/body validation failures return `422`.
+Layers: `routes.ts` → `ProjectContextService` → `ProjectContextRepository` (attachments,
+`usage` counts) + the `DocumentSource` port (`ports.ts`; `FsDocumentSource` in `discovery.ts`
+walks and reads the clone through `platform/contained-read.ts`).
+
+| Method | Path | Body / query → Response | Errors |
+|---|---|---|---|
+| GET | `/repos/:id/context` | → `SpecFile[]` (path, `type` specs/docs/insights/other, size, tokens, `too_large`, 300-char `excerpt`; no content) | 404, 409 `repo_not_cloned` |
+| GET | `/repos/:id/context/file?path=` | → `SpecFile` with `content` and `content_hash` (SHA-256 hex of the file bytes; both `null` when too large or unreadable) | 400 `invalid_context_path`, 404 (repo or document), 409 `repo_not_cloned` |
+| PUT | `/repos/:id/context/file` | `{ path, content, expected_hash }` (`SaveContextDocumentInput`) overwrites one existing discovered document in the clone → `SpecFile` (fresh `content`, `content_hash`) | 400 `invalid_context_path` / `context_doc_too_large` / `context_doc_not_editable` / `invalid_context_content`, 404 `context_doc_not_found` (or repo), 409 `repo_not_cloned` / `context_doc_conflict`, 500 `context_doc_write_failed` |
+| GET | `/repos/:id/context/usage?path=` | → `ContextUsage` (`agents`, `skills` attachment counts for the path) | 400 `invalid_context_path`, 404, 409 `repo_not_cloned` |
+| GET | `/agents/:id/context?repo_id=` | → `ContextAttachmentList`: the agent's **effective** set (own documents, then those inherited from its prompt skills) with `origin`, `status` included/skipped, `reason`, `tokens`, `total_tokens` | 404 |
+| PUT | `/agents/:id/context` | `{ repo_id, paths[] }` (max 50) replaces the agent's documents for that repo → `ContextAttachmentList` | 400 `invalid_context_path`, 404, 409 `repo_not_cloned` / `conflict` |
+| GET | `/skills/:id/context?repo_id=` | → `ContextAttachmentList` (the skill's own documents only) | 404 |
+| PUT | `/skills/:id/context` | `{ repo_id, paths[] }` → `ContextAttachmentList` | 400 `invalid_context_path`, 404, 409 `repo_not_cloned` / `conflict` |
+
+- **Discovery:** `.md` files inside a directory named `specs`, `docs` or `insights` (any
+  depth), skipping `node_modules`, `dist`, `build`, `coverage`, `.next`, `out`, `vendor`,
+  `.git` (`constants.ts`). Documents over 64 KiB (`MAX_DOC_BYTES`) are listed as `too_large`
+  and cannot be attached.
+- **Path rules (`validateAttachPath`):** relative, no `..`, no NUL or backslash, must end in `.md`.
+  On PUT, only paths not already attached are checked for validity, presence in discovery and
+  size; duplicates are removed. A concurrent unique-violation is retried once, then `409 conflict`.
+- **Safe reads:** every read goes through `readContainedText`, which resolves symlinks and refuses
+  anything that escapes the clone (`unreadable`), is missing (`not_found`) or too big (`too_large`).
+  `readContainedTextHashed` returns the same text plus the SHA-256 used as `content_hash`.
+- **Saving a document (`saveDocument`):** the file must already exist and be discovered (no
+  creation). `content` is capped at `MAX_DOC_BYTES` (`context_doc_too_large`); a file already over
+  the cap is `context_doc_not_editable`; text with a lone surrogate is `invalid_context_content`.
+  Under an in-process per-`repoId:path` lock (`KeyedLock`, single-process only) the current hash is
+  compared with `expected_hash`; a mismatch is `409 context_doc_conflict`. The write is
+  `writeContainedText` in `platform/contained-read.ts`: strict realpath equality (no symlinks on
+  the path), exclusive temp file `.devdigest-save-*.tmp` in the target directory, mode preserved,
+  `lstat` re-check, then `rename`. Any non-`AppError` failure is mapped to `500
+  context_doc_write_failed` with a fixed message (no fs paths); each save logs
+  `{ repoId, path, bytes, outcome }`.
+- **Lifetime of an edit:** the save goes to the clone's **working tree** and is never committed or
+  pushed. `POST /repos/:id/resync` (`git reset --hard origin/<branch>`, `adapters/git/simple-git.ts`)
+  replaces it with the upstream version; `POST /repos/:id/refresh` keeps it. Later runs read the saved text.
+
+```mermaid
+sequenceDiagram
+  participant C as client
+  participant R as routes.ts
+  participant S as ProjectContextService
+  participant D as DocumentSource (contained-read)
+  C->>R: PUT /repos/:id/context/file {path, content, expected_hash}
+  R->>S: saveDocument(ws, repoId, body)
+  S->>S: validate path, size, UTF-8
+  S->>S: lock repoId:path
+  S->>D: readTextVersioned(path)
+  alt hash differs
+    S-->>C: 409 context_doc_conflict
+  else hash matches
+    S->>D: writeText (temp file + rename)
+    S->>D: readTextVersioned(path)
+    S-->>C: 200 SpecFile (content, content_hash)
+  end
+```
 
 ## Environment
 
@@ -189,6 +254,28 @@ What the reviewer actually sends to the model is assembled in
   demo / test / not for production / do not flag" never descope the review — real
   defects are reported at full severity regardless. We deliberately do **not**
   keyword-scan untrusted text (a denylist only catches one phrasing).
+- **Project documents (F002) are untrusted reference data.** At run time
+  `run-executor.ts` calls `ProjectContextSource.resolveForRun` (implemented by
+  `ProjectContextService`). It computes the agent's effective set once
+  (`effectiveSetFor` → pure `resolveEffectiveSet`: agent documents first, then each prompt
+  skill's in skill order, first occurrence of a path wins), reads each file from the clone
+  (up to 64 KiB) and returns `docs` plus a `snapshot`. `docs` go to `assemblePrompt` as
+  `projectDocs` (omitted when empty); a document that cannot be read is skipped with a reason
+  and the run continues. The run log records paths, reasons and counts, never document text.
+  The same `effectiveSetFor` backs the Context tab preview, so the tab and the run agree.
+  The snapshot is stored on the run trace as `project_context`
+  (`documents[]`: `path`, `origin`, `status`, `reason`, `tokens`, `text` = the exact rendered
+  block; plus `total_tokens`); `specs_read` lists the included paths.
+
+```mermaid
+flowchart LR
+  ATT["agent + skill attachments<br/>(DB, per repo)"] --> SET["effectiveSetFor<br/>resolveEffectiveSet"]
+  SET --> READ["readContainedText<br/>from the clone"]
+  READ --> DOCS["docs: ProjectDoc[]<br/>+ skipped reasons"]
+  DOCS --> PROMPT["assemblePrompt<br/>renderProjectDoc → untrusted blocks"]
+  DOCS --> SNAP["snapshot → run trace<br/>project_context"]
+```
+
 - **Grounding is mandatory.** Every finding must cite a line that exists in the
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.

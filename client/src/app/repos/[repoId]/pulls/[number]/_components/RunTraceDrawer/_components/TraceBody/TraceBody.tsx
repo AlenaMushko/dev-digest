@@ -5,16 +5,38 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
-import type { RunTrace, FindingRecord } from "@devdigest/shared";
+import type { RunTrace, FindingRecord, ProjectContextSnapshot } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatSeconds, formatTokens } from "../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
 import { PromptBlock } from "../PromptBlock";
+import { ProjectContextBlock } from "../ProjectContextBlock";
 import { FindingsSection } from "../FindingsSection";
 import { RunCostBadge } from "@/components/run-cost-badge";
 import { Row, Stat } from "../atoms";
+
+/** Specs read row from the run snapshot: included path + tokens, skipped path + reason. */
+function SnapshotSpecs({ snapshot }: { snapshot: ProjectContextSnapshot }) {
+  const t = useTranslations("runs");
+  const tc = useTranslations("context");
+  return (
+    <>
+      {snapshot.documents.map((d) =>
+        d.status === "included" ? (
+          <span key={d.path} className="mono" style={s.spec}>
+            {d.path} · {tc("tokens", { count: d.tokens ?? 0 })}
+          </span>
+        ) : (
+          <span key={d.path} className="mono" style={{ ...s.spec, color: "var(--warn)" }}>
+            {t("trace.config.skippedDoc", { path: d.path, reason: d.reason ? t(`trace.reason.${d.reason}`) : "—" })}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
 
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
@@ -38,7 +60,9 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           </Row>
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
-              {trace.specs_read.length === 0 ? (
+              {trace.project_context && trace.project_context.documents.length > 0 ? (
+                <SnapshotSpecs snapshot={trace.project_context} />
+              ) : trace.specs_read.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
                 trace.specs_read.map((sp, i) => (
@@ -82,9 +106,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
         {trace.prompt_assembly.repo_map != null && (
           <PromptBlock label={t("trace.prompt.repoMap")} text={trace.prompt_assembly.repo_map} color={PROMPT_COLORS.repoMap} />
         )}
-        {trace.prompt_assembly.specs != null && (
-          <PromptBlock label={t("trace.prompt.specs")} text={trace.prompt_assembly.specs} color={PROMPT_COLORS.specs} />
-        )}
+        {trace.project_context && <ProjectContextBlock snapshot={trace.project_context} />}
         {trace.prompt_assembly.callers != null && (
           <PromptBlock label={t("trace.prompt.callers")} text={trace.prompt_assembly.callers} color={PROMPT_COLORS.callers} />
         )}

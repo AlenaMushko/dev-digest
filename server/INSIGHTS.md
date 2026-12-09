@@ -208,6 +208,11 @@ actionable cold.
 **Rule:** ALWAYS address read-only PR features by repo id + PR number (`GET /repos/:id/pulls/:number/<x>`) reading only persisted rows, and return 404 for an unsynced PR — because that is the only way to avoid the sync side effects.
 **Evidence:** `modules/blast/routes.ts`, `modules/blast/repository.ts` → `find()` | test `blast.it.test.ts` (GitHub proxy never touched)
 
+### 2026-12-09 — A min(1) on a body path makes Zod answer 422 before the service can answer 400
+**Insight:** `SaveContextDocumentInput.path` had `.min(1)` while spec AC-26 required an empty path to give 400 `invalid_context_path`; the global Zod handler rejects an empty string with 422 first, so the locked acceptance test failed for the wrong layer. It was caught only because the test-writer asserted the exact status.
+**Rule:** ALWAYS decide which layer owns an input refusal before locking tests — keep the contract loose (`max` only) when the spec's status code belongs to the service, because a stricter schema changes 400 into 422 (both vendor/shared copies must change together).
+**Evidence:** `server/src/vendor/shared/contracts/project-context.ts` → `SaveContextDocumentInput`; test `server/test/project-context-save.it.test.ts` "AC-26"
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -255,6 +260,12 @@ actionable cold.
 **Rule:** Do not count non-direct failed issue sources against evidence; if noise matters, drop bare `#N` refs found inside `<details>`/blockquote blocks in `extractIssueRefs`.
 **Evidence:** PR CookBook_fool#15 sources → `AlenaMushko/CookBook_fool#6620 failed fetch_failed direct=false`
 
+### 2026-12-08 — Review integration tests reach real providers through server/.env, so derived-intent text is nondeterministic
+**Insight:** `buildApp` with `llm: { openai: mock }` still lets the intent classifier use `pickAvailableLLM`, which picks a real provider when keys exist in `server/.env`; the `## Derived intent` block then differs on every run and costs tokens. Comparing whole prompts of two runs fails intermittently (AC-29 failed once in the acceptance runner and passed on reruns).
+**Rule:** ALWAYS strip the `## Derived intent` block (or mock every provider) when an integration test compares prompts or message lists across runs — because the block comes from a live LLM, not from the mock under test.
+**Evidence:** `server/test/project-context-run.it.test.ts` → `withoutIntent`; `server/src/platform/container.ts` → `pickAvailableLLM`
+> **Update 2026-12-09:** recurred in the project-context-edit final gate (locked F002 AC-29, 27 s run, a stray blank line left between the PR description and the diff after `withoutIntent` stripped the intent block in only one of the two runs); the standalone rerun passed 15/15 and the same-state runner rerun 162/162. A one-off red here is this flake; relock or isolate the test from real providers only with the user.
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews
@@ -275,6 +286,11 @@ actionable cold.
 **Rule:** ALWAYS give every seeded PR a `files_head_sha` equal to its `head_sha` (and its seeded review a `head_sha`) — because an unproven revision fails safe to Original order. Before calling a run "stuck", read `agent_runs` + `run_traces` for that run id.
 
 **Evidence:** `server/src/db/seed.ts` (PR #482); run `4616f417…` `duration_ms=914171`, `tokens_out=134876`, log "Reviewing all files in one pass" 23:56:35 → 00:11:47.
+
+### 2026-12-08 — cancelRun: runBus.complete() clears the cancel flag, so a live runner finishes as done and overwrites cancelled
+**Insight:** `ReviewService.cancelRun` marks the run cancelled and calls `runBus.complete()`, which deletes the cancel flag; the executor never sees the cancel and later writes `done`. F002 re-arms with `runBus.cancel(runId)` after `complete()`; for an orphaned run (no live runner) nothing clears that flag again.
+**Rule:** ALWAYS re-check who clears a flag you re-arm after a bus `complete()` — because the orphaned-run case leaves the id in the cancelled set for the process lifetime.
+**Evidence:** `server/src/modules/reviews/service.ts` → `cancelRun`; `server/src/platform/sse.ts` → `complete`; test `project-context-run.it.test.ts` "AC-32 a cancelled run keeps the snapshot"
 
 ## Session Notes
 

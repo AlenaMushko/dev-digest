@@ -246,9 +246,19 @@ export const PrCommentInput = z.object({
 export type PrCommentInput = z.infer<typeof PrCommentInput>;
 
 // ---- Project Context ----
+export const ContextDocType = z.enum(['specs', 'docs', 'insights', 'other']);
+export type ContextDocType = z.infer<typeof ContextDocType>;
+
 export const SpecFile = z.object({
   path: z.string(),
+  type: ContextDocType,
+  tokens: z.number().int(),
+  too_large: z.boolean(),
+  excerpt: z.string(),
+  /** Present only on the single-document route. */
   content: z.string().nullish(),
+  /** SHA-256 (hex) of the file bytes behind `content`; single-document routes only. */
+  content_hash: z.string().regex(/^[0-9a-f]{64}$/).nullish(),
   size: z.number().int().nullish(),
   updated_at: z.string().nullish(),
 });

@@ -3,7 +3,7 @@
 import type { SkillType } from "@devdigest/shared";
 
 /** Detail-pane tabs, in display order. The first one is the fallback for `?tab=`. */
-export const SKILL_TABS = ["config", "preview", "stats", "versions"] as const;
+export const SKILL_TABS = ["config", "preview", "stats", "versions", "context"] as const;
 export type SkillTab = (typeof SKILL_TABS)[number];
 export const DEFAULT_SKILL_TAB: SkillTab = "config";
 /** `?suggest=1` → after a create / merge, offer the agents that may want the skill. */
