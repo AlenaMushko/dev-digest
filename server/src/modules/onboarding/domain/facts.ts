@@ -1,5 +1,5 @@
 import { ENV_NAME_RE, MAX_DEPENDENCIES, SERVICE_NAME_RE } from '../constants.js';
-import type { EdgeRow, FileFactsRow } from '../../repo-intel/types.js';
+import type { EdgeRow, FileFactsRow } from '../../repo-intel/index.js';
 import type { FactEndpoint, FactIndex, FactPackage, Facts, ManifestFile, ScoredFile } from '../types.js';
 import { redactText } from './redact.js';
 

@@ -1,4 +1,4 @@
-import type { RankedFileRow } from '../../repo-intel/types.js';
+import type { RankedFileRow } from '../../repo-intel/index.js';
 import type { Candidate, ScoredFile } from '../types.js';
 
 const READING_LIMIT = 10;

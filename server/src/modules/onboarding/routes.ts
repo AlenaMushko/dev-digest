@@ -10,7 +10,7 @@ import { pickAvailableLLM, resolveFeatureModel } from '../settings/feature-model
 import { MAX_FILE_BYTES, ONBOARDING_JOB_KIND } from './constants.js';
 import { GenerationRunner } from './generate.js';
 import { OnboardingRepository } from './repository.js';
-import { createOnboardingService } from './service.js';
+import { createOnboardingService } from './wiring.js';
 
 /**
  *   GET  /repos/:id/onboarding → OnboardingState (404 foreign / unknown repo)

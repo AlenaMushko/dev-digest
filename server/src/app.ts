@@ -18,7 +18,7 @@ import { AppError } from './platform/errors.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
 import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
-import { createOnboardingService } from './modules/onboarding/service.js';
+import { createOnboardingService } from './modules/onboarding/wiring.js';
 
 // Attach the DI container to every request/instance.
 declare module 'fastify' {

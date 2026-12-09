@@ -190,7 +190,7 @@ export class OnboardingRepository {
     return rows.length > 0;
   }
 
-  /** Boot reaper (AC-56): every queued/running row becomes `failed`/`interrupted`. */
+  /** Boot reaper (AC-56): the process that owned every queued/running row is dead at boot, so all of them become `failed`/`interrupted`. */
   async reapInterrupted(): Promise<number> {
     const rows = await this.db
       .update(ob)

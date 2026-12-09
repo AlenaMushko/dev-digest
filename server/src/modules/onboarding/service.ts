@@ -1,11 +1,9 @@
 import type { OnboardingGenerateAccepted, OnboardingState, OnboardingTourRecord } from '@devdigest/shared';
 import { OnboardingCoverage } from '@devdigest/shared';
-import type { Container } from '../../platform/container.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { ONBOARDING_JOB_KIND } from './constants.js';
 import { cooldownRemainingSeconds, deriveLatestGeneration, isLeaseActive, isStale, parseStoredTour } from './domain/lifecycle.js';
 import type { JobQueue, OnboardingStore, RepoIntelReader } from './ports.js';
-import { OnboardingRepository } from './repository.js';
 import type { OnboardingRow } from './types.js';
 
 export interface OnboardingServiceDeps {
@@ -97,17 +95,8 @@ export class OnboardingService {
     throw new AppError('onboarding_cooldown', 'Generation requested too soon', 429, { retry_after_seconds: 1 });
   }
 
-  /** Boot reaper (AC-56): expired queued/running rows become failed/interrupted. */
+  /** Boot reaper (AC-56): the process that owned every queued/running row is dead, so all of them become failed/interrupted. */
   reapInterrupted(): Promise<number> {
     return this.d.store.reapInterrupted();
   }
-}
-
-/** Factory used by `app.ts` (boot reaper) so it never imports the repository (onion). */
-export function createOnboardingService(container: Container): OnboardingService {
-  return new OnboardingService({
-    store: new OnboardingRepository(container.db),
-    intel: container.repoIntel,
-    jobs: container.jobs,
-  });
 }

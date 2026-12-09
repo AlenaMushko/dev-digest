@@ -1,5 +1,5 @@
 import type { LLMProvider, OnboardingGenerationStatus, RepoRef } from '@devdigest/shared';
-import type { IndexState, OnboardingSnapshot } from '../repo-intel/types.js';
+import type { IndexState, OnboardingSnapshot } from '../repo-intel/index.js';
 import type { ContainedTextResult } from '../../platform/contained-read.js';
 import type { FinishInput, OnboardingRow } from './types.js';
 

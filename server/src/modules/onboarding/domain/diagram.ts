@@ -1,4 +1,4 @@
-import type { EdgeRow } from '../../repo-intel/types.js';
+import type { EdgeRow } from '../../repo-intel/index.js';
 import type { DiagramNode, ScoredFile } from '../types.js';
 
 const MAX_NODES = 12;
