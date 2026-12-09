@@ -29,13 +29,15 @@ const list: React.CSSProperties = { margin: "12px 0 0", paddingLeft: 18, fontSiz
 /** Architecture card body: sanitized Markdown, statements as plain text, optional diagram (a failed render shows nothing). */
 export function ArchitectureSection({ section }: ArchitectureSectionProps) {
   if (section.status === "unavailable") return <StatusNote section={section} />;
+  // The server already renders every kept statement into body_md (AC-19); list only those it does not contain.
+  const extra = section.statements.filter((s) => !section.body_md.includes(s.text));
   return (
     <div>
       <StatusNote section={section} />
       <Markdown>{section.body_md}</Markdown>
-      {section.statements.length > 0 && (
+      {extra.length > 0 && (
         <ul style={list}>
-          {section.statements.map((s) => (
+          {extra.map((s) => (
             <li key={`${s.type}:${s.text}`}>{s.text}</li>
           ))}
         </ul>
