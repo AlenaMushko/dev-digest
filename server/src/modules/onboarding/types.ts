@@ -30,7 +30,7 @@ export interface RunStep {
   command: string;
 }
 
-/** A CRITICAL_SET / READING_SET member; `id` is the fact id `file:<path>`. */
+/** A CRITICAL_SET / READING_SET member; `id` is the id `c<i>` (critical) or `r<i>` (reading). */
 export interface Candidate {
   id: string;
   path: string;
