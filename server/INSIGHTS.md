@@ -326,6 +326,7 @@ actionable cold.
 **Insight:** The PR Risk Brief died as `llm_error` ("The model request failed") on deepseek-v4-flash: reasoning tokens count against `max_tokens`, so 1340 of 1500 went to reasoning, `finish_reason=length` cut the JSON, and with `maxRetries: 0` the plain OpenRouter error surfaced as a provider error.
 **Rule:** ALWAYS size `LLM_MAX_TOKENS` for visible output plus reasoning (brief: 6000) and classify a truncated output (`finish_reason=length`) as `llm_schema`, never `llm_error` (EC-39) — because the cap is shared with hidden reasoning and a truncation is a response problem, not a provider outage.
 **Evidence:** `server/src/modules/brief/constants.ts` → `LLM_MAX_TOKENS`; `server/src/modules/brief/generate.ts` → `describeLlmFailure()`; test `brief-llm-failure.test.ts`
+> **Update 2026-12-10:** Same cause hit the Intent classifier: `reviewer-core/src/intent/classify.ts` → `classifyIntent()` had `maxTokens: 800` and failed with "OpenRouter structured output failed schema validation for IntentClassification" (HTTP 502 `intent_failed`); raising it to 6000 fixed it. ALWAYS check every `maxTokens` literal when a structured-output call fails with schema validation.
 
 ## Session Notes
 
