@@ -1,5 +1,5 @@
-import type { IntentTraceInfo } from '@devdigest/shared';
-import type { IntentPromptInput } from '@devdigest/reviewer-core';
+import type { IntentTraceInfo, ProjectContextSnapshot } from '@devdigest/shared';
+import type { IntentPromptInput, ProjectDoc } from '@devdigest/reviewer-core';
 
 /**
  * Ports owned by the reviews module (onion §5): the run executor depends on
@@ -29,4 +29,13 @@ export interface PrIntentProvider {
     prId: string,
     opts: { diff: { raw: string }; log: { info(msg: string): void } },
   ): Promise<{ prompt: IntentPromptInput; trace: IntentTraceInfo }>;
+}
+
+/** Run-time project-context resolution (F002). Implemented by ProjectContextService. */
+export interface ProjectContextSource {
+  resolveForRun(input: {
+    workspaceId: string;
+    agentId: string;
+    repo: { id: string; clonePath: string | null };
+  }): Promise<{ docs: ProjectDoc[]; snapshot: ProjectContextSnapshot }>;
 }

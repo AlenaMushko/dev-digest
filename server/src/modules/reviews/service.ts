@@ -33,7 +33,7 @@ export class ReviewService {
   constructor(private container: Container) {
     this.repo = new ReviewRepository(container.db);
     this.agents = container.agentsRepo;
-    this.executor = new ReviewRunExecutor(container, this.repo, this.agents, this.repo, container.intentService);
+    this.executor = new ReviewRunExecutor(container, this.repo, this.agents, this.repo, container.intentService, container.projectContext);
   }
 
   // ===========================================================================
@@ -85,8 +85,13 @@ export class ReviewService {
   async cancelRun(runId: string): Promise<void> {
     this.publish(runId, 'info', 'Cancellation requested — stopping…');
     this.container.runBus.cancel(runId);
-    await this.repo.cancelRunIfRunning(runId);
+    const wasRunning = await this.repo.cancelRunIfRunning(runId);
     this.container.runBus.complete(runId);
+    // complete() clears the cancel flag. Re-arm it ONLY when the row was really
+    // still running, so a LIVE runner stops at its next checkpoint (else it
+    // finishes 'done' and overwrites 'cancelled'). For a finished/unknown run a
+    // re-armed flag would just leak. The runner's own complete() clears it.
+    if (wasRunning) this.container.runBus.cancel(runId);
   }
 
   /** Reap runs left 'running' by a previous (now-dead) process. Called on boot. */

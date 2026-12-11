@@ -1,17 +1,79 @@
 {
-  "title": "Onboarding Tour",
-  "sections": "Sections",
-  "sectionCount": "{count} sections",
+  "title": "Onboarding for {repo}",
+  "subtitle": "Generated from index of {files} files · last refreshed {when}",
+  "bounded": "bounded",
+  "nav": {
+    "label": "On this page",
+    "architecture": "Architecture",
+    "critical_paths": "Critical paths",
+    "run_locally": "Run locally",
+    "reading_path": "Reading path",
+    "first_tasks": "First tasks"
+  },
+  "section": {
+    "architecture": { "title": "Architecture" },
+    "critical_paths": { "title": "Critical paths" },
+    "run_locally": { "title": "Run locally" },
+    "reading_path": { "title": "Reading path" },
+    "first_tasks": { "title": "First tasks" }
+  },
+  "architecture": { "diagramLabel": "System diagram: {components}" },
   "regenerate": "Regenerate",
   "regenerating": "Regenerating…",
+  "regenerateIn": "Regenerate in {seconds}s",
+  "share": "Share link",
+  "shareCopied": "Link copied",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyPath": "Copy path",
+  "copyFailed": "Couldn’t copy to the clipboard",
+  "open": "Open",
   "unknownError": "Unknown error",
   "generate": {
     "title": "Generate onboarding tour",
-    "body": "DevDigest indexes the repo and specs, then writes a 5-section guided tour: overview, architecture, key modules, getting started, and conventions & gotchas.",
+    "body": "DevDigest reads the repository index and writes a guided tour: architecture, critical paths, how to run it locally, a reading path and first tasks.",
     "cta": "Generate onboarding tour",
     "generating": "Generating…"
   },
   "loadError": {
-    "title": "Couldn’t load the onboarding tour"
+    "title": "Couldn’t load the onboarding tour",
+    "retry": "Retry"
+  },
+  "notCloned": "This repository is not cloned yet. Sync it to generate a tour.",
+  "resync": "Resync",
+  "indexNotReady": "The repository index is not ready yet. The tour will be available once indexing finishes.",
+  "stale": "This tour was generated from an older snapshot of the repository.",
+  "degraded": "Degraded: {reason}",
+  "unavailable": {
+    "index_partial": "Not available: the repository index is only partial.",
+    "index_degraded": "Not available: the repository index is degraded.",
+    "index_failed": "Not available: indexing the repository failed.",
+    "index_no_data": "Not available: the index has no data for this section.",
+    "index_repo_too_large": "Not available: the repository is too large to index fully.",
+    "flag_off": "Not available: this feature is turned off.",
+    "no_run_facts": "Not available: no run commands were found in the repository.",
+    "llm_failed": "Not available: the model could not produce this section.",
+    "ungrounded": "Not available: the generated text could not be verified against the repository."
+  },
+  "error": {
+    "llm_schema": "The model returned an unusable answer. Try again.",
+    "llm_timeout": "The model took too long to respond. Try again.",
+    "llm_error": "The model request failed. Try again.",
+    "no_llm_key": "No LLM key is configured. Add one in Settings.",
+    "input_too_large": "The repository is too large to summarise.",
+    "no_facts": "Not enough information was found in the repository.",
+    "interrupted": "Generation was interrupted. Try again.",
+    "enqueue_failed": "Couldn’t start generation. Try again.",
+    "internal_error": "Something went wrong. Try again."
+  },
+  "coverage": {
+    "prefix": "Coverage:",
+    "indexCapped": "The index was capped, so some files are missing.",
+    "indexUnknown": "The index state is unknown.",
+    "pageRankOnly": "Files were ranked by import graph only.",
+    "newerCheckout": "The checkout is newer than the index.",
+    "ecosystem": "Only part of the project’s ecosystem was recognised.",
+    "llmFailed": "The model failed; the tour uses repository facts only.",
+    "snapshotChanged": "The repository changed since this tour was generated."
   }
 }

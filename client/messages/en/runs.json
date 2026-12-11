@@ -34,7 +34,8 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "skippedDoc": "{path} — skipped ({reason})"
     },
     "stat": {
       "duration": "DURATION",
@@ -47,19 +48,28 @@
       "skills": "Skills (dynamic)",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project Context — Attached Specs",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "intent": "Derived intent (untrusted, dynamic)",
       "user": "User / diff (dynamic)",
       "copy": "Copy",
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",
-      "noMatches": "No matches for “{q}”."
+      "noMatches": "No matches for “{q}”.",
+      "untrusted": "untrusted",
+      "specsModalTitle": "Project Context — Attached Specs (untrusted)",
+      "searchBlock": "Search in this block…",
+      "specsNone": "No documents attached"
     },
     "tools": {
       "args": "args",
       "result": "result",
       "previewTruncated": "(preview truncated)"
+    },
+    "reason": {
+      "not_found": "not found",
+      "too_large": "too large",
+      "unreadable": "unreadable"
     }
   },
   "drawer": {
@@ -69,7 +79,7 @@
     "running": "running",
     "completed": "completed",
     "copyRawOutput": "Copy raw output",
-  "copied": "Copied!",
+    "copied": "Copied!",
     "tracePending": "Trace is written when the run completes — see the Live log tab.",
     "loadingTrace": "Loading trace…",
     "noTrace": "No trace available yet."

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Verification Runner: deterministic checks on a snapshot of the working tree (no LLM).
 
-  verify.py run --label L [--base HEAD|LABEL] [--packages server,client] [--checks typecheck,unit,...] [--no-reuse] [--run-dir D]
+  verify.py run --label L [--base HEAD|LABEL] [--packages server,client] [--checks typecheck,unit,locked,...] [--no-reuse] [--run-dir D]
+  `locked` (automatic when <run>/locked-tests.json exists): sha256 + sealed-manifest check of the locked acceptance tests, never reused.
 
 1. environment preflight: not OK => every check is BLOCKED_ENV, nothing runs, exit 3 (never PASS);
 2. snapshot (stable tree, see snapshot.py) and scope (affected packages from the change vs --base);
@@ -24,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import checks_core as core  # noqa: E402
+import lock_tests  # noqa: E402
 import snapshot  # noqa: E402
 
 
@@ -52,6 +54,13 @@ def _status(check: str, pkg: str | None, res: dict, root: Path) -> tuple[str, di
     return ("PASS" if res["exit"] == 0 else "FAIL"), info
 
 
+def locked_entry(run_dir: Path, root: Path = ROOT, approvals: Path | None = None) -> dict:
+    """Integrity check of the locked acceptance tests (sha256 + sealed manifest). Always recomputed, never reused; a missing manifest,
+    seal or file is a FAIL (this check exists only when a manifest exists or --checks locked is requested)."""
+    ok, lines = lock_tests.verify(run_dir, root, approvals) if approvals else lock_tests.verify(run_dir, root)
+    return {"check": "locked", "package": None, "status": "PASS" if ok else "FAIL", "reused": False, "reason": "; ".join(lines)[:400]}
+
+
 def run(a) -> int:
     root = ROOT
     run_dir = snapshot._run_dir(a.run_dir)
@@ -75,6 +84,8 @@ def run(a) -> int:
     for p in pkgs:
         for c in ("typecheck", "unit") + (("lint",) if p == "client" else ()) + (("integration",) if p == "server" else ()):
             plan.append((c, p))
+    if (run_dir / lock_tests.MANIFEST).exists() or (wanted and "locked" in wanted):
+        plan.insert(0, ("locked", None))
     if wanted:
         plan = [(c, p) for c, p in plan if c in wanted]
     result.update(state_id=snap["state_id"], tree=snap["tree"], base=a.base, packages=pkgs,
@@ -87,6 +98,9 @@ def run(a) -> int:
     index = json.loads(index_path.read_text()) if index_path.exists() and not a.no_reuse and not uncertain else {}
     env = core.subprocess_env(pre)
     for check, pkg in plan:
+        if check == "locked":
+            result["checks"].append(locked_entry(run_dir, root))
+            continue
         entry = {"check": check, "package": pkg}
         cmd = core.command(check, pkg, root)
         if not cmd:

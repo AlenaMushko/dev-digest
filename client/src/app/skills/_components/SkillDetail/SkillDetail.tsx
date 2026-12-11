@@ -16,6 +16,7 @@ import { ConfigTab } from "./_components/ConfigTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { StatsTab } from "./_components/StatsTab";
 import { VersionsTab } from "./_components/VersionsTab";
+import { SkillContextTab } from "./_components/ContextTab";
 import { TAB_DEFS } from "./constants";
 import { s } from "./styles";
 
@@ -82,6 +83,8 @@ function TabBody({ tab, skill }: { tab: SkillTab; skill: Skill }) {
       return <StatsTab skill={skill} />;
     case "versions":
       return <VersionsTab skill={skill} />;
+    case "context":
+      return <SkillContextTab skillId={skill.id} />;
     case "config":
       // key: a new version (save with a body change, restore) or another skill
       // remounts the form so it starts from the saved values — no sync effect.

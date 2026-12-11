@@ -17,8 +17,25 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "agent"))
 from common import (SKILL_DIR, Diff, branch_slug, collect_diff, glob_match, load_json,  # noqa: E402
                     package_of, repo_root, sha256, state_dir, write_json)
+
+
+ARCH_SOURCES = {"onion-architecture", "frontend-architecture"}  # the checklists architecture-reviewer already applies
+
+
+def drop_covered(sources: list[str], path: str, covered: set[str]) -> list[str]:
+    """Sources still to review for a file: the architecture ones are dropped when architecture-reviewer already passed this exact file/state."""
+    return sources if path not in covered else [s for s in sources if s not in ARCH_SOURCES]
+
+
+def arch_coverage(root: Path) -> tuple[set[str], dict | None]:
+    try:
+        import evidence
+        return evidence.arch_covered_files(root)
+    except Exception:  # noqa: BLE001  (an optimisation only: any failure means "review everything")
+        return set(), None
 
 
 def to_ranges(lines: list[int]) -> list[list[int]]:
@@ -82,6 +99,8 @@ def build_plan(root: Path, diff: Diff, mode: str, use_cache: bool) -> dict:
     routing = load_routing()
     idx = source_index(routing)
     cache_dir = state_dir(root) / "cache"
+    covered, arch_marker = arch_coverage(root)
+    skipped_arch: list[str] = []
     source_hash: dict[str, str] = {}
 
     def hash_source(name: str) -> str:
@@ -102,6 +121,12 @@ def build_plan(root: Path, diff: Diff, mode: str, use_cache: bool) -> dict:
         if not sources:
             unrouted.append(cf.path)
             continue
+        kept = drop_covered(sources, cf.path, covered)
+        if len(kept) != len(sources):
+            skipped_arch.append(cf.path)
+        if not kept:
+            continue
+        sources = kept
         by_group: dict[str, list[str]] = {}
         for s in sources:
             if s in idx:
@@ -146,6 +171,8 @@ def build_plan(root: Path, diff: Diff, mode: str, use_cache: bool) -> dict:
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "packages": packages, "changed_lines": diff.changed_line_count,
         "files": files_out, "groups": groups, "unrouted_files": unrouted, "warnings": warnings,
+        "reused_arch_verdict": ({"state_id": arch_marker["state_id"], "verdict": arch_marker["verdict"], "files_skipped": sorted(skipped_arch)}
+                                if arch_marker and skipped_arch else None),
     }
 
 
@@ -174,6 +201,9 @@ def main() -> None:
               f"sources: {', '.join(g['sources'])}")
     if plan["unrouted_files"]:
         print(f"  not reviewed by any skill: {len(plan['unrouted_files'])} file(s)")
+    if plan.get("reused_arch_verdict"):
+        r = plan["reused_arch_verdict"]
+        print(f"  reused architecture-reviewer {r['verdict']} (state {r['state_id']}): onion / frontend-architecture skipped for {len(r['files_skipped'])} file(s)")
     for w in plan["warnings"]:
         print(f"  WARNING ({w['kind']}): {w['message']}")
     print(f"FINDINGS_DIR {findings_dir}")

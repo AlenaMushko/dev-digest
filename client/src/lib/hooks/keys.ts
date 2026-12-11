@@ -17,7 +17,12 @@ export const queryKeys = {
   repos: () => ["repos"] as const,
   pulls: (repoId: Id) => ["pulls", repoId] as const,
   pull: (prId: Id) => ["pull", prId] as const,
+  onboarding: (repoId: Id) => ["onboarding", repoId] as const,
   context: (repoId: Id) => ["context", repoId] as const,
+  contextDoc: (repoId: Id, path: Id) => ["context-doc", repoId, path] as const,
+  /** Prefix: every "Used by" count (any repo, any path). */
+  contextUsageAll: () => ["context-usage"] as const,
+  contextUsage: (repoId: Id, path: Id) => ["context-usage", repoId, path] as const,
   repoIntelState: (repoId: Id) => ["repo-intel-state", repoId] as const,
   /** Prefix of every blast-radius query of a repo (for invalidation). */
   blastByRepo: (repoId: Id) => ["blast-radius", repoId] as const,
@@ -26,9 +31,15 @@ export const queryKeys = {
   agents: () => ["agents"] as const,
   agent: (agentId: Id) => ["agent", agentId] as const,
   agentSkills: (agentId: Id) => ["agent-skills", agentId] as const,
+  /** Prefix: every agent's attached project context (a skill change affects all). */
+  agentContextAll: () => ["agent-context"] as const,
+  agentContext: (agentId: Id, repoId: Id) => ["agent-context", agentId, repoId] as const,
 
   skills: () => ["skills"] as const,
   skill: (skillId: Id) => ["skill", skillId] as const,
+  /** Prefix: every skill's attached project context. */
+  skillContextAll: () => ["skill-context"] as const,
+  skillContext: (skillId: Id, repoId: Id) => ["skill-context", skillId, repoId] as const,
   skillUsage: (skillId: Id) => ["skill-usage", skillId] as const,
   skillStats: (skillId: Id) => ["skill-stats", skillId] as const,
   skillVersions: (skillId: Id) => ["skill-versions", skillId] as const,

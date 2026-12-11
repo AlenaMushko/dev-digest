@@ -9,5 +9,7 @@
   "settings": "Settings",
   "skills": "Skills",
   "skill": "Skill",
-  "conventions": "Conventions"
+  "conventions": "Conventions",
+  "context": "Project Context",
+  "onboardingTour": "Onboarding Tour"
 }

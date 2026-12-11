@@ -31,7 +31,7 @@ function highlightLine(line: string, q: string): React.ReactNode {
   return parts;
 }
 
-export function PromptModalBody({ text }: { text: string }) {
+export function PromptModalBody({ text, placeholder }: { text: string; placeholder?: string }) {
   const t = useTranslations("runs");
   const [q, setQ] = React.useState("");
   const lines = React.useMemo(() => (text || "—").split("\n"), [text]);
@@ -43,7 +43,7 @@ export function PromptModalBody({ text }: { text: string }) {
         <TextInput
           value={q}
           onChange={setQ}
-          placeholder={t("trace.prompt.search")}
+          placeholder={placeholder ?? t("trace.prompt.search")}
           suffix={
             ql ? (
               <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>

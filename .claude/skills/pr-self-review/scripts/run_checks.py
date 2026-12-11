@@ -28,6 +28,16 @@ from common import (branch_slug, current_branch, is_test_file, load_json, repo_r
 # Shared check core: command definitions + the preflight-resolved toolchain (also used by scripts/agent/verify.py).
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "agent"))
 import checks_core as core  # noqa: E402
+try:  # reuse of verify.py results for the SAME state; this gate must keep working when the helper cannot be imported
+    import evidence  # noqa: E402
+except Exception:  # noqa: BLE001
+    evidence = None
+
+REUSED: list[str] = []
+
+
+def reusable(root: Path, check: str, pkg: str) -> dict | None:
+    return evidence.reusable_check(root, check, pkg) if evidence else None
 
 _ENV: dict | None = None
 
@@ -148,12 +158,24 @@ def run_tsc(root: Path, pkg: str, changed: set[str]) -> list[dict]:
     if not cmd:
         return [finding("typecheck", "skipped", None, None, "SUGGESTION",
                         f"{pkg}: node_modules missing, typecheck not run", f"Install deps in {pkg}/.")]
-    try:
-        res = subprocess.run(cmd[0], cwd=cmd[1], capture_output=True, text=True, timeout=600, env=_env())
-    except subprocess.TimeoutExpired:
-        return [finding("typecheck", "timeout", None, None, "WARNING", f"{pkg}: tsc timed out", "Run it manually.")]
-    if res.returncode == 0:
+    hit = reusable(root, "typecheck", pkg)
+    if hit and hit["status"] == "PASS":
+        REUSED.append(f"typecheck:{pkg}")
         return []
+    if hit:  # FAIL on this very state: parse the stored log instead of running tsc again
+        try:
+            stored = Path(hit["log"]).read_text(encoding="utf-8", errors="replace")
+            REUSED.append(f"typecheck:{pkg}")
+            res = subprocess.CompletedProcess(cmd[0], 1, stored, "")
+        except (OSError, KeyError):
+            hit = None
+    if not hit:
+        try:
+            res = subprocess.run(cmd[0], cwd=cmd[1], capture_output=True, text=True, timeout=600, env=_env())
+        except subprocess.TimeoutExpired:
+            return [finding("typecheck", "timeout", None, None, "WARNING", f"{pkg}: tsc timed out", "Run it manually.")]
+        if res.returncode == 0:
+            return []
     out, other = [], 0
     for line in res.stdout.splitlines():
         m = TS_ERROR_RX.match(line.strip())
@@ -177,6 +199,10 @@ def run_eslint(root: Path, files: list[str], added: dict[str, dict[int, str]]) -
     pkg_dir = root / "client"
     eslint = pkg_dir / "node_modules" / ".bin" / "eslint"
     if not eslint.exists() or not files or not (pkg_dir / "eslint.config.mjs").exists():
+        return []
+    hit = reusable(root, "lint", "client")
+    if hit and hit["status"] == "PASS":  # the runner linted all of client/ on this state: nothing to report on any line
+        REUSED.append("lint:client")
         return []
     rel = [f[len("client/"):] for f in files]
     try:
@@ -232,9 +258,10 @@ def main() -> None:
         ran += ["typecheck", "lint"]
 
     out = state_dir(root) / f"{slug}.checks.json"
-    write_json(out, {"diff_hash": plan["diff_hash"], "checks": ran, "findings": findings})
+    write_json(out, {"diff_hash": plan["diff_hash"], "checks": ran, "reused_runner_results": REUSED, "findings": findings})
     crit = sum(f["severity"] == "CRITICAL" for f in findings)
-    print(f"checks: {', '.join(ran)} · {len(findings)} finding(s), {crit} CRITICAL")
+    print(f"checks: {', '.join(ran)} · {len(findings)} finding(s), {crit} CRITICAL" +
+          (f" · reused runner results: {', '.join(REUSED)}" if REUSED else ""))
     for f in findings:
         loc = f"{f['file']}:{f['line']}" if f["file"] else "-"
         print(f"  {f['severity']:<10} {f['source']:<16} {loc}  {f['rule']}")

@@ -13,8 +13,9 @@ from pathlib import Path
 AGENTS = Path(__file__).resolve().parents[2] / ".claude" / "agents"
 KNOWN = {"name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills",
          "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"}
-WRITERS = {"planner", "architecture-reviewer", "plan-verifier"}  # scoped Write only (guard hook); never Bash/Edit
+WRITERS = {"architecture-reviewer", "plan-verifier"}  # scoped Write only (guard hook); never Bash/Edit
 RESEARCHER = "researcher"
+DOC_WRITERS = {"spec-creator", "implementation-planner"}  # Write/Edit/MultiEdit scoped to their one feature-dir file by the guard hook; never Bash/NotebookEdit
 NEVER_WRITERS = {"Bash", "Edit", "MultiEdit", "NotebookEdit"}
 NEVER_RESEARCHER = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 
@@ -58,6 +59,13 @@ def lint() -> list[str]:
                 problems.append(f"{f.name}: disallowedTools must list {sorted(missing)}")
             if "memory" in fm:
                 problems.append(f"{f.name}: 'memory' auto-enables Write/Edit; remove it")
+        if name in DOC_WRITERS:
+            bad = allow & {"Bash", "NotebookEdit", "Agent"}
+            if bad:
+                problems.append(f"{f.name}: {name} must not have tools {sorted(bad)}")
+            missing = {"Bash", "NotebookEdit", "Agent"} - deny
+            if missing:
+                problems.append(f"{f.name}: disallowedTools must list {sorted(missing)}")
         if name == RESEARCHER:
             bad = allow & NEVER_RESEARCHER
             if bad:

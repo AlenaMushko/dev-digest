@@ -38,6 +38,9 @@ import { GitRefDocReader } from '../adapters/git/ref-doc-reader.js';
 import { IntentService } from '../modules/intent/service.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import type { DocUrlFetcher, RepoDocReader } from '../modules/intent/ports.js';
+import { ProjectContextService } from '../modules/project-context/service.js';
+import { DrizzleProjectContextRepository } from '../modules/project-context/repository.js';
+import { FsDocumentSource } from '../adapters/docs/fs-document-source.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { rowsToSettings } from '../modules/settings/helpers.js';
 import { pickAvailableLLM, resolveFeatureModel } from '../modules/settings/feature-models.js';
@@ -96,6 +99,7 @@ export class Container {
   private _priceBook?: PriceBook;
   private _textFetcher?: RemoteTextFetcher;
   private _intentService?: IntentService;
+  private _projectContext?: ProjectContextService;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -153,6 +157,16 @@ export class Container {
       },
     });
     return this._intentService;
+  }
+
+  /** Project Context (F002): attached repository documents for agents / skills. */
+  get projectContext(): ProjectContextService {
+    this._projectContext ??= new ProjectContextService({
+      repo: new DrizzleProjectContextRepository(this.db),
+      tokens: this.tokenizer,
+      docs: new FsDocumentSource(),
+    });
+    return this._projectContext;
   }
 
   /** A skills repository bound to an open transaction (for a module's UnitOfWork). */

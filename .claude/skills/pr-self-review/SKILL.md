@@ -46,6 +46,14 @@ These are secrets, contract drift, i18n keys and touched-tests. In `full` mode
 it also runs typecheck and lint for the touched packages. They are cheap and
 exact. Run this step in parallel with step 4.
 
+### Reused evidence (automatic, fail safe)
+
+When a workflow run exists, steps 1-3 reuse what the central runner (`scripts/agent/verify.py`) already proved for the **same state**
+(tree + file bytes + toolchain + command): a stored typecheck / lint result is not recomputed, and files that `architecture-reviewer`
+passed on this exact state (`PASS` / `PASS_WITH_WARNINGS`, recorded with `scripts/agent/evidence.py record-arch`) skip the
+`onion-architecture` / `frontend-architecture` sources. Any doubt (other state, SKIPPED / BLOCKED result, a `BLOCK` verdict, no run) means
+the check or review runs as usual. The plan and the checks file list what was reused.
+
 ### 4. Skill review (parallel subagents)
 
 For every group that has `files` (not only `cached_files`), launch one

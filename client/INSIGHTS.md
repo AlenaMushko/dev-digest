@@ -196,6 +196,7 @@ actionable cold.
 **Insight:** `<Markdown>` from `@devdigest/ui` removes raw HTML blocks entirely (`<script>…</script>` disappears), so a "shown as text" acceptance check is not literally met — it is safe, but invisible.
 **Rule:** ALWAYS phrase XSS acceptance checks as "no element created" for `<Markdown>` — because escaping-as-text would need a change to the shared component.
 **Evidence:** `client/src/app/skills/_components/SkillDetail/_components/PreviewTab/PreviewTab.test.tsx`
+> **Update 2026-12-08:** Only block-level HTML disappears; inline raw HTML (e.g. `<script>x</script>` in a paragraph) renders as literal text. F002's Project Context page therefore strips tags first with `stripRawHtml` (`ProjectContextView/helpers.ts`), which also removes `<div>`-like text inside code fences; fixing it once inside the shared Markdown would be cleaner.
 
 ### 2026-11-26 — vendor/ui Modal closes only through onClose (backdrop + X), never on Esc
 **Insight:** `Modal` in `@devdigest/ui` wires `onClose` to the backdrop click AND renders the X only when `onClose` is set; it has no Escape handler. Omitting `onClose` therefore makes a dialog closable only by its own footer buttons.
@@ -216,6 +217,11 @@ actionable cold.
 **Insight:** `<SeverityBadge compact />` renders the icon only; `FindingCard` uses it compact, so a row badge that must read "⚠ warning" needs the non-compact variant.
 **Rule:** ALWAYS use the non-compact `SeverityBadge` where the severity word must be visible (diff row badges) — because compact is icon-only and tests asserting the word fail.
 **Evidence:** `FindingCard/FindingCard.tsx` → `<SeverityBadge … compact />` | test `DiffTab.test.tsx` severity-word assertion
+
+### 2026-12-09 — jsdom drops `!important` from `style.setProperty`; test via the style attribute
+**Insight:** `el.style.setProperty('stroke', v, 'important')` is lost when jsdom serialises the style attribute, so a test reading `getAttribute('style')` for `!important` fails; Mermaid's injected CSS also needs `!important` to lose to an inline stroke.
+**Rule:** ALWAYS set an inline `!important` through `setAttribute('style', …)` when a test asserts it, and verify real Mermaid node ids (`flowchart-n<i>-…`) by hand on a rendered page — because jsdom cannot prove either.
+**Evidence:** `client/src/components/mermaid-diagram/helpers.ts` → `applyNodeStroke`; `ArchitectureSection.components.test.tsx` "AC-24"
 
 ## Recurring Errors & Fixes
 

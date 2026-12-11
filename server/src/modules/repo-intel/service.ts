@@ -28,6 +28,7 @@ import {
 } from '../../adapters/astgrep/index.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { extname } from 'node:path';
+import { toIndexCoverage } from './coverage.js';
 import { RepoIntelRepository, type BlastSnapshot, type FullSymbolRow } from './repository.js';
 import type {
   BlastCallerRow,
@@ -36,8 +37,10 @@ import type {
   BlastResult,
   DegradedReason,
   FileRankRow,
+  IndexCoverage,
   IndexResult,
   IndexState,
+  OnboardingSnapshot,
   RefRow,
   RepoIntel,
   RepoMapResult,
@@ -636,6 +639,31 @@ export class RepoIntelService implements RepoIntel {
       paths.push(chain);
     }
     return paths;
+  }
+
+  // --- Onboarding tour ----------------------------------------------------
+  /** Coverage from `repo_index_state.stats`; no git / GitHub call (EC-16). */
+  async getIndexCoverage(repoId: string): Promise<IndexCoverage> {
+    if (!this.container.config.repoIntelEnabled) return toIndexCoverage(null);
+    return toIndexCoverage(await this.repo.getIndexStats(repoId));
+  }
+
+  async getOnboardingSnapshot(repoId: string): Promise<OnboardingSnapshot> {
+    if (!this.container.config.repoIntelEnabled) {
+      return {
+        flagOn: false,
+        indexStatus: 'none',
+        indexReason: 'flag_off',
+        indexSha: null,
+        filesIndexed: 0,
+        coverage: toIndexCoverage(null),
+        files: [],
+        edges: [],
+        facts: [],
+      };
+    }
+    const snap = await this.repo.readOnboardingSnapshot(repoId);
+    return { ...snap, files: snap.files.filter((f) => !isJunkPath(f.path)) };
   }
 }
 

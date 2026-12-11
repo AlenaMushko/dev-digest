@@ -16,6 +16,9 @@ export {
   assemblePrompt,
   wrapUntrusted,
   renderIntentBlock,
+  renderProjectDoc,
+  PROJECT_CONTEXT_FRAMING,
+  type ProjectDoc,
   type IntentPromptInput,
   type PromptParts,
   type AssembledPrompt,
@@ -105,3 +108,6 @@ export {
 // The single OpenAI-compatible structured provider (OpenRouter), shared by the
 // CI runner and the server's openrouter path. Owns session grouping + guards.
 export { OpenRouterProvider, type OpenRouterProviderOptions } from './llm/openrouter.js';
+
+// Text helpers: free text → lowercase dash-separated slug.
+export { slugify } from './slugify.js';

@@ -16,9 +16,12 @@ rules live in:
   `scripts/agent/run.py new`.
 - The task spec and acceptance criteria live in the plan file. You receive `plan#<section>` references, not copies.
   Read only the referenced sections.
-- Roles that may write artifacts (planner, architecture-reviewer, plan-verifier) write **only** to
+- Roles that may write artifacts (architecture-reviewer, plan-verifier) write **only** to
   `<run-dir>/artifacts/<your agent_type>/<your agent_id>/` (the exact path is given to you at start). Never to the
   repo, agent configs, the approved plan/spec, or another agent's artifacts. Researcher does not write files.
+- Document writers write one file each, inside the feature directory bound to the run (`run.py new --feature-dir`):
+  spec-creator `<dir>/spec.md`, implementation-planner `<dir>/plan.md`. Approved documents are immutable
+  (`scripts/agent/specs.py approve|verify`); the hook enforces it, not the prompt.
 - Artifacts from earlier runs are stale: only use artifacts under the current run ID.
 
 ## 2. Environment
@@ -79,3 +82,18 @@ related modules when your change crosses a boundary. Report candidate insights i
 
 No commits or pushes. No secrets in code, logs or artifacts. Do not touch `server/clones/**`. Subagents never write
 `INSIGHTS.md`. No automatic agent restarts: a failed or partial run is reported, the main session decides.
+
+## 8. Gates (one table; a gate that cannot run is never PASS)
+
+| Gate | When | Mechanism | Fails closed on |
+|---|---|---|---|
+| G0 Spec approved | before planning | `specs.py approve` (user) / `verify` | no record, sha256 mismatch |
+| G1 Plan lint | after the plan is written | `plan_lint.py` | AC without task/test, bad ownership, unsupported `cmd` |
+| G2 Plan approved | before any code | `specs.py approve PLAN` (user); `Arch plan review: required` → `architecture-reviewer` mode `plan` | spec changed after approval |
+| G3 RED | after Wave 0 stubs + acceptance tests | `red_check.py`, then `lock_tests.py lock` | wrong reason / green / untagged |
+| G4 Per task | implementer finishes | targeted typecheck + own tests only | any failure |
+| G5 Per wave | after a wave | `snapshot.py` → `verify.py` (incl. `locked`) → `acceptance.py`; `architecture-reviewer` | stale state, SKIPPED/BLOCKED |
+| G6 Final | before PR | `plan-verifier` once + broad regression via runner; reuse results of the same state id (`evidence.py`) | missing evidence, BLOCK verdict |
+| G7 Pre-push | before push/PR | `pr-self-review` (reuses G5/G6 evidence) | one CRITICAL |
+
+Rules: at most **2** fix/re-review rounds per gate, then stop and report to the user. A conflict between a locked test and the SPEC, or a wrong locked test, is never resolved by an agent: `NEEDS_CONTEXT`, the user decides (`lock_tests.py --relock --by-user`). Evidence is reused only for the same state id and command; BLOCK verdicts are never reused.

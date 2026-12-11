@@ -1,13 +1,13 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type { Provider, ProjectContextSnapshot, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import { reviewPullRequest, countBlockers, type ProjectDoc } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
 import { skillPromptBlocks, skillsLogLine, taskLine } from './helpers.js';
-import type { PromptSkillsSource, PrIntentProvider } from './ports.js';
+import type { PromptSkillsSource, PrIntentProvider, ProjectContextSource } from './ports.js';
 import { loadDiff } from './diff-loader.js';
 import { makePromptLogHook } from './prompt-log.js';
 
@@ -49,6 +49,7 @@ export class ReviewRunExecutor {
     private agents: Container['agentsRepo'],
     private skills: PromptSkillsSource,
     private intent?: PrIntentProvider,
+    private projectContext?: ProjectContextSource,
   ) {}
 
   /**
@@ -178,6 +179,9 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
+    // Kept outside `try` so a failed/cancelled run still persists it (EC-18).
+    let projectSnapshot: ProjectContextSnapshot | undefined;
+
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
       // key is missing — caught below and persisted as a failed run.)
@@ -215,6 +219,23 @@ export class ReviewRunExecutor {
       runLog.info(skillsLogLine(promptSkills));
       const skills = skillPromptBlocks(promptSkills);
 
+      // F002 — project context documents. The port owns resolution; the log
+      // lines carry paths/reasons/counts only, never document text.
+      let projectDocs: ProjectDoc[] = [];
+      if (this.projectContext) {
+        const resolved = await this.projectContext.resolveForRun({
+          workspaceId,
+          agentId: agent.id,
+          repo: { id: repo.id, clonePath: repo.clonePath ?? null },
+        });
+        projectSnapshot = resolved.snapshot;
+        projectDocs = resolved.docs;
+        for (const d of resolved.snapshot.documents) {
+          if (d.status === 'skipped') runLog.info(`Project context: skipped ${d.path} (${d.reason})`);
+        }
+        runLog.info(`Project context: ${projectDocs.length} document(s) included`);
+      }
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -234,6 +255,7 @@ export class ReviewRunExecutor {
         ...(repoMap ? { repoMap } : {}),
         // M2 — skills, same omit-when-empty contract (no skills → today's prompt).
         ...(skills.length > 0 ? { skills } : {}),
+        ...(projectDocs.length > 0 ? { projectDocs } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -323,7 +345,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: projectDocs.map((d) => d.path),
+        project_context: projectSnapshot ?? null,
         intent: intent?.trace ?? null,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
@@ -354,7 +377,7 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, projectSnapshot))
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
@@ -459,6 +482,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     grounding: string,
     durationMs = 0,
+    projectContext?: ProjectContextSnapshot,
   ): RunTrace {
     return {
       config: {
@@ -474,7 +498,10 @@ export class ReviewRunExecutor {
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      specs_read: projectContext
+        ? projectContext.documents.filter((d) => d.status === 'included').map((d) => d.path)
+        : [],
+      ...(projectContext ? { project_context: projectContext } : {}),
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

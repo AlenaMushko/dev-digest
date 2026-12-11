@@ -17,7 +17,14 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
-import type { DegradedReason, FileRankRow, IndexState, IndexStatus } from './types.js';
+import type {
+  DegradedReason,
+  FileRankRow,
+  IndexState,
+  IndexStatus,
+  OnboardingSnapshot,
+} from './types.js';
+import { toIndexCoverage } from './coverage.js';
 
 /** Chunk size for batched inserts — same value blast already uses. */
 const INSERT_CHUNK_SIZE = 500;
@@ -660,4 +667,95 @@ export class RepoIntelRepository {
       await this.db.insert(t.fileFacts).values(values.slice(i, i + INSERT_CHUNK_SIZE));
     }
   }
+
+  /** Raw `repo_index_state.stats` for a repo, `null` when there is no row. */
+  async getIndexStats(repoId: string): Promise<Record<string, unknown> | null> {
+    const [row] = await this.db
+      .select({ stats: t.repoIndexState.stats })
+      .from(t.repoIndexState)
+      .where(eq(t.repoIndexState.repoId, repoId));
+    if (!row) return null;
+    return (row.stats ?? {}) as Record<string, unknown>;
+  }
+
+  /**
+   * State + ranked files + edges + endpoint facts in ONE read-only REPEATABLE
+   * READ transaction, state row FIRST. Rows are read only when status is
+   * `full`. Known window: a reindex writes rows non-atomically, so a snapshot
+   * taken while one is in progress can pair a `full` state with mid-rewrite
+   * rows; the snapshot isolation guarantees only that state and rows agree
+   * with each other as of one instant. `flagOn` is set by the service.
+   */
+  async readOnboardingSnapshot(repoId: string): Promise<OnboardingSnapshot> {
+    return this.db.transaction(
+      async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(t.repoIndexState)
+          .where(eq(t.repoIndexState.repoId, repoId));
+        const stats = (row?.stats ?? null) as Record<string, unknown> | null;
+        const coverage = toIndexCoverage(stats);
+        if (!row) {
+          return {
+            flagOn: true,
+            indexStatus: 'none',
+            indexReason: 'no_data',
+            indexSha: null,
+            filesIndexed: 0,
+            coverage,
+            files: [],
+            edges: [],
+            facts: [],
+          } satisfies OnboardingSnapshot;
+        }
+        const status = row.status as IndexStatus;
+        const base = {
+          flagOn: true,
+          indexStatus: status,
+          indexReason: reasonFor(status, stats),
+          indexSha: row.lastIndexedSha ? row.lastIndexedSha : null,
+          filesIndexed: row.filesIndexed,
+          coverage,
+        };
+        if (status !== 'full') return { ...base, files: [], edges: [], facts: [] };
+
+        const files = await tx
+          .select({
+            path: t.fileRank.filePath,
+            pagerank: t.fileRank.pagerank,
+            hotness: t.fileRank.hotness,
+          })
+          .from(t.fileRank)
+          .where(eq(t.fileRank.repoId, repoId));
+        const edgeRows = await tx
+          .select({ from: t.fileEdges.fromFile, to: t.fileEdges.toFile })
+          .from(t.fileEdges)
+          .where(eq(t.fileEdges.repoId, repoId));
+        const factRows = await tx
+          .select({
+            path: t.fileFacts.filePath,
+            endpoints: t.fileFacts.endpoints,
+            crons: t.fileFacts.crons,
+          })
+          .from(t.fileFacts)
+          .where(eq(t.fileFacts.repoId, repoId));
+        const facts = factRows
+          .map((r) => ({
+            path: r.path,
+            endpoints: (r.endpoints as string[]) ?? [],
+            crons: (r.crons as string[]) ?? [],
+          }))
+          .filter((r) => r.endpoints.length > 0 || r.crons.length > 0);
+        return { ...base, files, edges: edgeRows, facts };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  }
+}
+
+function reasonFor(status: IndexStatus, stats: Record<string, unknown> | null): DegradedReason | null {
+  if (status === 'full') return null;
+  if (status === 'partial') return 'index_partial';
+  const dr = stats?.degradedReason;
+  return typeof dr === 'string' ? (dr as DegradedReason) : 'index_failed';
 }
