@@ -114,6 +114,11 @@ actionable cold.
 **Rule:** ALWAYS cite parent requirements as `<parent-slug>/AC-n` in sub-feature spec and plan, and ALWAYS run `run.py new --feature <slug> --feature-dir <sub-dir>` before spawning spec-creator/implementation-planner — because fixing either after approval forces a spec re-approval.
 **Evidence:** `scripts/agent/plan_lint.py` `norm_ids`; `specs/onboarding-generator/system-diagram/spec.md` (18 citations rewritten, re-approved)
 
+### 2026-12-09 — Locked tests written without a GREEN dry-run can contain defects
+**Insight:** Of 8 client RED tests locked for pr-risk-brief, 3 had defects in the test itself (ambiguous `document.querySelector` across two files with equal patches; a "no nav text" helper contradicting a required Back button; `mockFetch` object route ignoring status). Implementers correctly refused to edit them, costing a relock round each.
+**Rule:** Before locking RED tests, have each assertion reviewed against a reference/fake implementation or scope queries to one container and use function-form `mockFetch` routes — because a relock needs `--by-user` and a `--relock` replaces the whole manifest (server seal was lost once).
+**Evidence:** commits 99be1db, 6b5399c (pr-risk-brief); `lock_tests.py lock --relock` replaced the manifest
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -157,6 +162,11 @@ actionable cold.
 **Insight:** only `AC-n` counts as a tag (an EC test must be named `EC-n (AC-m) …`); `--allow-green` needs the full test names; RTL `getBy*`/`findBy*` failures classify as `wrong_reason` (only AssertionError or NOT_IMPLEMENTED are red); and in zsh `--files $VAR` is not word-split, so vitest finds no files.
 **Rule:** ALWAYS name EC tests with an AC tag, wrap presence checks in `waitFor(() => expect(queryBy…).not.toBeNull())`, and pass `--files` explicitly or from Python/bash arrays — because otherwise the RED check reports wrong_reason or INCOMPLETE.
 **Evidence:** `scripts/agent/red_check.py` → `classify()`, `TAG_RX`
+
+### 2026-12-09 — red_check.py: variadic --exclude swallows file args; no `timeout` on macOS
+**Insight:** `red_check.py` for the server lane failed with "No test files found" because a variadic `--exclude` consumed the file arguments, and it shells out to `timeout`, absent on macOS.
+**Rule:** Run vitest `--reporter=json` directly and classify with `red_check.classify`, or fix the arg order — because the script's failure looks like an empty RED set, not a CLI bug.
+**Evidence:** `scripts/agent/red_check.py` (pr-risk-brief RED-A, 2026-12-09)
 
 ## Recurring Errors & Fixes
 
