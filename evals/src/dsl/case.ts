@@ -13,6 +13,7 @@ import { DEFAULT_THRESHOLD } from "../config.js";
 import { skillTask, agentTask, workflowTask } from "../tasks.js";
 import { runClaude, type Result, type RunOptions } from "../runtime/run-claude.js";
 import { patternMatch } from "../scoring/pattern-match.js";
+import { failedChecks, type CodeCheck } from "../scoring/code-checks.js";
 import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
 import { logTrace, logVerdict } from "../logging/log.js";
 import { record } from "../records/record.js";
@@ -28,6 +29,8 @@ export interface QualityCase {
   practices?: string[];
   /** Substrings that must ALL appear before the judge runs (cheap-tier gate). */
   grounding?: string[];
+  /** Regex checks on the reply's code, in the same cheap-tier gate as `grounding`. */
+  checks?: CodeCheck[];
   /** Judge score gate (default 0.6). */
   threshold?: number;
   maxTurns?: number;
@@ -94,10 +97,18 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       // finally with whatever accumulated; the asserts happen strictly after. A failing config
       // (e.g. baseline: grounding gate fails, judge skipped) still leaves a record.
       let grounded: number | undefined;
+      let failed: string[] = [];
       let verdict: Verdict | undefined;
       try {
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
         if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
+        if (c.checks?.length) {
+          failed = failedChecks(result.text, c.checks);
+          const passed = (c.checks.length - failed.length) / c.checks.length;
+          // One gate score: the mean over all grounding substrings and regex checks, so any miss < 1.
+          const n = (c.grounding?.length ?? 0) + c.checks.length;
+          grounded = ((grounded ?? 0) * (c.grounding?.length ?? 0) + passed * c.checks.length) / n;
+        }
         if (c.practices?.length && (grounded === undefined || grounded === 1)) {
           verdict = await llmJudge(result.text, c.practices);
           logVerdict(c.name, verdict);
@@ -107,7 +118,7 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       }
 
       if (grounded !== undefined) {
-        expect(grounded, `missing concrete evidence; output:\n${result.text}`).toBe(1);
+        expect(grounded, `missing concrete evidence${failed.length ? ` (${failed.join("; ")})` : ""}; output:\n${result.text}`).toBe(1);
       }
       if (verdict) {
         expect(verdict.score, JSON.stringify(verdict.results)).toBeGreaterThanOrEqual(threshold);
