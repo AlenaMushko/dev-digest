@@ -3,7 +3,6 @@ export interface GitClient {
   listCommits(repoId: string): Promise<Commit[]>;
 }
 
-/** Pure formatter, already implemented. */
 export function formatSummary(commits: Commit[]): string {
   if (commits.length === 0) return "No commits";
   return `${commits.length} commits, latest by ${commits[0].author}`;

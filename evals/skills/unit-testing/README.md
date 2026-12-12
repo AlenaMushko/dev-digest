@@ -16,6 +16,7 @@ Files:
 | `token-expiry` | §4 | `now` passed as a fixed value, exact expiry boundary and 1 ms before |
 | `base-url` | §3 | env changes restored, `API_BASE_URL` set explicitly, no shared state |
 | `intent` | §6 | LLM only through a fake `LLMProvider`, malformed output and failure paths |
+| `stale-review.ts` | §2, §3, §4, §5 | fixed `setSystemTime`, `useRealTimers` in `afterEach`, unit not mocked, a comment above every `expect` |
 | `discount.impl.ts` + `discount.suite.txt` | §8 | a failing test that is right: fix the implementation, not the test (the implementation is defective on purpose) |
 | `repo-slug` | §1, §5 | pure client utility, called directly, nothing mocked |
 | `digest` | §5 | fake only the git port, run the real formatter |

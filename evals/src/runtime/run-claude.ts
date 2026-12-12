@@ -70,6 +70,10 @@ export async function runClaude(prompt: string, opts: RunOptions = {}): Promise<
     permissionMode: "dontAsk",
     systemPrompt,
     allowedTools,
+    // `allowedTools` only auto-approves; it does not remove tools. Read-only built-ins (Read,
+    // Glob, Grep, Artifact) still ran under "dontAsk" in content-only cases, so the model under
+    // test explored the repo and spent its turn budget. An empty `tools` list removes them all.
+    ...(allowedTools.length === 0 ? { tools: [] } : {}),
     disallowedTools: [...DISALLOWED_TOOLS],
     cwd: opts.cwd ?? REPO_ROOT,
     // Default: do NOT load on-disk config — isolates the injected artifact. workflowTask overrides.

@@ -114,7 +114,8 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
           logVerdict(c.name, verdict);
         }
       } finally {
-        record(c.name, { result, verdict, grounded, threshold });
+        // failed_checks keeps WHICH gate failed (missing code vs a broken requirement), not just the mean.
+        record(c.name, { result, verdict, grounded, threshold, extra: c.checks?.length ? { failed_checks: failed } : undefined });
       }
 
       if (grounded !== undefined) {

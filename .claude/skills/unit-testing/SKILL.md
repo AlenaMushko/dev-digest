@@ -12,12 +12,13 @@ Scope: plain unit tests. Not for `*.it.test.ts` (real Postgres). Not for React c
 - Test observable behaviour (return value, thrown error, emitted output, call at an I/O boundary), never internals: private functions, intermediate state. Assert call order only when ordering is an explicit behavioural, security or transactional requirement.
 - Derive expected values from the SPEC and acceptance criteria first for business behaviour; types, schemas and public contracts define structure but may not define business rules. Never derive them from reading the current implementation.
 - Never reproduce implementation logic to compute an expected value. Use literal, hand-checkable values.
-- Cover what the behaviour needs: happy path, negative path, edge cases, boundary values (0, 1, max, max+1, empty, null), and error handling. Typological, not exhaustive.
+- Cover what the behaviour needs: happy path, negative path, edge cases, boundary values (0, 1, max, max+1, empty, null; step a time boundary by the smallest unit the type holds, 1 ms for `Date`, because a coarser step cannot catch an off-by-one in units), and error handling. Typological, not exhaustive.
+- Error handling: test every error the contract defines, each in its own test. That means errors the code raises itself and what happens when a dependency (git, LLM, database) fails: the same error propagates, or it is wrapped (e.g. with `cause`), exactly as the spec says. Do not invent a propagation rule the spec does not state.
 
 ## 2. Names and comments
 
-- Name states behaviour and condition: `rejects a token that expired 1s ago`, not `test 3` or `works`. Include the AC id when the spec has one (`AC-3 ...`, no brackets).
-- Add a one-line comment above an assertion only when the business reason is not obvious from the name and values. No comment for self-evident checks.
+- Name states behaviour and condition: `rejects a token that expired 1 ms ago`, not `test 3` or `works`. Include the AC id when the spec has one (`AC-3 ...`, no brackets).
+- Put a one-line comment directly above every `expect(...)` stating the expected behaviour in words (`// a review exactly 7 days old is stale`), not a restatement of the code. Several `expect`s in one test each get their own comment.
 
 ## 3. Independence
 
@@ -44,8 +45,8 @@ Use literal UTC instants in expectations; never `Date.now()` / `new Date()` comp
 
 - Mock only I/O boundaries: network, filesystem, git, database, LLM, clock (when §4 applies).
 - Never mock the unit under test or pure collaborators (domain functions, mappers, formatters, client utils): run them for real.
-- Prefer port fakes (`server/src/adapters/mocks.ts`: `MockGitClient`, ...) over `vi.mock` of internal modules.
-- Assert a boundary call only when that call is the behaviour ("posts exactly one comment").
+- Fake a port with a small object that implements its interface, written in the test; in `server/` reuse the existing port fakes (`MockGitClient`, ...) when they are already imported. Never `vi.mock` an internal module.
+- Assert a boundary call only when that call is the behaviour ("posts exactly one comment", "does not call the LLM for an empty diff").
 
 ## 6. LLM
 
@@ -58,4 +59,4 @@ No `toMatchSnapshot()` / `toMatchInlineSnapshot()` on dynamic output (timestamps
 ## 8. Integrity and test-first
 
 - Never weaken an assertion, `.skip` / `.only`, delete a test, or change an expected value to get green. A failing test means a bug in the code, or a wrong expectation to fix against the spec, not to bend towards the output.
-- Test-first (RED): run the new tests before implementing and confirm each fails for the expected reason (assertion mismatch or not-implemented stub), not an import, syntax or setup error. If a new test passes before implementation, investigate whether the behaviour already exists or the test fails to detect the missing behaviour.
+- A test written before the code must fail for the expected reason (assertion or not-implemented stub), not an import or setup error; a new test that passes at once may not detect the behaviour.
