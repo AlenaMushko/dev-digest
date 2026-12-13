@@ -585,6 +585,9 @@ d('onboarding generation (integration)', () => {
     expect(row?.error).toBe(code);
     const text = JSON.stringify(state) + JSON.stringify(row);
     expect(text).not.toMatch(/boom|secret-path|\bat\s.+\(.+:\d+:\d+\)/);
+    // The onboarding row turns terminal inside the job handler; JobRunner writes
+    // attempts/status only after the handler returns, so wait for the job row.
+    await until(async () => (await jobsOf())[0]?.status === 'done');
     const jobs = await jobsOf();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]!.attempts).toBe(1);
