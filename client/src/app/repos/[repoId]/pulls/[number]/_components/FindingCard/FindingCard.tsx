@@ -31,9 +31,8 @@ export function FindingCard({
   pending,
   repoFullName,
   headSha,
-  // T2 type stub (eval pipeline AC-8); behaviour lands in T11.
-  agentId: _agentId,
-  onTurnIntoCase: _onTurnIntoCase,
+  agentId,
+  onTurnIntoCase,
 }: {
   f: FindingRecord;
   focused?: boolean;
@@ -56,6 +55,8 @@ export function FindingCard({
       : undefined;
   const accepted = !!f.accepted_at;
   const dismissed = !!f.dismissed_at;
+  // AC-8: only a decided finding of a review that has an agent can become an eval case.
+  const canTurnIntoCase = (accepted || dismissed) && !!agentId;
   const muted = accepted || dismissed;
 
   return (
@@ -116,6 +117,23 @@ export function FindingCard({
             >
               {t("finding.dismiss")}
             </Button>
+            {onTurnIntoCase && (
+              <>
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  icon="FlaskConical"
+                  disabled={!canTurnIntoCase}
+                  aria-describedby={`turn-into-case-hint-${f.id}`}
+                  onClick={onTurnIntoCase}
+                >
+                  {t("finding.turnIntoCase")}
+                </Button>
+                <span id={`turn-into-case-hint-${f.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+                  {canTurnIntoCase ? t("finding.turnIntoCaseHintOk") : agentId ? t("finding.turnIntoCaseHintDecision") : t("finding.turnIntoCaseHintNoAgent")}
+                </span>
+              </>
+            )}
           </div>
         </div>
       )}

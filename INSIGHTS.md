@@ -125,6 +125,11 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-13 — Two sessions editing one worktree silently fix the same findings twice
+**Insight:** A side session (CI investigation) also implemented review fixes in the same checkout; edits to shared files failed mid-patch and duplicated tests appeared.
+**Rule:** ALWAYS check `git status`/file mtimes before a multi-file patch and give each session a disjoint file set (or a worktree) — because overlapping fixes cost a reconciliation pass and duplicate tests.
+**Evidence:** `specs/eval-pipeline/implementation-review.md` §6
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph

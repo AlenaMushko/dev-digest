@@ -56,15 +56,24 @@ describe("AC-35 table columns and rows", () => {
 
   it("AC-35 renders agent version, config and dataset versions, model, pass n/m and cost per run", () => {
     table();
+    // runs may legitimately share a model and cost, so each value is asserted inside its own row
+    const rows = screen.queryAllByRole("row");
+    const row = (v: string) => rows.find((r) => within(r).queryByText(v) !== null);
     // v7 row
-    expect(screen.queryByText("v7")).not.toBeNull();
-    expect(screen.queryByText("c7c7c7c7")).not.toBeNull();
-    expect(screen.queryByText("d7d7d7d7")).not.toBeNull();
-    expect(screen.queryByText("gpt-4.1")).not.toBeNull();
-    expect(screen.queryByText(/17\s*\/\s*20/)).not.toBeNull();
-    expect(screen.queryByText(/\$0\.23/)).not.toBeNull();
-    // a second model
-    expect(screen.queryByText("gpt-4o")).not.toBeNull();
+    const v7 = row("v7");
+    expect(v7).toBeDefined();
+    expect(within(v7!).queryByText("c7c7c7c7")).not.toBeNull();
+    expect(within(v7!).queryByText("d7d7d7d7")).not.toBeNull();
+    expect(within(v7!).queryByText("gpt-4.1")).not.toBeNull();
+    expect(within(v7!).queryByText(/17\s*\/\s*20/)).not.toBeNull();
+    expect(within(v7!).queryByText(/\$0\.23/)).not.toBeNull();
+    // a second model, in the v6 row
+    expect(within(row("v6")!).queryByText("gpt-4o")).not.toBeNull();
+    // the v5 run shares model and cost with v7 and still shows them in its own row
+    const v5 = row("v5");
+    expect(v5).toBeDefined();
+    expect(within(v5!).queryByText("gpt-4.1")).not.toBeNull();
+    expect(within(v5!).queryByText(/\$0\.23/)).not.toBeNull();
   });
 
   it("AC-35 marks only the run with errored cases by a warning", () => {

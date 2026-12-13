@@ -11,5 +11,7 @@
   "skill": "Skill",
   "conventions": "Conventions",
   "context": "Project Context",
-  "onboardingTour": "Onboarding Tour"
+  "onboardingTour": "Onboarding Tour",
+  "evalDashboard": "Eval Dashboard",
+  "evalAgent": "Eval Dashboard — agent"
 }

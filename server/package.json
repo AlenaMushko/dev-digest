@@ -12,7 +12,9 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "eval:sensitivity": "tsx scripts/eval-sensitivity.ts",
+    "verify:l06": "vitest run test/eval-scoring.test.ts test/eval-case-validation.test.ts test/eval-redaction.test.ts test/eval-contract.test.ts test/eval-draft.test.ts test/eval-run-executor.test.ts test/eval-dashboard-builders.test.ts test/eval-migration-guard.test.ts test/eval-seed.test.ts test/eval-verify-script.test.ts && bash ../scripts/check-contracts.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.33.1",

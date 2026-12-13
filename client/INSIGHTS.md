@@ -260,6 +260,11 @@ actionable cold.
 **Rule:** ALWAYS mock `ConventionSkillResult` in full: `{ skill, added, duplicates, conflicts: [] }` — because the contract fields are required and the hook trusts them.
 **Evidence:** `CreateSkillFromConventionsModal.test.tsx` "prefills from the draft…" | `client/src/lib/hooks/conventions.ts` → `useCreateSkillFromConventions()`
 
+### 2026-12-13 — Design the DOM around single-match `queryByText` before writing the component
+**Insight:** Acceptance tests call `queryByText`, which throws on several matches, so a heading repeated in a table, or a label that also appears in a button, fails them even though the UI is correct; the fix is to give every asserted string exactly one element (one "New eval case" button, header suffix "%" instead of repeating it per cell, `window.confirm` for delete).
+**Rule:** ALWAYS grep the locked test for each `queryByText`/`queryByRole` string and make sure the component renders it once (use `aria-label` for icon buttons) — because duplicates are found only at test time and the test cannot be changed.
+**Evidence:** `client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab/EvalsTab.tsx`; `client/src/components/eval/RecentRunsTable/RecentRunsTable.tsx`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (client: RunCostBadge in PR list, timeline, trace drawer, verdict banner): done, 68 tests green; see "Keep shared src/components free of their own i18n namespace"

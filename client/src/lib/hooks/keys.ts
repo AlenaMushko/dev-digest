@@ -65,4 +65,15 @@ export const queryKeys = {
   smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
+
+  /** Prefix of every agent's eval cases (invalidated when a run finishes). */
+  evalCasesAll: () => ["eval-cases"] as const,
+  evalCases: (agentId: Id) => ["eval-cases", agentId] as const,
+  evalCaseDraft: (findingId: Id) => ["eval-case-draft", findingId] as const,
+  evalRunsAll: () => ["eval-runs"] as const,
+  evalRuns: (agentId: Id, limit: Id, days: Id) => ["eval-runs", agentId, limit ?? null, days ?? null] as const,
+  evalRun: (runId: Id) => ["eval-run", runId] as const,
+  evalCompare: (a: Id, b: Id) => ["eval-compare", a, b] as const,
+  evalDashboardAll: () => ["eval-dashboard"] as const,
+  evalDashboard: (agentId?: Id) => ["eval-dashboard", agentId ?? null] as const,
 };

@@ -2,6 +2,7 @@ import type {
   EvalAgentConfig,
   EvalCase,
   EvalCaseInput,
+  EvalCaseListItem,
   EvalRunResult,
   EvalRunScope,
   EvalRunStatus,
@@ -10,6 +11,7 @@ import type {
   FindingCategory,
 } from '@devdigest/shared';
 import type { SnapshotCase } from './domain/hashes.js';
+import type { RunDetailRecord, RunSummaryRecord } from './domain/builders.js';
 
 /**
  * Ports the eval module depends on (onion): implemented by adapters in
@@ -68,6 +70,11 @@ export interface EvalCaseStore {
   insert(workspaceId: string, agentId: string, row: NewCaseRow): Promise<EvalCase>;
   update(workspaceId: string, caseId: string, row: NewCaseRow): Promise<EvalCase | null>;
   remove(workspaceId: string, caseId: string): Promise<boolean>;
+}
+
+/** Evals-tab list: cases with the result of the latest run that included each (AC-36). */
+export interface EvalCaseListing {
+  listWithLastResult(workspaceId: string, agentId: string): Promise<EvalCaseListItem[]>;
 }
 
 export interface NewRunRecord {
@@ -132,6 +139,21 @@ export interface LlmPort {
 
 export interface RunExecutor {
   run(runId: string): Promise<void>;
+}
+
+/** Read side for history / compare / dashboard (T8). Scalar summaries only except `getRunDetail` (AC-51). */
+export interface EvalReadModel {
+  /** Full run incl. snapshot config and per-case results; `null` for unknown / foreign ids. */
+  getRunDetail(workspaceId: string, runId: string): Promise<RunDetailRecord | null>;
+  /** `scope='all'` runs of one agent, newest first. */
+  listRuns(
+    workspaceId: string,
+    agentId: string,
+    opts: { limit: number; days?: number },
+  ): Promise<RunSummaryRecord[]>;
+  /** Number of cases per agent id (for the "(N)" on run buttons). */
+  caseCounts(workspaceId: string, agentIds: string[]): Promise<Map<string, number>>;
+  listAgents(workspaceId: string): Promise<{ id: string; name: string; model: string }[]>;
 }
 
 export type { EvalCaseInput };

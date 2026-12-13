@@ -9,7 +9,11 @@
     "replyToAuthor": "Reply to author",
     "replyPlaceholder": "Reply to the author about this finding…",
     "sendReply": "Send reply",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "turnIntoCase": "Turn into eval case",
+    "turnIntoCaseHintDecision": "Accept or dismiss this finding first to turn it into an eval case.",
+    "turnIntoCaseHintNoAgent": "This finding has no agent, so it cannot become an eval case.",
+    "turnIntoCaseHintOk": "Create an eval case from this decision"
   },
   "trifecta": {
     "lethal": "LETHAL TRIFECTA — ALL 3 PRESENT",

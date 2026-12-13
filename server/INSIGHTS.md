@@ -69,6 +69,11 @@ actionable cold.
 **Rule:** ALWAYS run `drizzle-kit generate` under a python `pty` that answers `\r`; pass `red_check` repo-relative paths and probe once to collect structural-green names for `--allow-green`; pass `.it` files explicitly — because the filter is a substring match, not a lane selector.
 **Evidence:** `scripts/agent/red_check.py` → `group()`, `run()`; `server/src/db/migrations/0018_simple_jack_power.sql`
 
+### 2026-12-13 — A new migration breaks locked migration-guard integration tests
+**Insight:** `eval-db.it.test.ts` (AC-49) builds a "before eval" journal by dropping only the first migration whose SQL mentions `eval_run_results`. Any later migration touching that table (e.g. an index `0019`) then runs without the table and fails both AC-49 cases. A parallel session also wrote files in the same working tree mid-task.
+**Rule:** NEVER add a migration that references `eval_run_results` without checking `pnpm exec vitest run eval-db.it` and the locked helper first — because the lock forbids editing it; and re-run `git status` before verifying when several sessions share one tree.
+**Evidence:** `server/test/eval-db.it.test.ts` → `folderBeforeEval()`; `server/src/db/migrations/0019_overrated_swordsman.sql`
+
 ## Codebase Patterns
 
 ### 2026-11-21 — [REVIEW NEEDED] Run cost is computed per LLM call but never persisted
@@ -332,6 +337,21 @@ actionable cold.
 **Rule:** ALWAYS size `LLM_MAX_TOKENS` for visible output plus reasoning (brief: 6000) and classify a truncated output (`finish_reason=length`) as `llm_schema`, never `llm_error` (EC-39) — because the cap is shared with hidden reasoning and a truncation is a response problem, not a provider outage.
 **Evidence:** `server/src/modules/brief/constants.ts` → `LLM_MAX_TOKENS`; `server/src/modules/brief/generate.ts` → `describeLlmFailure()`; test `brief-llm-failure.test.ts`
 > **Update 2026-12-10:** Same cause hit the Intent classifier: `reviewer-core/src/intent/classify.ts` → `classifyIntent()` had `maxTokens: 800` and failed with "OpenRouter structured output failed schema validation for IntentClassification" (HTTP 502 `intent_failed`); raising it to 6000 fixed it. ALWAYS check every `maxTokens` literal when a structured-output call fails with schema validation.
+
+### 2026-12-13 — A locked integration test may seed rows the contract would reject
+**Insight:** `eval-routes.it.test.ts` inserts malformed `findings` JSON into eval result rows; a strict Zod parse in the repository turned `GET /eval-runs/:id` into a 500, and the same defect shows when a locked fixture is internally inconsistent (client `RecentRunsTable.test.tsx` AC-35: two runs share model and cost, so `queryByText` finds several elements).
+**Rule:** ALWAYS read rows defensively in a repository (skip or default unparseable JSON) and, when a locked test fails only because its own fixture is ambiguous, stop and report it instead of editing the test — because the lock exists so tests are not bent to fit the implementation.
+**Evidence:** `server/src/modules/eval/repository.ts` → `parseFindings()` / `parseDropped()`; `client/src/components/eval/RecentRunsTable/RecentRunsTable.test.tsx` (fixture runs r5 and r7)
+
+### 2026-12-13 — p-queue tasks must catch their own errors; `push(queue.add())` + `onIdle()` leaks unhandled rejections
+**Insight:** An executor collected `queue.add(fn)` promises and awaited `queue.onIdle()` (not the promises). When one task's `saveResult` threw, the other promises rejected with nobody awaiting them, so Node raised `unhandledRejection` and the run lifecycle was not closed.
+**Rule:** ALWAYS wrap the body of each queued task in try/catch, keep the first error, skip remaining work, and rethrow after `await queue.onIdle()` — because `onIdle()` never surfaces task failures. Pin it with a test that has several concurrent cases and a `process.on('unhandledRejection')` listener.
+**Evidence:** `server/src/modules/eval/executor.ts` → `persistError`; `server/test/eval-executor-internal.test.ts`
+
+### 2026-12-13 — Validate untrusted line ranges as intervals, never by iterating them
+**Insight:** Case validation expanded hunk `newLines` and the case `end_line` into per-line sets, so `end_line: Number.MAX_SAFE_INTEGER` or a `+1,999999999` hunk header hung the process.
+**Rule:** ALWAYS test range membership with interval overlap (`s <= end && start <= e`) over merged intervals built from real diff lines — because a loop bound that comes from user input is a DoS.
+**Evidence:** `server/src/modules/eval/domain/case-validation.ts` → `hunkIntervals()`; `server/test/eval-validation-internal.test.ts`
 
 ## Session Notes
 
