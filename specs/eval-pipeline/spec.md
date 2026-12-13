@@ -2,7 +2,7 @@
 Spec ID: eval-pipeline
 Parent: none
 Created: 2026-12-13
-Status: draft
+Status: approved
 Supersedes: none
 
 ## Problem and user
@@ -277,8 +277,8 @@ Cross-module calls: eval service → agents repository (read agent + skills), re
 ## Open questions
 
 None open. Decisions taken with the user:
-1. **Files tab.** Stored and displayed only, explicitly labelled "not passed to the model" (AC-12). Feeding files to the engine would be a separate spec.
-2. **Cost.** No estimate and no complex budget handling; the case count is shown before a run starts (AC-36, AC-37).
-3. **Versioning.** Hash-based `dataset_version` and `config_version`, full hashes kept internally, 8-character prefixes shown (AC-17, AC-21).
-4. **Spec layout.** The repository layout `specs/<slug>/spec.md` is kept (`specs/README.md` rule 1); no flat `specs/eval-pipeline.md`.
-5. **Skill drift.** Solved by `config_hash`, which includes skill content; the agents module is not changed (AC-17, EC-20).
+- **Files tab.** Stored and displayed only, explicitly labelled "not passed to the model" (AC-12). Feeding files to the engine would be a separate spec.
+- **Cost.** No estimate and no complex budget handling; the case count is shown before a run starts (AC-36, AC-37).
+- **Versioning.** Hash-based `dataset_version` and `config_version`, full hashes kept internally, 8-character prefixes shown (AC-17, AC-21).
+- **Spec layout.** The repository layout `specs/<slug>/spec.md` is kept (`specs/README.md` rule 1); no flat `specs/eval-pipeline.md`.
+- **Skill drift.** Solved by `config_hash`, which includes skill content; the agents module is not changed (AC-17, EC-20).
