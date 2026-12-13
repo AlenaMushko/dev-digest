@@ -55,6 +55,11 @@ actionable cold.
 
 ## Recurring Errors & Fixes
 
+### 2026-12-13 — Wall-clock perf budget of 100 ms flaked on the GitHub runner
+**Insight:** The NFR-3 test in `slugify.test.ts` (1,000,000 chars < 100 ms) passed locally (~10 ms) but failed in CI at 128 ms. The code is linear; shared runners are 5–10× slower and noisy.
+**Rule:** ALWAYS give a wall-clock assertion at least 10× headroom over the local time and size it to catch complexity regressions (ReDoS, quadratic), not small slowdowns — because tight thresholds on shared CI runners flake.
+**Evidence:** `reviewer-core/test/slugify.test.ts` "NFR-3" (budget now 500 ms; spec.md and plan.md updated)
+
 ## Session Notes
 
 - 2026-12-02 — Smart Diff (M3) classifier `classifyFile` / `buildSmartDiff` in `src/smart-diff/` (pure, path-only, exported from `src/index.ts`, 162 unit tests green); see "Smart Diff rules are the homework table with restored globs; conflicts are pinned"
