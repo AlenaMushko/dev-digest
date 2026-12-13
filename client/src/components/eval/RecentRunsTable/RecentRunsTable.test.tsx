@@ -181,3 +181,24 @@ describe("AC-34 selecting two runs and comparing", () => {
     expect(screen.queryAllByText(/no (eval )?runs/i).length).toBeGreaterThan(0);
   });
 });
+
+describe("agent column and metric bars", () => {
+  it("shows the agent name per run only when the feed carries it", () => {
+    const named = RUNS.map((r, i) => ({ ...r, agent_name: i === 0 ? "Security Reviewer" : "Performance Reviewer" }));
+    renderWithIntl(<RecentRunsTable runs={named as never} />);
+    expect(screen.queryAllByRole("columnheader", { name: /agent/i })).toHaveLength(1);
+    const rows = screen.queryAllByRole("row");
+    expect(within(rows.find((r) => within(r).queryByText("v7") !== null)!).queryByText("Security Reviewer")).not.toBeNull();
+    expect(within(rows.find((r) => within(r).queryByText("v6") !== null)!).queryByText("Performance Reviewer")).not.toBeNull();
+    cleanup();
+    table();
+    expect(screen.queryAllByRole("columnheader", { name: /agent/i })).toHaveLength(0);
+  });
+
+  it("draws a metric-coloured bar next to each percentage, none for a missing value", () => {
+    const { container } = renderWithIntl(<RecentRunsTable runs={[run({ precision: null })] as never} />);
+    const bars = [...container.querySelectorAll("tbody td div > div")].map((b) => (b as HTMLElement).style.background);
+    expect(bars).toEqual(["var(--accent)", "var(--warn)"]);
+    expect(screen.queryByText("82")).not.toBeNull();
+  });
+});

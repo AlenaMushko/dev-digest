@@ -5,6 +5,7 @@ import { Icon } from "@devdigest/ui";
 import type { EvalDeltaReason, EvalMetricDeltas, EvalRunSummary } from "@devdigest/shared";
 import { Sparkline } from "../Sparkline";
 import { pct, points } from "../format";
+import { METRIC_COLOR } from "../metricColors";
 
 export interface EvalMetricCardsProps {
   current: EvalRunSummary | null;
@@ -23,11 +24,12 @@ const s = {
     background: "var(--bg-elevated)",
     border: "1px solid var(--border)",
     borderRadius: 9,
-    padding: "14px 16px",
+    padding: "16px 18px",
     minWidth: 150,
   } as const,
   label: { fontSize: 11, fontWeight: 600, color: "var(--text-muted)", letterSpacing: "0.04em", textTransform: "uppercase" } as const,
-  value: { fontSize: 28, fontWeight: 700, marginTop: 6, display: "flex", alignItems: "baseline", gap: 2 } as const,
+  value: { fontSize: 34, fontWeight: 700, marginTop: 8, display: "flex", alignItems: "baseline", gap: 2 } as const,
+  dot: { display: "inline-block", width: 8, height: 8, borderRadius: 99, marginRight: 6 } as const,
   unit: { fontSize: 14, fontWeight: 500, color: "var(--text-muted)" } as const,
   foot: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6, minHeight: 24 } as const,
   note: { fontSize: 12, color: "var(--text-muted)", marginTop: 10 } as const,
@@ -63,7 +65,10 @@ export function EvalMetricCards({ current, delta, deltaReason, hideTraces, trend
           const v = pct(current?.[m.key]);
           return (
             <div key={m.key} style={s.card}>
-              <div style={s.label}>{m.label}</div>
+              <div style={s.label}>
+                <span aria-hidden style={{ ...s.dot, background: METRIC_COLOR[m.key] }} />
+                {m.label}
+              </div>
               <div style={s.value}>
                 {v === null ? (
                   <span>{t("metrics.none")}</span>
@@ -76,7 +81,7 @@ export function EvalMetricCards({ current, delta, deltaReason, hideTraces, trend
               </div>
               <div style={s.foot}>
                 <Delta value={delta?.[m.key]} />
-                {trend?.[m.key] && <Sparkline values={trend[m.key]!} label={m.label} />}
+                {trend?.[m.key] && <Sparkline values={trend[m.key]!} label={m.label} color={METRIC_COLOR[m.key]} />}
               </div>
             </div>
           );

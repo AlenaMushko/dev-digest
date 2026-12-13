@@ -7,7 +7,7 @@ import { Button, ErrorState, Icon } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { EvalMetricCards } from "@/components/eval/EvalMetricCards";
 import { RecentRunsTable } from "@/components/eval/RecentRunsTable";
-import { Sparkline } from "@/components/eval/Sparkline";
+import { MetricTrendChart } from "@/components/eval/MetricTrendChart";
 import { isActiveStatus } from "@/components/eval/format";
 import { useEvalDashboard, useEvalRun, useStartEvalRun } from "@/lib/hooks/eval";
 
@@ -23,7 +23,6 @@ const s = {
   h2: { fontSize: 15, fontWeight: 600, margin: 0 } as const,
   back: { fontSize: 13, color: "var(--accent)" } as const,
   alert: { display: "flex", gap: 8, alignItems: "center", padding: "10px 14px", borderRadius: 8, border: "1px solid var(--warn)", background: "var(--bg-elevated)", fontSize: 13 } as const,
-  trend: { display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center", fontSize: 13 } as const,
   muted: { color: "var(--text-muted)", fontSize: 13 } as const,
 };
 
@@ -66,6 +65,8 @@ export function AgentDashboardView({ agentId }: AgentDashboardViewProps): React.
             <p style={s.sub}>{t("dashboard.casesSummary", { count: data.cases_total, runs: data.recent_runs.length })}</p>
           </div>
           <Button
+            kind="primary"
+            icon="Play"
             disabled={running || data.cases_total === 0}
             onClick={() => start.mutate(undefined, { onSuccess: (r) => setStartedId(r.run_id) })}
           >
@@ -89,14 +90,10 @@ export function AgentDashboardView({ agentId }: AgentDashboardViewProps): React.
         />
 
         <h2 style={s.h2}>{t("dashboard.metricTrend")}</h2>
-        {data.trend.length < 2 ? (
+        {data.trend.length === 0 ? (
           <div style={s.muted}>{t("dashboard.trendEmpty")}</div>
         ) : (
-          <div style={s.trend}>
-            <span>{t("metrics.recall")} <Sparkline values={trend("recall")} label={t("metrics.recall")} /></span>
-            <span>{t("metrics.precision")} <Sparkline values={trend("precision")} label={t("metrics.precision")} /></span>
-            <span>{t("metrics.grounding")} <Sparkline values={trend("grounding_pass_rate")} label={t("metrics.grounding")} /></span>
-          </div>
+          <MetricTrendChart points={data.trend} />
         )}
 
         <h2 style={s.h2}>{t("dashboard.recentRuns")}</h2>

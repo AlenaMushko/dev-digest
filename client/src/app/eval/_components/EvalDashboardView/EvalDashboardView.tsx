@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { RecentRunsTable } from "@/components/eval/RecentRunsTable";
 import { Sparkline } from "@/components/eval/Sparkline";
 import { pct, points } from "@/components/eval/format";
+import { METRIC_COLOR } from "@/components/eval/metricColors";
 import { useEvalDashboard } from "@/lib/hooks/eval";
 
 const s = {
@@ -51,7 +52,7 @@ function AgentRow({ row }: { row: EvalDashboardRow }) {
       <td style={s.td}><Metric value={r?.recall} delta={d?.recall} /></td>
       <td style={s.td}><Metric value={r?.precision} delta={d?.precision} /></td>
       <td style={s.td}><Metric value={r?.grounding_pass_rate} delta={d?.grounding_pass_rate} /></td>
-      <td style={s.td}><Sparkline values={row.trend.map((p) => p.recall)} label={t("metrics.recall")} /></td>
+      <td style={s.td}><Sparkline values={row.trend.map((p) => p.recall)} label={t("metrics.recall")} color={METRIC_COLOR.recall} /></td>
     </tr>
   );
 }

@@ -74,6 +74,11 @@ actionable cold.
 **Rule:** ALWAYS query with null-safe `queryBy*` and `expect(el).not.toBeNull()` before interacting — because then the first failure is an AssertionError and counts as valid RED.
 **Evidence:** `client/src/components/eval/EvalCaseModal/EvalCaseModal.test.tsx`
 
+### 2026-12-13 — Don't round-trip `messages/en/*.json` through json.load/dump
+**Insight:** `client/messages/en/eval.json` contains a pre-existing duplicate `"close"` key in one object; a Python `json.load` → `json.dump` edit silently dropped it and reformatted the file.
+**Rule:** ALWAYS add i18n keys with a targeted text edit (anchor on the last block), never by re-serialising the JSON — and check `git diff messages` afterwards, because a parser merges duplicate keys without warning.
+**Evidence:** `client/messages/en/eval.json` → `evalCaseModal` block
+
 ## Codebase Patterns
 
 ### 2026-11-21 — Keep shared src/components free of their own i18n namespace
