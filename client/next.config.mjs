@@ -38,6 +38,17 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_API_BASE: API_BASE,
   },
+  // `src/vendor/shared` is a byte-identical copy of the server contracts, which
+  // use NodeNext-style `./x.js` specifiers for `.ts` sources. Until a component
+  // imported a runtime value (a Zod schema) from the barrel, only erased type
+  // imports hid this from webpack; map `.js` -> `.ts/.tsx` so it resolves them.
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      ".js": [".ts", ".tsx", ".js"],
+    };
+    return config;
+  },
   async headers() {
     return [
       {

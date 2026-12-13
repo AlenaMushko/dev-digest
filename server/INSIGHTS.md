@@ -353,6 +353,11 @@ actionable cold.
 **Rule:** ALWAYS test range membership with interval overlap (`s <= end && start <= e`) over merged intervals built from real diff lines — because a loop bound that comes from user input is a DoS.
 **Evidence:** `server/src/modules/eval/domain/case-validation.ts` → `hunkIntervals()`; `server/test/eval-validation-internal.test.ts`
 
+### 2026-12-13 — IT tests must not depend on provider keys in ~/.devdigest/secrets.json
+**Insight:** With no provider key (CI), `pickAvailableLLM` for the intent classifier falls back to the mocked `openai`, so its `## Sources` call became `userMessages(llm)[0]` in `project-context-run.it.test.ts` (4 failures: AC-28/31/39, EC-23). Locally an `OPENROUTER_API_KEY` in secrets.json hid it (and sent real intent calls). Pre-existing on `lab-6-evals-ci`.
+**Rule:** ALWAYS reproduce server IT failures with an empty home — `HOME=<empty dir> DOCKER_HOST=unix://$HOME/.docker/run/docker.sock npx vitest run .it.test` — and select the review call by `## Diff to review`, because the call order differs between keyed and keyless environments.
+**Evidence:** `server/test/project-context-run.it.test.ts` → `userMessages()` | `server/src/platform/container.ts` → `intentService.classifier`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"

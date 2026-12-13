@@ -199,13 +199,16 @@ d('F002 project context in review runs (Testcontainers pg)', () => {
     return { runId: run!.run_id, raw, trace: RunTrace.parse(raw) as TraceDoc };
   }
 
+  // The review prompt only: with no provider key in the environment (CI) the intent classifier
+  // falls back to this same mock and its `## Sources` call would otherwise come first.
   const userMessages = (llm: MockLLMProvider): string[] =>
     llm.calls
       .filter((c) => c.method === 'completeStructured')
       .map((c) => {
         const m = (c.req as { messages: ChatMessage[] }).messages.find((x) => x.role === 'user')!;
         return typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-      });
+      })
+      .filter((content) => content.includes('## Diff to review'));
   const allMessages = (llm: MockLLMProvider) =>
     llm.calls
       .filter((c) => c.method === 'completeStructured')

@@ -233,6 +233,11 @@ actionable cold.
 **Rule:** ALWAYS assert polled data with `await vi.waitFor(() => expect(...))` and keep request-count assertions synchronous — because the count proves the interval, waitFor absorbs the delivery tick.
 **Evidence:** `client/src/lib/hooks/brief.test.ts` "AC-48 polls GET every 2 s…"
 
+### 2026-12-13 — Run `pnpm build` when a component first imports a runtime value from @devdigest/shared
+**Insight:** `client/src/vendor/shared` keeps the server's NodeNext `./x.js` specifiers on `.ts` files; vitest and tsc resolve them, but webpack did not. Type-only imports are erased, so the first runtime import (`ExpectationSchema` in `EvalCaseModal`) broke only `next build` (CI e2e job).
+**Rule:** ALWAYS run `pnpm build` (not just test/typecheck) after adding a runtime import from `@devdigest/shared` — because the contract copy must stay byte-identical to the server's, so the specifiers can't be rewritten; `webpack.resolve.extensionAlias` in `next.config.mjs` maps `.js` → `.ts/.tsx`.
+**Evidence:** `client/next.config.mjs` → `webpack()` | `pnpm build`
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing
