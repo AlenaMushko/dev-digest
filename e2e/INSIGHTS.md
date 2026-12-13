@@ -33,6 +33,11 @@ actionable cold.
 **Rule:** For one-off manual acceptance, keep scripts in the session scratchpad, stub missing data with `page.route` (browser-only, nothing written to GitHub/DB), prove "no reload" with a `window` marker plus a `load`-event counter, and filter the favicon 404 / SSE aborts out of the error list — because they are not regressions.
 **Evidence:** Stage 2 Smart Diff acceptance on PR #6 (2026-12-02): `Hide comments & findings (4)` = 1 stubbed comment + 3 findings
 
+### 2026-12-13 — `wait --text` matches rendered innerText, so CSS uppercase breaks it
+**Insight:** `SectionLabel` applies `text-transform: uppercase`; agent-browser 0.45 `wait --text` compares against innerText, so "Blast radius" never matched the rendered "BLAST RADIUS" (DOM textContent is still "Blast radius"). Flow 08 failed in CI at that step.
+**Rule:** ALWAYS wait on a `[data-testid=...]` selector (or the uppercase text) for SectionLabel headings — because `wait --text` is case-sensitive against what CSS renders, not the i18n string.
+**Evidence:** `e2e/flows/08-blast-radius.flow.json` → step "the Blast radius card is on the Overview tab"; `client/src/vendor/ui/primitives/SectionLabel.tsx`
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — [REVIEW NEEDED] e2e:hermetic fails "Bind for 127.0.0.1:5433 failed: port is already allocated"
@@ -40,6 +45,11 @@ actionable cold.
 **Rule:** ALWAYS check `docker ps` for a :5433 mapping and run `E2E_PG_PORT=5434 npm run e2e:hermetic` when it is taken — because the dev DB must not be stopped to free the port.
 **Evidence:** `scripts/e2e.sh` → `PG_PORT="${E2E_PG_PORT:-5433}"`; `docker ps` → `devdigest-postgres 127.0.0.1:5433->5432`
 > **Update 2026-11-25:** confirmed again; the fix also works with all three ports moved: `E2E_PG_PORT=5440 E2E_API_PORT=3201 E2E_WEB_PORT=3200 ./scripts/e2e.sh` → 7/7 flows passed.
+
+### 2026-12-13 — Click on a PR row without a prior `wait --text` races the list render
+**Insight:** `find text "<PR title>" click` right after `wait --url /pulls` fails when the list has not rendered yet (reproduced locally on a production build in flows 04/05/08; flow 02 was fine because it waits first).
+**Rule:** ALWAYS put `wait --text "<PR title>"` before `find text ... click` — because the URL changes before the list data arrives.
+**Evidence:** `e2e/flows/04-pr-findings.flow.json`, `05-pr-diff.flow.json`, `08-blast-radius.flow.json`; `npm test` with `E2E_BASE_URL` on `next start`
 
 ## Session Notes
 
