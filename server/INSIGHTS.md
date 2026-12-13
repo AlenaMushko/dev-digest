@@ -64,6 +64,11 @@ actionable cold.
 **Rule:** ALWAYS tag a `partial` index `degraded:true, reason:'index_partial'` and show "no callers" only for `degraded:false` — because absence of callers is meaningful only for a complete index.
 **Evidence:** `repo-intel/pipeline/full.ts` → `softBudgetReached` block | `repo-intel/service.ts` → `buildPersistentBlast()` | test `repo-intel-blast.it.test.ts` "partial index"
 
+### 2026-12-13 — drizzle-kit generate and red_check pitfalls in a test-first phase
+**Insight:** `drizzle-kit generate` asks interactive rename prompts and aborts with "Interactive prompts require a TTY" when run from a non-TTY shell (`script` hung). `scripts/agent/red_check.py` only accepts `server/test/...` paths (package prefix), and a green test is treated as a failure unless its full name is in `--allow-green`. `vitest run .it.test` as a filter runs every `.it` file.
+**Rule:** ALWAYS run `drizzle-kit generate` under a python `pty` that answers `\r`; pass `red_check` repo-relative paths and probe once to collect structural-green names for `--allow-green`; pass `.it` files explicitly — because the filter is a substring match, not a lane selector.
+**Evidence:** `scripts/agent/red_check.py` → `group()`, `run()`; `server/src/db/migrations/0018_simple_jack_power.sql`
+
 ## Codebase Patterns
 
 ### 2026-11-21 — [REVIEW NEEDED] Run cost is computed per LLM call but never persisted

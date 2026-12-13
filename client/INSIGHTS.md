@@ -69,6 +69,11 @@ actionable cold.
 **Rule:** ALWAYS list each mock's interactions (modal, toggle, close, empty-state actions) as acceptance items and check them against the running UI — because layout-only parity hides behaviour gaps.
 **Evidence:** `BlastRadiusCard/_components/GraphOverlay/GraphOverlay.tsx` → `GraphOverlay`; test `opens the graph as a full-screen dialog`
 
+### 2026-12-13 — RED client tests must fail on an assertion, not on a TypeError
+**Insight:** Against stub components, tests that click or read a missing element fail with TypeError / "Unable to fire click" / jest-dom errors, which `red_check` classifies as wrong_reason, not RED.
+**Rule:** ALWAYS query with null-safe `queryBy*` and `expect(el).not.toBeNull()` before interacting — because then the first failure is an AssertionError and counts as valid RED.
+**Evidence:** `client/src/components/eval/EvalCaseModal/EvalCaseModal.test.tsx`
+
 ## Codebase Patterns
 
 ### 2026-11-21 — Keep shared src/components free of their own i18n namespace

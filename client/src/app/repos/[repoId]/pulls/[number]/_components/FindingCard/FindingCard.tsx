@@ -31,6 +31,9 @@ export function FindingCard({
   pending,
   repoFullName,
   headSha,
+  // T2 type stub (eval pipeline AC-8); behaviour lands in T11.
+  agentId: _agentId,
+  onTurnIntoCase: _onTurnIntoCase,
 }: {
   f: FindingRecord;
   focused?: boolean;
@@ -39,6 +42,10 @@ export function FindingCard({
   pending?: boolean;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** The review's agent; the "Turn into eval case" action needs one (AC-8). */
+  agentId?: string | null;
+  /** Fired by the "Turn into eval case" action (AC-8). */
+  onTurnIntoCase?: () => void;
 }) {
   const t = useTranslations("prReview");
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
