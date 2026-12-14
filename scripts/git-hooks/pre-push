@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Before every push: runs pr-self-review automatically (headless Claude) when the
-# report for the current branch is missing or stale, then refuses the push on
-# any CRITICAL finding. A fresh passing report makes this instant.
+# Before every push, two independent gates (git feeds the ref lines on stdin, so keep a copy):
+#   1. deterministic unit-test gate (scripts/agent/guard_push_tests.py): no LLM, fixed test commands
+#   2. pr-self-review gate: runs the skill headless when the report is missing or stale, then
+#      refuses the push on any CRITICAL finding. A fresh passing report makes this instant.
 # Enable once per clone:   git config core.hooksPath scripts/git-hooks
-# Only gate, no auto run:  PR_SELF_REVIEW_AUTO=0 git push
-# Emergency bypass:        git push --no-verify
+# Only gate, no auto run:  PR_SELF_REVIEW_AUTO=0 git push   (affects gate 2 only)
+# Emergency bypass:        git push --no-verify              (skips both; the Claude Code hook still runs gate 1)
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
-exec python3 "$root/.claude/skills/pr-self-review/scripts/auto_review.py"
+refs="$(cat)"
+printf '%s\n' "$refs" | python3 "$root/scripts/agent/guard_push_tests.py" --git-hook
+printf '%s\n' "$refs" | exec python3 "$root/.claude/skills/pr-self-review/scripts/auto_review.py"

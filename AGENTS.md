@@ -43,6 +43,8 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
 - Before `git push` / opening or merging a PR → run the `pr-self-review` skill.
   One CRITICAL blocks: a hook (`.claude/settings.json`) and the optional git
   `pre-push` hook (`git config core.hooksPath scripts/git-hooks`) refuse the push
+  A separate mechanical gate (`scripts/agent/guard_push_tests.py`, same two hooks) also refuses
+  the push when the affected packages' unit tests fail → `TESTING.md` §Push test gate
 
 ## Cross-package gotchas
 - Zod contracts exist in **two copies**: `server/src/vendor/shared` (also used by
