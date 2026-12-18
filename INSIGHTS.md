@@ -125,6 +125,11 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-13 — Two sessions editing one worktree silently fix the same findings twice
+**Insight:** A side session (CI investigation) also implemented review fixes in the same checkout; edits to shared files failed mid-patch and duplicated tests appeared.
+**Rule:** ALWAYS check `git status`/file mtimes before a multi-file patch and give each session a disjoint file set (or a worktree) — because overlapping fixes cost a reconciliation pass and duplicate tests.
+**Evidence:** `specs/eval-pipeline/implementation-review.md` §6
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -146,6 +151,11 @@ actionable cold.
 **Insight:** shared files (`modules/index.ts`, `_journal.json`, `keys.ts`, `nav.ts`, `meta.json`) were dirty from another feature, so `git add` would have committed foreign work.
 **Rule:** ALWAYS build the blob from `git show HEAD:<file>` plus only your own lines, write it with `git hash-object -w --stdin`, stage it with `git update-index --cacheinfo`, then commit — because the working tree keeps the other feature's changes untouched.
 **Evidence:** onboarding-generator commits `c16319c` (journal), `979ec22` (`modules/index.ts`), `3e0a091` (`nav.ts`)
+
+### 2026-12-14 — Push test gate: own the push parser, git runs pre-push on --dry-run
+**Insight:** Context: adding the mechanical unit-test gate before `git push` (`scripts/agent/guard_push_tests.py`). `guard_pr.is_gated` strips quoted text, so `bash -c "git push"` and `eval "git push"` are NOT gated, and it exempts `--tags` unconditionally; reusing it would leave those bypasses open. Also git runs `pre-push` for `git push --dry-run` and passes no flag, so the git hook cannot skip dry runs (verified: a red test blocked a dry run); only the Claude hook sees the command text.
+**Rule:** ALWAYS parse the push command with the gate's own quote-aware parser (follows `bash -c`, `eval`, `$()`, shell heredocs, aliases) and never reuse `guard_pr.is_gated` for a test gate, and treat "dry run is tested by the git hook" as a known limit — because a regex over de-quoted text silently misses nested shells and the hook protocol hides dry runs.
+**Evidence:** `scripts/agent/guard_push_tests.py` → `needs_gate()`; `scripts/agent/tests/test_guard_push_tests.py` → `test_real_push_is_detected`; `guard_pr.is_gated('bash -c "git push"')` returns False
 
 ## Tool & Library Notes
 
@@ -178,6 +188,11 @@ actionable cold.
 **Insight:** `pnpm eval:benchmark` scores a skill with regex checks on the reply's code plus an LLM judge. The generated tests are never compiled, run or mutation-tested. Separately, `append_insight.py --help` treats `--help` as a file path and creates a file named `--help` from the template.
 **Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
 **Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
+
+### 2026-12-14 — append_insight.py has no --help: the flag becomes the file name
+**Insight:** `python3 .claude/skills/engineering-insights/scripts/append_insight.py --help` treated `--help` as the target path and created a stray `--help` file in the repo root from the template.
+**Rule:** NEVER probe append_insight.py with `--help`; read SKILL.md §7 for its flags and always pass `<pkg>/INSIGHTS.md` first — because the script creates any missing path argument from the template.
+**Evidence:** `.claude/skills/engineering-insights/scripts/append_insight.py` → argument handling; stray `./--help` removed with `rm -- ./--help`
 
 ## Recurring Errors & Fixes
 

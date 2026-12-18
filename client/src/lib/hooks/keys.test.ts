@@ -31,6 +31,11 @@ describe("queryKeys", () => {
     expect(queryKeys.reviews("p1")).toEqual(["reviews", "p1"]);
     expect(queryKeys.prComments("p1")).toEqual(["pr-comments", "p1"]);
     expect(queryKeys.runTrace("t1")).toEqual(["run-trace", "t1"]);
+    expect(queryKeys.evalCases("a1")).toEqual(["eval-cases", "a1"]);
+    expect(queryKeys.evalCases("a1").slice(0, 1)).toEqual([...queryKeys.evalCasesAll()]);
+    expect(queryKeys.evalRuns("a1", 20, undefined)).toEqual(["eval-runs", "a1", 20, null]);
+    expect(queryKeys.evalDashboard()).toEqual(["eval-dashboard", null]);
+    expect(queryKeys.evalDashboard("a1").slice(0, 1)).toEqual([...queryKeys.evalDashboardAll()]);
   });
 
   it("keys smart-diff by PR and rendered revision; a missing SHA is null", () => {

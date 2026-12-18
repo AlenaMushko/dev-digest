@@ -8,6 +8,7 @@ import {
   PERFORMANCE_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { seedSkills } from './seed-skills.js';
+import { SECURITY_REVIEWER_EVAL_CASES } from './eval-fixtures.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -23,8 +24,8 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
  *
  * Plus the six M2 demo skills (./seed-skills.ts), three of them attached to
- * Security Reviewer. Later milestones populate the other tables (conventions,
- * memory, eval, …) once their features are built — they start empty here.
+ * Security Reviewer. Eval cases: the curated Security Reviewer gold set (./eval-fixtures.ts). Later
+ * milestones populate the other tables (conventions, memory, …) once their features are built — they start empty here.
  */
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
@@ -275,6 +276,30 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
 
   // ---- M2 demo skills (after agents: three attach to Security Reviewer) ----
   await seedSkills(db, workspaceId);
+
+  // ---- curated eval gold set for Security Reviewer (AC-43); skipped per name when present ----
+  const [securityAgent] = await db
+    .select({ id: t.agents.id })
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Security Reviewer')));
+  if (securityAgent) {
+    await db
+      .insert(t.evalCases)
+      .values(
+        SECURITY_REVIEWER_EVAL_CASES.map((c) => ({
+          workspaceId,
+          ownerKind: 'agent' as const,
+          ownerId: securityAgent.id,
+          name: c.name,
+          inputDiff: c.input_diff,
+          inputFiles: c.input_files,
+          inputMeta: c.input_meta,
+          expectedOutput: c.expected_output,
+          notes: c.notes,
+        })),
+      )
+      .onConflictDoNothing();
+  }
 
   return { workspaceId, userId };
 }

@@ -69,6 +69,16 @@ actionable cold.
 **Rule:** ALWAYS list each mock's interactions (modal, toggle, close, empty-state actions) as acceptance items and check them against the running UI — because layout-only parity hides behaviour gaps.
 **Evidence:** `BlastRadiusCard/_components/GraphOverlay/GraphOverlay.tsx` → `GraphOverlay`; test `opens the graph as a full-screen dialog`
 
+### 2026-12-13 — RED client tests must fail on an assertion, not on a TypeError
+**Insight:** Against stub components, tests that click or read a missing element fail with TypeError / "Unable to fire click" / jest-dom errors, which `red_check` classifies as wrong_reason, not RED.
+**Rule:** ALWAYS query with null-safe `queryBy*` and `expect(el).not.toBeNull()` before interacting — because then the first failure is an AssertionError and counts as valid RED.
+**Evidence:** `client/src/components/eval/EvalCaseModal/EvalCaseModal.test.tsx`
+
+### 2026-12-13 — Don't round-trip `messages/en/*.json` through json.load/dump
+**Insight:** `client/messages/en/eval.json` contains a pre-existing duplicate `"close"` key in one object; a Python `json.load` → `json.dump` edit silently dropped it and reformatted the file.
+**Rule:** ALWAYS add i18n keys with a targeted text edit (anchor on the last block), never by re-serialising the JSON — and check `git diff messages` afterwards, because a parser merges duplicate keys without warning.
+**Evidence:** `client/messages/en/eval.json` → `evalCaseModal` block
+
 ## Codebase Patterns
 
 ### 2026-11-21 — Keep shared src/components free of their own i18n namespace
@@ -228,6 +238,11 @@ actionable cold.
 **Rule:** ALWAYS assert polled data with `await vi.waitFor(() => expect(...))` and keep request-count assertions synchronous — because the count proves the interval, waitFor absorbs the delivery tick.
 **Evidence:** `client/src/lib/hooks/brief.test.ts` "AC-48 polls GET every 2 s…"
 
+### 2026-12-13 — Run `pnpm build` when a component first imports a runtime value from @devdigest/shared
+**Insight:** `client/src/vendor/shared` keeps the server's NodeNext `./x.js` specifiers on `.ts` files; vitest and tsc resolve them, but webpack did not. Type-only imports are erased, so the first runtime import (`ExpectationSchema` in `EvalCaseModal`) broke only `next build` (CI e2e job).
+**Rule:** ALWAYS run `pnpm build` (not just test/typecheck) after adding a runtime import from `@devdigest/shared` — because the contract copy must stay byte-identical to the server's, so the specifiers can't be rewritten; `webpack.resolve.extensionAlias` in `next.config.mjs` maps `.js` → `.ts/.tsx`.
+**Evidence:** `client/next.config.mjs` → `webpack()` | `pnpm build`
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing
@@ -254,6 +269,11 @@ actionable cold.
 **Insight:** Since stage 2, `useCreateSkillFromConventions` onSuccess reads `conflicts.length`; a mock body `{ skill }` (the stage-1 shape) throws inside onSuccess, so `router.push` is never called and the test fails on navigation, not on the data.
 **Rule:** ALWAYS mock `ConventionSkillResult` in full: `{ skill, added, duplicates, conflicts: [] }` — because the contract fields are required and the hook trusts them.
 **Evidence:** `CreateSkillFromConventionsModal.test.tsx` "prefills from the draft…" | `client/src/lib/hooks/conventions.ts` → `useCreateSkillFromConventions()`
+
+### 2026-12-13 — Design the DOM around single-match `queryByText` before writing the component
+**Insight:** Acceptance tests call `queryByText`, which throws on several matches, so a heading repeated in a table, or a label that also appears in a button, fails them even though the UI is correct; the fix is to give every asserted string exactly one element (one "New eval case" button, header suffix "%" instead of repeating it per cell, `window.confirm` for delete).
+**Rule:** ALWAYS grep the locked test for each `queryByText`/`queryByRole` string and make sure the component renders it once (use `aria-label` for icon buttons) — because duplicates are found only at test time and the test cannot be changed.
+**Evidence:** `client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab/EvalsTab.tsx`; `client/src/components/eval/RecentRunsTable/RecentRunsTable.tsx`
 
 ## Session Notes
 

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Toggle, EmptyState } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
+import { EvalCaseFromFinding } from "@/components/eval/EvalCaseFromFinding";
 import { useFindingAction } from "@/lib/hooks/reviews";
 import { KEY_TO_ACTION } from "./constants";
 import { applyConfidence, countBySeverity, visibleFindings } from "./helpers";
@@ -18,17 +19,21 @@ export function FindingsPanel({
   prId,
   repoFullName,
   headSha,
+  agentId,
 }: {
   findings: FindingRecord[];
   prId: string;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** The review's agent; enables "Turn into eval case" (AC-8). */
+  agentId?: string | null;
 }) {
   const t = useTranslations("prReview");
   const action = useFindingAction();
   const [hideLow, setHideLow] = React.useState(false);
   const [severity, setSeverity] = React.useState<Severity | null>(null);
   const [focusIdx, setFocusIdx] = React.useState(0);
+  const [caseFor, setCaseFor] = React.useState<string | null>(null);
 
   // Counts follow Hide low confidence but not the severity filter, so every
   // chip equals the cards its level shows. Recomputed when findings refetch
@@ -91,11 +96,16 @@ export function FindingsPanel({
               pending={action.isPending}
               repoFullName={repoFullName}
               headSha={headSha}
+              agentId={agentId}
+              onTurnIntoCase={() => setCaseFor(f.id)}
               onAction={(act) => action.mutate({ findingId: f.id, action: act, prId })}
             />
           ))
         )}
       </div>
+      {caseFor && agentId ? (
+        <EvalCaseFromFinding agentId={agentId} findingId={caseFor} onClose={() => setCaseFor(null)} />
+      ) : null}
     </div>
   );
 }

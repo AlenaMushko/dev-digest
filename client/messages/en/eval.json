@@ -1,84 +1,192 @@
 {
+  "metrics": {
+    "recall": "Recall",
+    "precision": "Precision",
+    "grounding": "Grounding pass rate",
+    "traces": "Traces passed",
+    "cost": "Cost",
+    "none": "—"
+  },
+  "delta": {
+    "up": "up {points}pt",
+    "down": "down {points}pt",
+    "flat": "no change",
+    "reason": {
+      "dataset_changed": "No delta: the dataset changed between the last two runs.",
+      "errors": "No delta: one of the last two runs had errored cases.",
+      "no_previous": "No delta yet: there is no earlier comparable run."
+    }
+  },
   "dashboard": {
-    "defaultTitle": "Eval Dashboard",
-    "loading": "Loading eval metrics…",
-    "casesSummary": "{count, plural, one {# eval case} other {# eval cases}} · gold set · {runs, plural, one {# run} other {# runs}}",
-    "configure": "Configure eval cases →",
+    "title": "Eval Dashboard",
+    "subtitle": "Regression harness across all reviewer agents · pick an agent to see its runs",
+    "agents": "Agents",
+    "recentRunsAll": "Recent eval runs · all agents",
+    "loading": "Loading eval dashboard…",
+    "loadError": "Couldn't load the eval dashboard.",
+    "retry": "Retry",
+    "noAgents": "No agents yet. Create an agent and add eval cases to see its runs here.",
+    "noRuns": "No runs yet. Create an eval case and run it.",
+    "neverRun": "never run",
+    "lastRun": "Last run",
+    "back": "All agents",
+    "regression": "Regression",
     "runEval": "Run eval ({count})",
     "running": "Running…",
+    "range": "30 days",
     "metricTrend": "Metric trend",
     "recentRuns": "Recent runs",
-    "noRuns": "No runs yet. Create an eval case and run it.",
-    "metrics": {
-      "recall": "RECALL",
-      "precision": "PRECISION",
-      "citationAccuracy": "CITATION ACCURACY"
-    },
-    "legend": {
+    "agentPicker": "Agent",
+    "casesSummary": "{count, plural, one {# eval case} other {# eval cases}} · latest of {runs, plural, one {# run} other {# runs}}",
+    "trendEmpty": "The trend appears after two completed runs.",
+    "cols": {
+      "agent": "Agent",
+      "model": "Model",
+      "version": "Last run",
+      "pass": "Pass",
       "recall": "Recall",
       "precision": "Precision",
-      "citation": "Citation"
-    },
-    "table": {
+      "grounding": "Grounding",
+      "trend": "Trend"
+    }
+  },
+  "runsTable": {
+    "title": "Recent runs",
+    "selected": "{count} selected",
+    "compare": "Compare",
+    "empty": "No runs yet.",
+    "selectRun": "Select run {version}",
+    "agent": "Agent",
+    "cols": {
       "ranAt": "Ran at",
-      "recall": "Recall",
-      "precision": "Precision",
-      "citation": "Citation",
+      "version": "Version",
+      "config": "Config",
+      "dataset": "Dataset",
+      "model": "Model",
+      "recall": "Recall %",
+      "precision": "Precision %",
+      "grounding": "Grounding %",
       "pass": "Pass",
       "cost": "Cost"
     },
-    "pass": "pass",
-    "fail": "fail"
+    "warning": "Some cases errored in this run"
   },
-  "caseEditor": {
-    "newCase": "New eval case",
-    "caseTitle": "Eval case · {name}",
+  "compare": {
+    "title": "Compare runs · {a} → {b}",
+    "subtitle": "Metric deltas, configuration and system prompt diff",
+    "loading": "Loading comparison…",
+    "error": "Couldn't load the comparison.",
+    "close": "Close",
+    "versions": "Agent version",
+    "model": "Model",
+    "configVersion": "Config",
+    "datasetVersion": "Dataset",
+    "configChanged": "The effective configuration differs (prompt, model or skill content).",
+    "configSame": "The effective configuration is identical.",
+    "promptDiff": "System prompt diff",
+    "warningsLabel": "Warnings",
+    "warnings": {
+      "dataset_mismatch": "The runs used different datasets; metrics are not directly comparable.",
+      "scope_mismatch": "The runs have different scopes (all cases vs. a single case).",
+      "errors_in_a": "The older run had errored cases that are excluded from its metrics.",
+      "errors_in_b": "The newer run had errored cases that are excluded from its metrics."
+    },
+    "old": "old",
+    "new": "new"
+  },
+  "caseModal": {
+    "title": "Eval case · {name}",
+    "titleNew": "New eval case",
+    "subtitle": "Simulate a PR and assert the expected output",
+    "name": "Name",
+    "input": "Input",
+    "tabs": {
+      "diff": "Diff",
+      "files": "Files",
+      "prMeta": "PR meta"
+    },
+    "diffLabel": "Diff",
+    "diffPlaceholder": "diff --git a/src/config.ts b/src/config.ts",
+    "files": {
+      "notSent": "Stored and shown only — not passed to the model",
+      "empty": "No files. Add one to keep supporting context with the case.",
+      "add": "Add file",
+      "remove": "Remove file",
+      "path": "File path",
+      "content": "File content"
+    },
+    "prTitle": "PR title",
+    "prBody": "PR body",
+    "expected": "Expected output",
+    "validJson": "valid JSON",
+    "invalidJson": "invalid JSON",
+    "skeleton": "Finding skeleton",
+    "mustNotFlag": "Dismissed finding — the case will assert “must not flag” on this location. Review it and confirm with Save.",
+    "stale": {
+      "warning": "The review ran on another revision: this patch may not match the finding's line numbers. Correct the diff or the expectation lines where needed.",
+      "confirm": "I checked the diff and the expected lines"
+    },
+    "redacted": "Secrets were masked in {count, plural, one {# place} other {# places}} before saving. Line numbers are unchanged.",
+    "existing": "A case from this finding already exists.",
+    "openExisting": "Open existing case",
     "runCase": "Run case",
     "running": "Running…",
     "save": "Save",
     "saving": "Saving…",
-    "nameLabel": "Name",
-    "namePlaceholder": "stripe-key-leak",
-    "inputLabel": "Input",
-    "tabs": {
-      "diff": "Diff",
-      "prMeta": "PR meta"
-    },
-    "diffPlaceholder": "--- a/src/config.ts\n+++ b/src/config.ts\n@@ -10,6 +10,7 @@\n+  stripeKey: \"sk_live_...\"",
-    "titleLabel": "Title",
-    "titlePlaceholder": "Add Stripe integration",
-    "bodyLabel": "Body",
-    "bodyPlaceholder": "Wire up payments via Stripe SDK.",
-    "preview": "Preview",
-    "expectedOutput": "Expected output",
-    "validJson": "valid JSON",
-    "invalidJson": "invalid JSON",
-    "lastRunPassed": "Last run passed",
-    "lastRunFailed": "Last run failed",
-    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s"
+    "cancel": "Cancel",
+    "runFailed": "The run failed: {message}",
+    "close": "Close",
+    "saveError": "Couldn't save the case: {message}",
+    "lastPassed": "Last run passed",
+    "lastFailed": "Last run failed",
+    "lastErrored": "Last run errored",
+    "lastResult": "expected {expected}, got {got}",
+    "draftLoading": "Preparing the draft…",
+    "draftError": "Couldn't build the draft: {message}",
+    "close": "Close"
   },
   "evalsTab": {
     "metricsTitle": "Eval metrics",
-    "metricsSubtitle": "Recall / Precision / Citation for this agent's eval cases",
+    "viewDashboard": "View full dashboard →",
     "casesHeading": "Eval cases",
-    "newCase": "New case",
-    "loadingCases": "Loading cases…",
+    "passing": "{passed} / {total} passing",
+    "runAll": "Run all evals ({count})",
+    "running": "Running…",
+    "progress": "{done}/{total} cases",
+    "newCase": "New eval case",
+    "loadingCases": "Loading eval cases…",
+    "loadError": "Couldn't load the eval cases.",
+    "runsError": "Couldn't load the run history.",
+    "metricsError": "Couldn't load the eval metrics.",
+    "startError": "Couldn't start the run: {message}",
+    "deleteError": "Couldn't delete the case: {message}",
+    "retry": "Retry",
     "emptyCases": "No eval cases yet. Create one to assert this agent's expected findings on a sample diff.",
     "neverRun": "never run",
-    "passed": "passed",
-    "failed": "failed",
-    "recallSuffix": " · recall {recall}%",
-    "run": "Run",
-    "running": "Running…",
-    "edit": "Edit",
-    "delete": "Delete"
+    "expected": "expected {expected, plural, one {# finding} other {# findings}}, got {got}",
+    "emptyChip": "empty []",
+    "runCase": "Run {name}",
+    "editCase": "Edit {name}",
+    "deleteCase": "Delete {name}",
+    "confirmDelete": "Delete the eval case “{name}”? Stored runs keep their results.",
+    "recentRuns": "Recent runs",
+    "scoring": {
+      "title": "How scoring works",
+      "labelling": "Incomplete labelling inflates false positives: every finding without a paired expected one counts against precision, so list every known real issue of a patch.",
+      "dismissed": "A dismissed finding labels one location only; other unlabelled findings in the same diff are still false positives.",
+      "location": "Matching is by file and overlapping lines only; severity, category and title are not compared.",
+      "wide": "A finding spanning many lines can overlap an unrelated expectation; no span cap is applied.",
+      "small": "Small sets are noisy: one case moves a metric by several points, and no confidence interval is shown.",
+      "context": "Runs exclude repo-intel, memory and project context, and the Files tab is not sent to the model.",
+      "grounding": "A case also fails when grounding drops any of its findings (invalid citation)."
+    }
   },
   "page": {
-    "crumbSkillsLab": "Skills Lab",
-    "crumbEvalDashboard": "Eval Dashboard",
-    "crumbAgents": "Agents",
-    "crumbEvals": "Evals",
-    "crumbNewCase": "New case",
-    "crumbEvalCase": "Eval case"
+    "crumbLab": "Skills Lab",
+    "crumbDashboard": "Eval Dashboard"
+  },
+  "trend": {
+    "legend": "Metric legend",
+    "aria": "Metric trend over {runs, plural, one {# run} other {# runs}}"
   }
 }

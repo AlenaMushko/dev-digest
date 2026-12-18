@@ -25,8 +25,6 @@ Inherits the root `AGENTS.md`; only server-specific rules here.
 - Migrations are **not** applied on boot — run `pnpm db:migrate`.
 - A test that imports `test/helpers/pg.ts` **must** be named `*.it.test.ts`,
   otherwise it lands in the hermetic unit lane.
-- `package.json` is `skip-worktree` — don't commit it, don't rely on
-  `test:unit` / `test:integration` scripts.
 - `src/platform/{grounding,prompt,structured}.ts` are re-export shims — change the
   logic in `reviewer-core/src`, not here.
 - An unindexed repo silently degrades the review to diff-only.

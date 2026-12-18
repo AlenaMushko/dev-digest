@@ -7,6 +7,7 @@ describe("NAV", () => {
     expect(lab?.items.map((it) => [it.key, it.href, it.gKey])).toEqual([
       ["skills", "/skills", "s"],
       ["agents", "/agents", "a"],
+      ["eval", "/eval", undefined],
       ["conventions", "/repos/:repoId/conventions", "c"],
     ]);
     expect(SHORTCUTS.map((s) => s.keys)).toContain("g c");
