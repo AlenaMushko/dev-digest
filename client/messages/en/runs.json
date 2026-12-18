@@ -5,13 +5,27 @@
   },
   "column": {
     "noFindings": "No findings.",
-    "findingsCount": "{count, plural, one {# finding} other {# findings}}"
+    "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+    "deletedAgent": "Deleted agent",
+    "failedNoReason": "Run failed without a reason.",
+    "liveIdle": "Waiting for activity…"
   },
   "conflicts": {
     "title": "Where agents disagree",
     "onlyConflicts": "Show only conflicts",
     "empty": "No conflicts — the agents agree on every flagged location.",
-    "didNotFlag": "did not flag"
+    "didNotFlag": "did not flag",
+    "flagged": "flagged",
+    "pending": "pending",
+    "failed": "failed",
+    "cancelled": "cancelled",
+    "needTwo": "At least two agents are needed to compare findings.",
+    "ungrouped": "{count, plural, one {# finding} other {# findings}} could not be grouped",
+    "reason": {
+      "severity": "severity differs",
+      "category": "category differs"
+    },
+    "showFindings": "Show findings"
   },
   "tabs": {
     "noSummary": "No summary."
@@ -128,7 +142,7 @@
     },
     "runAll": "Run all agents",
     "running": "Running…",
-    "meta": "{count} agents · fan-out via p-queue · {duration}s total · {cost}",
+    "meta": "{count, plural, one {# agent} other {# agents}} · {duration}s total · {cost}",
     "noAgents": {
       "title": "Enable agents to run reviews",
       "body": "Multi-agent review runs the PR through every enabled agent in parallel. You have no agents enabled yet.",
@@ -140,6 +154,51 @@
       "bodySelect": "Select a PR to begin.",
       "cta": "Run all agents"
     },
-    "crumb": "Multi-Agent Review"
+    "crumb": "Multi-Agent Review",
+    "notFound": "Multi-agent run not found.",
+    "recovered": "This run was interrupted by a server restart and finalized.",
+    "costTotal": "{cost} total",
+    "costPartial": "{cost} total (partial: {known}/{total} agents with data)",
+    "costUnknown": "Cost unknown",
+    "costScope": "Cost covers only the agents that reported it",
+    "singleAgent": "single agent",
+    "sequential": "sequential (limit 1)",
+    "parallel": "parallel fan-out (limit {limit})",
+    "selectAll": "Select all",
+    "pickPrFirst": "Pick a PR first.",
+    "configure": "Configure run",
+    "configureTitle": "Configure multi-agent run",
+    "agentsCount": "{count, plural, one {# agent} other {# agents}}",
+    "runSelector": "Run"
+  },
+  "estimate": {
+    "costPartial": "+ {known}/{total} agents with data",
+    "durationUnknown": "Duration unknown",
+    "noData": "No data yet",
+    "scope": "Estimate based on recent runs of the selected agents",
+    "approx": "≈ {value}"
+  },
+  "picker": {
+    "run": "Run multi-agent review ({count})",
+    "clear": "Clear",
+    "disabled": "Select at least one agent"
+  },
+  "errors": {
+    "inProgress": "A multi-agent review is already running on this PR.",
+    "invalid": "The selection is invalid. Choose between 1 and 8 distinct agents.",
+    "notFound": "The PR or an agent was not found.",
+    "keyReused": "This request key was already used for a different selection.",
+    "rateLimited": "Too many requests. Try again in a moment.",
+    "network": "Network error. Check your connection.",
+    "loadFailed": "Could not load the multi-agent run.",
+    "retry": "Retry"
+  },
+  "actions": {
+    "learn": "Learn",
+    "eval": "Eval",
+    "learnSoon": "Learn (coming soon)",
+    "evalSoon": "Eval (coming soon)",
+    "accept": "Accept",
+    "dismiss": "Dismiss"
   }
 }
