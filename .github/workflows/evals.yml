@@ -1,0 +1,166 @@
+# evals — harness evals (skills, subagents, workflow) on OpenRouter.
+# `changes` maps the PR diff onto the eval suites to run (evals/scripts/ci-detect.mjs);
+# `skills` and `agents` run only the changed artifacts and BLOCK the PR (add them as required
+# checks in branch protection); `workflow` is advisory (continue-on-error) and never blocks.
+# Models: skills → deepseek/deepseek-chat (direct OpenAI-format call, no proxy);
+#         agents + workflow → anthropic/claude-haiku-4.5 (Anthropic Skin on OpenRouter, no proxy).
+# Needs the repo secret OPENROUTER_API_KEY (not available to PRs from forks).
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - '.claude/**'
+      - 'CLAUDE.md'
+      - 'evals/**'
+      - '.github/workflows/evals.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EVAL_BACKEND: openrouter
+  EVAL_QUIET: '1'
+
+jobs:
+  changes:
+    name: detect changed skills and agents
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.detect.outputs.skills }}
+      agents: ${{ steps.detect.outputs.agents }}
+      run_workflow: ${{ steps.detect.outputs.run_workflow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Detect changed artifacts
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            CHANGED_FILES="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          else
+            # Manual run: treat every skill, agent and the workflow tier as changed.
+            CHANGED_FILES="$(ls -d evals/skills/*/ evals/agents/*/ | sed 's#/$#/x#'; echo CLAUDE.md)"
+          fi
+          export CHANGED_FILES
+          node evals/scripts/ci-detect.mjs
+
+  skills:
+    name: skill evals (${{ matrix.skill }})
+    needs: changes
+    if: needs.changes.outputs.skills != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJSON(needs.changes.outputs.skills) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Require OPENROUTER_API_KEY
+        run: test -n "$OPENROUTER_API_KEY" || { echo "::error::OPENROUTER_API_KEY secret is not available (missing, or PR from a fork)"; exit 1; }
+
+      - run: pnpm exec vitest run skills/${{ matrix.skill }}
+
+  agents:
+    name: agent evals (${{ matrix.agent }})
+    needs: changes
+    if: needs.changes.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.changes.outputs.agents) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_MODEL: anthropic/claude-haiku-4.5
+      EVAL_JUDGE_MODEL: anthropic/claude-haiku-4.5
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Require OPENROUTER_API_KEY
+        run: test -n "$OPENROUTER_API_KEY" || { echo "::error::OPENROUTER_API_KEY secret is not available (missing, or PR from a fork)"; exit 1; }
+
+      - run: pnpm exec vitest run agents/${{ matrix.agent }}
+
+  workflow:
+    name: workflow evals (advisory)
+    needs: changes
+    if: needs.changes.outputs.run_workflow == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true # advisory: never blocks the PR
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_MODEL: anthropic/claude-haiku-4.5
+      EVAL_JUDGE_MODEL: anthropic/claude-haiku-4.5
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Require OPENROUTER_API_KEY
+        run: test -n "$OPENROUTER_API_KEY" || { echo "::error::OPENROUTER_API_KEY secret is not available (missing, or PR from a fork)"; exit 1; }
+
+      - run: pnpm exec vitest run workflow
