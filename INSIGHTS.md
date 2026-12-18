@@ -130,6 +130,11 @@ actionable cold.
 **Rule:** ALWAYS tell a single-file-writing agent to write a draft of its output file by ~60% of its turn budget and refine it with Edit, and put a code map from the spec in its prompt — because a capped agent returns nothing if the file does not exist yet.
 **Evidence:** `specs/export-to-ci/` held only `spec.md` after planner run a4607cb860e6175b7 (40/40 turns, 0 edits)
 
+### 2026-12-18 — Fetch-tool summaries of long docs pages are not evidence
+**Insight:** a web-fetch pass over docs.github.com returned model-extracted summaries for pages over ~40k characters (continue-on-error, fine-grained permissions); one first pass even claimed a section was missing that the verbatim text contained, and subagents warned the quote-length cap conflicts with verbatim requests.
+**Rule:** ALWAYS mark each PV fact as verbatim or summary-only, and confirm high-risk facts (commit SHAs, advisories) from a machine source such as `git ls-remote` or the GitHub advisories API — because a summary can omit or invent a clause.
+**Evidence:** `git ls-remote --tags https://github.com/actions/checkout.git refs/tags/v7.0.1`; `/Users/olena/.claude/plans/export-to-ci/runs/20261218-185740-d7df/artifacts/main/pv-report.md`
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -190,6 +195,7 @@ actionable cold.
 **Insight:** another session started its own run mid-task; `snapshot.py take`, `verify.py` and `lock_tests.py verify` with no `--run-dir` then used the other run (the `locked` check even vanished from the verify table instead of failing loudly).
 **Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
 **Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
+> **Update 2026-12-18:** the artifact-write guard (`scripts/agent/guard_agent_writes.py`) restricts only subagents (implementation-planner, spec-creator); the main session writes plan.md/spec.md without a bound run. Switching CURRENT.json to write as the main session was unnecessary and redirected the parallel feature's pointer; switch it only for a guarded subagent, restore it right after, and pass --run-dir explicitly.
 
 ### 2026-12-12 — Eval runner: `allowedTools: []` does not remove tools; content-only cases explored the repo
 **Insight:** Context: content-only skill cases in evals/ (runClaude with no allowedTools, permissionMode "dontAsk", cwd = repo root). Mistake: the runner assumed an empty allow-list means no tools and only told the model "you have NO tools". `allowedTools` only auto-approves; read-only built-ins (Read, Glob, Artifact) still ran. Haiku tried to write the orchestrator tests into server/, read mocks.ts and spent all 7 turns with no code (0/3 with skill), and earlier reports said tools were disabled.
@@ -211,6 +217,13 @@ actionable cold.
 **Rule:** ALWAYS set `Status: draft`, run `approve --by-user`, then `verify`, and only then commit, without piping those commands through `tail` — because the pipe hides their non-zero exit codes.
 **Evidence:** `scripts/agent/specs.py` → `approve`, `verify`
 
+### 2026-12-18 — plan_lint rejects brace paths, hand-written Spec header and cmd lines outside the catalog
+**Insight:** a planner-written plan.md failed `plan_lint` with 25 errors: `{a,b}` and `...`/`*` paths in `Files owned` are not expanded, so later `modify:` tasks never match the earlier `create:`; the `Spec:` header must be the bare path; `cmd:` accepts only `typecheck|unit|lint|contracts|integration|locked [pkg]`; a research or docs task outside Wave 0 must still cover an AC; an AC with no `test:` line needs one even when blocked.
+**Rule:** ALWAYS run `python3 scripts/agent/plan_lint.py <feature-dir>` (directory, not plan.md) right after the planner writes the plan and list every file literally — because the lint matches path strings exactly and the planner does not run it itself.
+**Evidence:** `scripts/agent/plan_lint.py` → `parse_tasks()`, `lint()`; `specs/export-to-ci/plan.md` T12/T16
+
 ## Session Notes
+
+- 2026-12-18 — export-to-ci planning: plan approved (arch review PASS after D3 fix) and PV-1..PV-9 researched, T11 not started; see "plan_lint rejects brace paths, hand-written Spec header and cmd lines outside the catalog"
 
 ## Open Questions

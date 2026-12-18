@@ -281,6 +281,11 @@ actionable cold.
 **Rule:** ALWAYS decode DB-clock values with `sql<Date>\`now()\`.mapWith(<timestamptz column>)` and put lease/cooldown predicates in `setWhere` — because it keeps claim and decision in one statement on the DB clock.
 **Evidence:** `server/src/modules/onboarding/repository.ts` → `readRow()`, `claim()`
 
+### 2026-12-18 — fflate 0.8.4 has an unresolved unzipSync advisory; do not parse untrusted zips with unzipSync
+**Insight:** GHSA-px8p (ZIP64 loop) is fixed in 0.8.3 and GHSA-x98h (ZIP64 entry-count DoS, high) points at the 0.8.4 release, but GHSA-3xf2-c6c2-98qc (unzipSync memory corruption, unreviewed, vendor silent) lists no patched version. A hard output cap while inflating is not documented, and `unzipSync` `filter` trusts the attacker-declared `originalSize`.
+**Rule:** ALWAYS read untrusted CI artifact zips with the streaming `Unzip`/`UnzipInflate` plus a byte counter (64 KiB) after a size check (≤ 1 MiB), and re-check the advisories before pinning — because the parser itself is the exposed surface.
+**Evidence:** `https://api.github.com/advisories/GHSA-3xf2-c6c2-98qc`; `specs/export-to-ci/spec.md` AC-103
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews
