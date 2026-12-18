@@ -416,7 +416,7 @@ findings; findings are never changed, merged or deleted):
 - **AC-99** (US-4) IF the `run` in the URL belongs to a PR other than `pr`, or `pr` does not belong to the repo `repoId`, THEN the results page shall show `runs.page.notFound` and render no data of that run.
 - **AC-52** (US-4) The results header shall show the PR number and title, a "Configure run" button, the agent count, the mode text (AC-100), the actual `elapsed` (or `runs.page.running` while running, or `runs.page.recovered` when `recovered_at` is set), and the cost by `cost_status`: `{cost} total` (complete), `runs.page.costPartial` with `{cost}` and `{known}/{total}` (partial), or `runs.page.costUnknown`.
 - **AC-158** (US-4) The results header shall attach to the cost the tooltip `runs.page.costScope`, which states that the shared intent cost is excluded.
-- **AC-100** (US-2, US-4) The client shall show "parallel fan-out (limit {min(L, G)})" only when N ≥ 2 and min(N, L, G) ≥ 2, `runs.page.singleAgent` when N = 1, and `runs.page.sequential` when min(L, G) = 1.
+- **AC-100** (US-2, US-4) The client shall show "parallel fan-out (limit {min(L, G)})" only when N ≥ 2 and min(L, G) ≥ 2, `runs.page.singleAgent` whenever N = 1 regardless of L and G, and `runs.page.sequential` when N ≥ 2 and min(L, G) = 1.
 - **AC-53** (US-3) The results page shall offer a run selector listing the PR's runs from `GET /pulls/:id/multi-agent-runs`.
 - **AC-159** (US-3) WHEN the user selects a run in the run selector, the results page shall set the `run` query parameter to that run's id.
 - **AC-54** (US-4) The results page shall offer a Columns / Tabs toggle with `aria-pressed` on the active option, stored in the `view` query parameter.
@@ -729,7 +729,7 @@ Test conventions for this feature:
 | AC-97 | unit | client RTL picker | mocked 400/404/422/429/network |
 | AC-98 | integration | server it | disabled agent explicitly selected → 200 |
 | AC-99 | unit | client RTL results | run of other PR; PR of other repo |
-| AC-100 | unit | client RTL results + Configure run | N=1; L=1; N=3, L=4 |
+| AC-100 | unit | client RTL results + Configure run | N=1 with L, G ≥ 2; N=1 with L=G=1; N=3 with L=1 or G=1; N=3, L=4, G=8 |
 | AC-101 | unit | client RTL Configure run + results | loading and failing estimate/run/history requests; Run still enabled |
 | AC-102 | unit | client RTL results, fake timers | one failed refetch, then success |
 | AC-103 | unit | client RTL Columns, mocked EventSource | close on done and on unmount |
@@ -813,7 +813,7 @@ Test conventions for this feature:
 | NFR-3 | unit (executor, fakes) | N = min(L, G) = 4, fake LLM with deferred promises released together after all 4 have started | pass if all 4 start before any resolves (true concurrency); the wall-clock ratio is not asserted, because time is not used for synchronisation |
 | NFR-4 | unit | AC-37 (3 permutations), estimate helper called twice on equal input | pass if outputs are deep-equal |
 | NFR-5 | unit (logger spy) | one successful and one partial run | pass if exactly 1 start line and 1 finalization line per run plus 1 queued-time line per agent are logged, and no log field contains a prompt, diff, title or `sk-` pattern |
-| NFR-6 | unit (RTL, keyboard via `userEvent`) + manual a11y pass | tab order through picker checkboxes, toggle, tabs (arrow keys), expanders, switch; disabled buttons focusable | pass if every control is reachable and operable by keyboard and each status has a text label; the manual pass (screen-reader spot check) is recorded in the PR because jsdom cannot judge announcements |
+| NFR-6 | unit (RTL, keyboard via `fireEvent` key events and focus assertions) + manual a11y pass | tab order through picker checkboxes, toggle, tabs (arrow keys), expanders, switch; disabled buttons focusable | pass if every control is reachable and operable by keyboard and each status has a text label; the manual pass (real keyboard navigation and a screen-reader spot check) is mandatory and recorded in the PR because jsdom cannot judge real tab order, focus rings or announcements |
 | NFR-7 | unit | i18n key-presence check for every key named in this spec; Grep for `fan-out via p-queue` | pass if all keys exist in `client/messages/en/runs.json` / `shell.json` and the old string is gone |
 | NFR-8 | integration + mcp unit | AC-8, AC-84, AC-110; existing `/review` and reviews route tests stay green | pass if all are green with no changed assertion |
 | NFR-9 | manual (dependency diff) | `server/package.json` / `client/package.json` dependency sections before vs after (`package.json` is skip-worktree, so a script diff is not reliable) | pass if no runtime dependency was added |
@@ -855,6 +855,8 @@ Test conventions for this feature:
 
 Module interaction: client → server over HTTP only, through `src/lib/api.ts` and hooks. The multi-agent run module
 → reviews module through its service (in-process). MCP is not touched.
+
+**Amendments approved by the user on 2026-12-18 (during plan review, same feature, re-approved in place):** A-1 NFR-6 keyboard verification uses RTL `fireEvent` and focus assertions instead of `userEvent` (not installed, NFR-9); A-2 AC-100 shows `singleAgent` whenever N = 1 regardless of L and G, `sequential` only when N ≥ 2 and min(L, G) = 1.
 
 ## Untrusted inputs
 
