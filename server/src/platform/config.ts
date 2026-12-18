@@ -84,6 +84,10 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Max concurrent agent runs inside one multi-agent run (T4). */
+  multiAgentConcurrency: number;
+  /** Process-wide cap on concurrent multi-agent agent runs (T4). */
+  multiAgentGlobalConcurrency: number;
 };
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -119,5 +123,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    // NOT_IMPLEMENTED (T4): env parsing comes in T4.
+    multiAgentConcurrency: Number.NaN,
+    multiAgentGlobalConcurrency: Number.NaN,
   };
 }

@@ -56,6 +56,20 @@ export class ReviewService {
     throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
   }
 
+  /** Linked (multi-agent) execution. NOT_IMPLEMENTED (T7/T8). */
+  async executeLinkedRuns(
+    _input: {
+      workspaceId: string;
+      prId: string;
+      multiAgentRunId: string;
+      perRunLimit: number;
+      jobs: { agent: AgentRow; runId: string }[];
+    },
+    _logger?: Logger,
+  ): Promise<void> {
+    throw new Error('NOT_IMPLEMENTED');
+  }
+
   /** Delete a whole review run (one agent's pass) + its findings (cascade). */
   async deleteReview(workspaceId: string, reviewId: string): Promise<boolean> {
     return this.repo.deleteReview(workspaceId, reviewId);

@@ -7,7 +7,7 @@ import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
 import { skillPromptBlocks, skillsLogLine, taskLine } from './helpers.js';
-import type { PromptSkillsSource, PrIntentProvider, ProjectContextSource } from './ports.js';
+import type { PromptSkillsSource, PrIntentProvider, ProjectContextSource, AgentSlotQueue } from './ports.js';
 import { loadDiff } from './diff-loader.js';
 import { makePromptLogHook } from './prompt-log.js';
 
@@ -34,6 +34,13 @@ export type RunOutcome = {
   findings: FindingRow[];
   grounding: string;
   raw: Review;
+};
+
+/** Options for a linked (multi-agent) execution; unused until T8. */
+export type ExecuteRunsOptions = {
+  multiAgentRunId?: string;
+  perRunLimit?: number;
+  processSlots?: AgentSlotQueue;
 };
 
 /**
@@ -63,6 +70,7 @@ export class ReviewRunExecutor {
     repo: typeof schema.repos.$inferSelect,
     jobs: { agent: AgentRow; runId: string }[],
     logger?: Logger,
+    _opts?: ExecuteRunsOptions,
   ): Promise<void> {
     // ONE logger fanned out over every queued run: shared pre-work (diff +
     // intent) is streamed into each target agent's Live Log and persisted into

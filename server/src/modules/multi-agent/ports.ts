@@ -1,0 +1,84 @@
+import type { MultiAgentRunStatus } from '@devdigest/shared';
+import type { AgentRow } from '../../db/rows.js';
+
+/** A persisted multi_agent_runs row, as the store returns it. */
+export interface StoredMultiRun {
+  id: string;
+  workspaceId: string;
+  prId: string;
+  status: MultiAgentRunStatus;
+  agentCount: number;
+  concurrencyLimit: number;
+  idempotencyKey: string | null;
+  requestHash: string | null;
+  createdAt: Date;
+  completedAt: Date | null;
+  recoveredAt: Date | null;
+}
+
+/** Persistence port of the multi-agent module. */
+export interface MultiAgentRunStore {
+  findByIdempotencyKey(workspaceId: string, key: string): Promise<StoredMultiRun | null>;
+  findRunningForPull(workspaceId: string, prId: string): Promise<StoredMultiRun | null>;
+  createWithChildren(input: {
+    workspaceId: string;
+    prId: string;
+    agents: { id: string; provider: string; model: string }[];
+    concurrencyLimit: number;
+    idempotencyKey: string | null;
+    requestHash: string;
+  }): Promise<{ multiRun: StoredMultiRun; runIds: string[] }>;
+  getById(workspaceId: string, id: string): Promise<StoredMultiRun | null>;
+  listForPull(workspaceId: string, prId: string): Promise<StoredMultiRun[]>;
+  finalize(id: string, status: MultiAgentRunStatus, completedAt: Date): Promise<boolean>;
+  listRunning(): Promise<StoredMultiRun[]>;
+  markRecovered(id: string, status: MultiAgentRunStatus, recoveredAt: Date): Promise<boolean>;
+}
+
+/** Thrown by the store when a partial unique index rejects a launch. */
+export class UniqueLaunchConflict extends Error {
+  constructor(message = 'unique launch conflict') {
+    super(message);
+    this.name = 'UniqueLaunchConflict';
+  }
+}
+
+/** Subset of the reviews service the multi-agent module uses (T7). */
+export interface LinkedReviewRuns {
+  executeLinkedRuns(
+    input: {
+      workspaceId: string;
+      prId: string;
+      multiAgentRunId: string;
+      perRunLimit: number;
+      jobs: { agent: AgentRow; runId: string }[];
+    },
+    logger?: unknown,
+  ): Promise<void>;
+  linkedRuns(workspaceId: string, multiAgentRunId: string): Promise<unknown[]>;
+  findingAttribution(
+    workspaceId: string,
+    multiAgentRunId: string,
+  ): Promise<{ finding_id: string; agent_id: string | null; run_id: string; multi_agent_run_id: string }[]>;
+  failRunningLinkedRuns(multiAgentRunId: string, message: string): Promise<number>;
+  runHistory(
+    workspaceId: string,
+    agent: { id: string; provider: string; model: string },
+    limit: number,
+  ): Promise<{ duration_ms: number | null; cost_usd: number | null }[]>;
+  pullSummary(workspaceId: string, prId: string): Promise<{ id: string; number: number } | null>;
+}
+
+/** Agents lookup port. */
+export interface AgentDirectory {
+  list(workspaceId: string): Promise<AgentRow[]>;
+}
+
+export interface MultiAgentDeps {
+  store: MultiAgentRunStore;
+  reviews: LinkedReviewRuns;
+  agents: AgentDirectory;
+  limits: { perRun: number; global: number };
+  now: () => Date;
+  logger?: unknown;
+}
