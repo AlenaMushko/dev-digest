@@ -125,6 +125,11 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-18 — Planner that only reads loses everything at its turn cap
+**Insight:** implementation-planner (40 turns) spent all turns on Read/Grep for a 112-AC spec, hit the cap with 0 edits and no `plan.md`; the work was lost and the agent had to be resumed.
+**Rule:** ALWAYS tell a single-file-writing agent to write a draft of its output file by ~60% of its turn budget and refine it with Edit, and put a code map from the spec in its prompt — because a capped agent returns nothing if the file does not exist yet.
+**Evidence:** `specs/export-to-ci/` held only `spec.md` after planner run a4607cb860e6175b7 (40/40 turns, 0 edits)
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -195,6 +200,16 @@ actionable cold.
 **Insight:** Context: evals/ unit-testing, haiku-4-5 as task and judge, `tools: []`, cases "freezes the clock" + "review orchestrator", 3 runs per config. With skill 83% vs 50% without. isReviewStale: with skill 2/3 (A1-A3 and the A4 regex 3/3; one run failed the judge because a comment restated the code, "age 0 ms, far below 7 day threshold"); without skill 0/3 (A1 and A3 pass, A2 0/3: afterEach without `vi.useRealTimers()`; A4 0/3: no comments at all; the judge never ran, so coverage is unscored). Orchestrator 3/3 in both configs (it was 0/3 with the skill while tools were on). Cost with skill: output tokens about 1.4x, duration 1.6-1.8x, with 0 tool calls, so the extra comes from longer tests and a comment above every expect.
 **Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
 **Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
+
+### 2026-12-18 — Agent write guard blocks spec-creator until the run is bound to the feature dir
+**Insight:** spec-creator was refused with "BLOCKED by agent write guard" (only another feature's `spec.md` was writable) because no run was bound to the new feature.
+**Rule:** ALWAYS run `python3 scripts/agent/run.py new --feature <slug> --feature-dir specs/<slug>` before spawning spec-creator or implementation-planner — because the guard allows writes only inside the bound feature dir.
+**Evidence:** `scripts/agent/run.py new`, `guard_agent_writes.py`
+
+### 2026-12-18 — Editing an approved spec breaks approval; re-approve from draft and check exit codes
+**Insight:** a point edit to an approved `spec.md` makes `specs.py verify` fail (sha256 mismatch) and blocks the planner hook; `specs.py approve --by-user` refuses unless `Status: draft`. Piping approve/verify through `| tail` in an `&&` chain swallowed the failure and a commit was made before approval succeeded.
+**Rule:** ALWAYS set `Status: draft`, run `approve --by-user`, then `verify`, and only then commit, without piping those commands through `tail` — because the pipe hides their non-zero exit codes.
+**Evidence:** `scripts/agent/specs.py` → `approve`, `verify`
 
 ## Session Notes
 
