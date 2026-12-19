@@ -75,18 +75,30 @@ export class ReviewService {
     throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
   }
 
-  /** Linked (multi-agent) execution. NOT_IMPLEMENTED (T7/T8). */
+  /**
+   * Linked (multi-agent) execution: the runs already exist (created with their
+   * parent); this loads the PR and runs the agents under the per-run limit and
+   * the process-wide slot queue. Resolves when every agent has settled.
+   */
   async executeLinkedRuns(
-    _input: {
+    input: {
       workspaceId: string;
       prId: string;
       multiAgentRunId: string;
       perRunLimit: number;
       jobs: { agent: AgentRow; runId: string }[];
     },
-    _logger?: Logger,
+    logger?: Logger,
   ): Promise<void> {
-    throw new Error('NOT_IMPLEMENTED');
+    const pull = await this.repo.getPull(input.workspaceId, input.prId);
+    if (!pull) throw new NotFoundError('Pull request not found');
+    const repo = await this.repo.getRepo(pull.repoId);
+    if (!repo) throw new NotFoundError('Repo not found');
+    await this.executor.executeRuns(input.workspaceId, pull, repo, input.jobs, logger, {
+      multiAgentRunId: input.multiAgentRunId,
+      perRunLimit: input.perRunLimit,
+      processSlots: this.container.multiAgentSlots,
+    });
   }
 
   /** Runs of one multi-agent run in creation order, with review + findings. */
