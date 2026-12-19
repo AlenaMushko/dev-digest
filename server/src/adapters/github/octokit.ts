@@ -37,6 +37,37 @@ export class GitHubArtifactError extends Error {
   }
 }
 
+const COMPARE_PAGE_SIZE = 100;
+/** The compare API lists at most 250 commits. */
+const MAX_BRANCH_COMMITS = 250;
+const COMMIT_DETAIL_CONCURRENCY = 5;
+
+/** Largest repository file DevDigest compares (workflow, runner bundle ~0.6 MB, config). */
+const MAX_FILE_CONTENT_BYTES = 1024 * 1024;
+
+async function readCapped(body: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new Error(`file exceeds ${max} bytes`);
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
 const statusOf = (e: unknown): number | undefined => (e as { status?: number })?.status;
 const headerOf = (res: { headers?: Record<string, unknown> }, name: string): string | null => {
   const v = res.headers?.[name];
@@ -500,6 +531,13 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
+  /**
+   * Commits `since...branch` with the paths each touched. The compare API serves at most 250
+   * commits; a longer branch is refused (fail closed) rather than silently truncated, because a
+   * dropped commit could hide a foreign edit of a path the export writes. Per-commit detail
+   * requests run with bounded concurrency. A single commit's file list is GitHub's first page
+   * (up to 300 files); the foreign-commit confirmation gate still applies to such commits.
+   */
   async listBranchCommits(
     repo: RepoRef,
     opts: { branch: string; since: string },
@@ -507,28 +545,48 @@ export class OctokitGitHubClient implements GitHubClient {
     return withRetry(() =>
       withTimeout(
         (async () => {
-          const cmp = await this.octokit.rest.repos.compareCommitsWithBasehead({
-            owner: repo.owner,
-            repo: repo.name,
-            basehead: `${opts.since}...${opts.branch}`,
-            per_page: 100,
-          });
-          const out: BranchCommit[] = [];
-          for (const c of cmp.data.commits) {
-            const detail = await this.octokit.rest.repos.getCommit({
+          const shas: string[] = [];
+          for (let page = 1; ; page++) {
+            const cmp = await this.octokit.rest.repos.compareCommitsWithBasehead({
               owner: repo.owner,
               repo: repo.name,
-              ref: c.sha,
+              basehead: `${opts.since}...${opts.branch}`,
+              per_page: COMPARE_PAGE_SIZE,
+              page,
             });
-            out.push({ sha: c.sha, paths: (detail.data.files ?? []).map((f) => f.filename) });
+            if (cmp.data.total_commits > MAX_BRANCH_COMMITS) {
+              throw new Error(`devdigest/ci is more than ${MAX_BRANCH_COMMITS} commits ahead of its base`);
+            }
+            shas.push(...cmp.data.commits.map((c) => c.sha));
+            if (shas.length >= cmp.data.total_commits || cmp.data.commits.length === 0) break;
           }
+          const out: BranchCommit[] = new Array(shas.length);
+          let next = 0;
+          const worker = async () => {
+            while (next < shas.length) {
+              const i = next++;
+              const detail = await this.octokit.rest.repos.getCommit({
+                owner: repo.owner,
+                repo: repo.name,
+                ref: shas[i]!,
+              });
+              out[i] = { sha: shas[i]!, paths: (detail.data.files ?? []).map((f) => f.filename) };
+            }
+          };
+          await Promise.all(Array.from({ length: Math.min(COMMIT_DETAIL_CONCURRENCY, shas.length) }, worker));
           return out;
         })(),
-        TIMEOUT * 2,
+        TIMEOUT * 3,
       ),
     );
   }
 
+  /**
+   * Raw bytes of one file. Octokit's default body parsing decodes `text/*; charset=utf-8`
+   * responses with `text()` (drops a BOM, replaces invalid sequences, and yields "" when the read
+   * fails), so the hash would not be over what GitHub holds. The body is therefore taken as an
+   * unparsed stream and read to bytes under a cap.
+   */
   async getFileContents(repo: RepoRef, path: string, ref: string): Promise<RepoFileContent | null> {
     return withRetry(() =>
       withTimeout(
@@ -540,11 +598,11 @@ export class OctokitGitHubClient implements GitHubClient {
               path,
               ref,
               headers: { accept: 'application/vnd.github.raw+json' },
+              request: { parseSuccessResponseBody: false },
             });
-            const data = res.data as unknown;
-            if (typeof data !== 'string' && !(data instanceof ArrayBuffer)) return null; // directory listing
-            const bytes =
-              typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+            const body = res.data as unknown;
+            if (!body || typeof (body as ReadableStream<Uint8Array>).getReader !== 'function') return null;
+            const bytes = await readCapped(body as ReadableStream<Uint8Array>, MAX_FILE_CONTENT_BYTES);
             return { sha256: createHash('sha256').update(bytes).digest('hex'), bytes };
           } catch (e) {
             if (statusOf(e) === 404) return null;

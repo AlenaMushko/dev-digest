@@ -132,3 +132,72 @@ describe('downloadArtifact (AC-103 cap)', () => {
     await expect(c.downloadArtifact(repo, 1, 10)).rejects.toMatchObject({ code: 'artifact_expired' });
   });
 });
+
+describe('getFileContents byte integrity (T34, risk 2) — real Octokit, stubbed fetch', () => {
+  async function withBody(body: Uint8Array, contentType = 'application/vnd.github.raw; charset=utf-8', status = 200) {
+    const { Octokit } = await import('octokit');
+    const calls: string[] = [];
+    const octokit = new Octokit({
+      auth: 'x',
+      request: { fetch: async (url: string) => { calls.push(String(url)); return new Response(body, { status, headers: { 'content-type': contentType } }); } },
+    });
+    const c = new OctokitGitHubClient('ghp_unit');
+    (c as unknown as { octokit: object }).octokit = octokit;
+    return { c, calls };
+  }
+  const sha = async (b: Uint8Array) => (await import('node:crypto')).createHash('sha256').update(b).digest('hex');
+
+  it('keeps a UTF-8 BOM, CRLF and invalid UTF-8 bytes exactly (the hash is over the real bytes)', async () => {
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x6e, 0x61, 0x6d, 0x65, 0x3a, 0x20, 0x61, 0x0d, 0x0a, 0xff, 0xfe, 0x0a]);
+    const { c } = await withBody(bytes);
+    const f = await c.getFileContents(repo, '.github/workflows/devdigest-review.yml', 'main');
+    expect(Array.from(f!.bytes)).toEqual(Array.from(bytes));
+    expect(f!.sha256).toBe(await sha(bytes));
+  });
+
+  it('returns null for 404 and rejects a body over the cap instead of hashing a partial read', async () => {
+    const nf = await withBody(new Uint8Array(), 'application/json', 404);
+    expect(await nf.c.getFileContents(repo, 'x', 'main')).toBeNull();
+    const big = await withBody(new Uint8Array(2 * 1024 * 1024));
+    await expect(big.c.getFileContents(repo, 'x', 'main')).rejects.toThrow(/too large|exceeds/i);
+  });
+});
+
+describe('listBranchCommits pagination and request amplification (T34, risk 3)', () => {
+  const shas = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ sha: `c${from + i}` }));
+  function stub(total: number) {
+    const compare = vi.fn(async ({ page = 1, per_page = 100 }: { page?: number; per_page?: number }) => ({
+      data: { total_commits: total, commits: shas(Math.max(0, Math.min(per_page, total - (page - 1) * per_page)), (page - 1) * per_page) },
+    }));
+    let live = 0;
+    let peak = 0;
+    const getCommit = vi.fn(async ({ ref }: { ref: string }) => {
+      live++; peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 1));
+      live--;
+      return { data: { files: [{ filename: `f-${ref}` }] } };
+    });
+    return { s: { rest: { repos: { compareCommitsWithBasehead: compare, getCommit } } }, compare, getCommit, peak: () => peak };
+  }
+  const opts = { branch: 'devdigest/ci', since: 'main' };
+
+  it('pages through the compare result so commits beyond the first 100 are not dropped', async () => {
+    const { s, compare } = stub(230);
+    const out = await client(s).listBranchCommits(repo, opts);
+    expect(out).toHaveLength(230);
+    expect(compare).toHaveBeenCalledTimes(3);
+  });
+
+  it('bounds concurrent per-commit requests', async () => {
+    const st = stub(60);
+    await client(st.s).listBranchCommits(repo, opts);
+    expect(st.getCommit).toHaveBeenCalledTimes(60);
+    expect(st.peak()).toBeLessThanOrEqual(5);
+  });
+
+  it('fails closed (no silent truncation) when the branch is more than 250 commits ahead', async () => {
+    const st = stub(400);
+    await expect(client(st.s).listBranchCommits(repo, opts)).rejects.toThrow(/more than 250/);
+    expect(st.getCommit).not.toHaveBeenCalled();
+  });
+});

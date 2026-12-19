@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { screen, cleanup, fireEvent, within } from "@testing-library/react";
 import type { CiPreflight } from "@devdigest/shared";
-import { renderIntl, msg, preflight, preview, mutation, query, WORKFLOW_PATH } from "@/test/ci-fixtures";
+import { NextIntlClientProvider } from "next-intl";
+import { ToastProvider } from "@/lib/toast";
+import { renderIntl, msg, ciMessages, preflight, preview, mutation, query, WORKFLOW_PATH } from "@/test/ci-fixtures";
 
 const h = vi.hoisted(() => ({
   repos: [] as { id: string; full_name: string }[],
@@ -56,7 +58,14 @@ describe("Target step (AC-1, AC-2, AC-3)", () => {
   it("AC-1: renders nothing while closed and the dialog once opened", () => {
     const { rerender } = open({ open: false });
     expect(screen.queryByRole("dialog")).toBeNull();
-    rerender(<ExportWizard agentId="ag1" agentName="Security Reviewer" open onClose={() => {}} />);
+    // RTL's rerender replaces the whole tree, so the providers renderIntl added must be re-supplied.
+    rerender(
+      <NextIntlClientProvider locale="en" messages={{ ci: ciMessages }} onError={() => {}} getMessageFallback={({ namespace, key }) => `${namespace}.${key}`}>
+        <ToastProvider>
+          <ExportWizard agentId="ag1" agentName="Security Reviewer" open onClose={() => {}} />
+        </ToastProvider>
+      </NextIntlClientProvider>,
+    );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

@@ -41,11 +41,22 @@ const indent = (block: string, spaces: number) =>
     .map((l) => ' '.repeat(spaces) + l)
     .join('\n');
 
+/** `pull_request` activity types GitHub accepts; anything else is refused before it reaches the YAML. */
+const PULL_REQUEST_ACTIVITY_TYPES: ReadonlySet<string> = new Set([
+  'assigned', 'unassigned', 'labeled', 'unlabeled', 'opened', 'edited', 'closed', 'reopened', 'synchronize',
+  'converted_to_draft', 'locked', 'unlocked', 'enqueued', 'dequeued', 'milestoned', 'demilestoned',
+  'ready_for_review', 'review_requested', 'review_request_removed', 'auto_merge_enabled', 'auto_merge_disabled',
+]);
+
 /** Deterministic workflow text (R3); secrets only as `${{ secrets.NAME }}` references. */
 export function generateWorkflow(opts: WorkflowOptions): string {
   const secret = providerSecretName(opts.provider);
   if (!secret) throw new CiError('provider_unsupported', `provider_unsupported: ${opts.provider}`);
   const slug = sanitizeAgentSlug(opts.agentSlug);
+  const unknown = opts.triggers.filter((t) => !PULL_REQUEST_ACTIVITY_TYPES.has(t));
+  if (opts.triggers.length === 0 || unknown.length > 0) {
+    throw new CiError('workflow_invalid', 'workflow_invalid: unsupported pull_request trigger', { triggers: unknown });
+  }
   const types = opts.triggers.map((t) => JSON.stringify(t)).join(', ');
   const advisory = opts.ciFailOn === 'never';
   const { checkout, setupNode, uploadArtifact } = ACTION_PINS;
