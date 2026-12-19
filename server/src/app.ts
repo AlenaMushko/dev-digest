@@ -20,6 +20,7 @@ import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
 import { createBriefService } from './modules/brief/wiring.js';
 import { createOnboardingService } from './modules/onboarding/wiring.js';
+import { createMultiAgentRunService } from './modules/multi-agent/wiring.js';
 
 // Attach the DI container to every request/instance.
 declare module 'fastify' {
@@ -85,6 +86,15 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     if (reaped > 0) app.log.info({ reaped }, 'reaped stale running agent_runs on boot');
   } catch (err) {
     app.log.warn({ err: (err as Error).message }, 'stale-run reaping failed (non-fatal)');
+  }
+
+  // Multi-agent runs left 'running' by a dead process are finalized from their
+  // (now reaped) agent runs. After the stale-run reaper so statuses are terminal.
+  try {
+    const recovered = await createMultiAgentRunService(container).recoverOnBoot();
+    if (recovered > 0) app.log.info({ recovered }, 'recovered multi-agent runs on boot');
+  } catch (err) {
+    app.log.warn({ err: (err as Error).message }, 'multi-agent recovery failed (non-fatal)');
   }
 
   // Onboarding generations left queued/running by a dead process become failed/interrupted (AC-56).
