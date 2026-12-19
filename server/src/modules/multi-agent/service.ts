@@ -5,6 +5,7 @@ import {
   type AgentRunEstimates,
   type MultiAgentRun,
   type MultiAgentRunSummary,
+  type RepoMultiAgentRunSummary,
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { redactText } from '../_shared/redact.js';
@@ -292,6 +293,19 @@ export class MultiAgentRunService {
     if (!(await reviews.pullSummary(workspaceId, prId))) throw new NotFoundError('Pull request not found');
     const rows = await store.listForPull(workspaceId, prId);
     return Promise.all(rows.map((r) => this.summarize(workspaceId, r)));
+  }
+
+  /** Newest runs across the PRs of one repo (the results page opens on the latest). */
+  async listForRepo(workspaceId: string, repoId: string, limit = 10): Promise<RepoMultiAgentRunSummary[]> {
+    const rows = await this.deps.store.listForRepo(workspaceId, repoId, limit);
+    return Promise.all(
+      rows.map(async ({ run, prNumber, prTitle }) => ({
+        ...(await this.summarize(workspaceId, run)),
+        pr_id: run.prId,
+        pr_number: prNumber,
+        pr_title: prTitle,
+      })),
+    );
   }
 
   private async summarize(workspaceId: string, r: StoredMultiRun): Promise<MultiAgentRunSummary> {

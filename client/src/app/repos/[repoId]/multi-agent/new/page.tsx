@@ -15,7 +15,7 @@ export default async function ConfigureRunPage({ params }: { params: Promise<{ r
   const { repoId } = await params;
   const t = await getTranslations("runs");
   return (
-    <AppShell crumb={[{ label: t("crumb"), href: `/repos/${repoId}/multi-agent` }, { label: t("configure") }]}>
+    <AppShell crumb={[{ label: t("page.crumb"), href: `/repos/${repoId}/multi-agent` }, { label: t("page.configure") }]}>
       <ConfigureRunView repoId={repoId} />
     </AppShell>
   );

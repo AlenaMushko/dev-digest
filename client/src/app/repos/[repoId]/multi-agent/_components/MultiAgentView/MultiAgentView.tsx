@@ -5,11 +5,13 @@
 
 import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState } from "@devdigest/ui";
 import { ApiError } from "@/lib/api";
 import { usePulls } from "@/lib/hooks/core";
-import { useMultiAgentRun, usePrMultiAgentRuns } from "@/lib/hooks/multi-agent";
+import { useMultiAgentRun, usePrMultiAgentRuns, useRepoMultiAgentRuns } from "@/lib/hooks/multi-agent";
+import { queryKeys } from "@/lib/hooks/keys";
 import { NO_VALUE, formatDurationMs, formatUsd } from "@/lib/format";
 import { parseView, runMode } from "@/lib/multi-agent";
 import RunTraceDrawer from "@/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer";
@@ -44,6 +46,24 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
   const runId = screen.kind === "show" ? screen.runId : null;
   const runQuery = useMultiAgentRun(runId);
 
+  // No `pr` in the URL (e.g. the sidebar link): open on the newest run of the repo.
+  const qc = useQueryClient();
+  const latest = useRepoMultiAgentRuns(screen.kind === "noPr" ? repoId : null);
+  const newest = latest.data?.[0];
+  React.useEffect(() => {
+    if (screen.kind === "noPr" && newest) {
+      router.replace(`/repos/${repoId}/multi-agent?pr=${newest.pr_id}&run=${newest.id}`);
+    }
+  }, [screen.kind, newest, router, repoId]);
+
+  // A run that finished must show its final status in the run selector too.
+  const runStatus = runQuery.data?.status;
+  React.useEffect(() => {
+    if (prId && runStatus && runStatus !== "running") {
+      void qc.invalidateQueries({ queryKey: queryKeys.prMultiAgentRuns(prId) });
+    }
+  }, [qc, prId, runStatus]);
+
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     next.set(key, value);
@@ -64,6 +84,9 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
 
   if (screen.kind === "loading") return <div style={s.root} aria-busy="true">{message("…")}</div>;
   if (screen.kind === "notFound") return <div style={s.root}>{message(t("page.notFound"))}</div>;
+  if (screen.kind === "noPr" && (latest.isPending || newest)) {
+    return <div style={s.root} aria-busy="true">{message("…")}</div>;
+  }
   if (screen.kind === "noPr" || screen.kind === "noRun") {
     return (
       <div style={s.root}>

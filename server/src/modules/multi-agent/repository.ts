@@ -132,6 +132,23 @@ export class MultiAgentRepository implements MultiAgentRunStore {
     return rows.map(toStored);
   }
 
+  async listForRepo(workspaceId: string, repoId: string, limit: number) {
+    const rows = await this.db
+      .select({ run: t.multiAgentRuns, prNumber: t.pullRequests.number, prTitle: t.pullRequests.title })
+      .from(t.multiAgentRuns)
+      .innerJoin(t.pullRequests, eq(t.pullRequests.id, t.multiAgentRuns.prId))
+      .where(
+        and(
+          eq(t.multiAgentRuns.workspaceId, workspaceId),
+          eq(t.pullRequests.workspaceId, workspaceId),
+          eq(t.pullRequests.repoId, repoId),
+        ),
+      )
+      .orderBy(desc(t.multiAgentRuns.ranAt))
+      .limit(limit);
+    return rows.map((r) => ({ run: toStored(r.run), prNumber: r.prNumber, prTitle: r.prTitle }));
+  }
+
   /** Guarded: only a still-running parent changes, so the first terminal write wins. */
   async finalize(id: string, status: MultiAgentRunStatus, completedAt: Date): Promise<boolean> {
     const rows = await this.db

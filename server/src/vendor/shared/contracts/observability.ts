@@ -141,6 +141,14 @@ export const MultiAgentRunSummary = z.object({
 });
 export type MultiAgentRunSummary = z.infer<typeof MultiAgentRunSummary>;
 
+/** One row of GET /repos/:id/multi-agent-runs: a summary plus the PR it ran on. */
+export const RepoMultiAgentRunSummary = MultiAgentRunSummary.extend({
+  pr_id: z.string(),
+  pr_number: z.number().int(),
+  pr_title: z.string(),
+});
+export type RepoMultiAgentRunSummary = z.infer<typeof RepoMultiAgentRunSummary>;
+
 /** Estimate for one agent from comparable run history. */
 export const AgentRunEstimate = z.object({
   agent_id: z.string(),

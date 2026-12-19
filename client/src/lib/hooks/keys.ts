@@ -68,5 +68,6 @@ export const queryKeys = {
 
   runEstimates: () => ["run-estimates"] as const,
   multiAgentRun: (id: Id) => ["multi-agent-run", id] as const,
+  repoMultiAgentRuns: (repoId: Id) => ["repo-multi-agent-runs", repoId] as const,
   prMultiAgentRuns: (prId: Id) => ["pr-multi-agent-runs", prId] as const,
 };

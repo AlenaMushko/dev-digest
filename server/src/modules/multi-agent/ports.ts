@@ -31,6 +31,12 @@ export interface MultiAgentRunStore {
   getById(workspaceId: string, id: string): Promise<StoredMultiRun | null>;
   listForPull(workspaceId: string, prId: string): Promise<StoredMultiRun[]>;
   finalize(id: string, status: MultiAgentRunStatus, completedAt: Date): Promise<boolean>;
+  /** Newest runs of every PR of a repo, with the PR number and title. */
+  listForRepo(
+    workspaceId: string,
+    repoId: string,
+    limit: number,
+  ): Promise<{ run: StoredMultiRun; prNumber: number; prTitle: string }[]>;
   listRunning(): Promise<StoredMultiRun[]>;
   markRecovered(id: string, status: MultiAgentRunStatus, recoveredAt: Date): Promise<boolean>;
 }

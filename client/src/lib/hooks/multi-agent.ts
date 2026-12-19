@@ -12,6 +12,7 @@ import type {
   FindingRecord,
   MultiAgentRun,
   MultiAgentRunSummary,
+  RepoMultiAgentRunSummary,
 } from "@devdigest/shared";
 import { ApiError, api } from "../api";
 import { launchErrorKey } from "../multi-agent";
@@ -55,6 +56,16 @@ export function usePrMultiAgentRuns(prId: string | null) {
     queryKey: queryKeys.prMultiAgentRuns(prId),
     queryFn: () => api.get<MultiAgentRunSummary[]>(`/pulls/${prId}/multi-agent-runs`),
     enabled: !!prId,
+  });
+}
+
+/** Newest multi-agent runs across the PRs of a repo (the page opens on the latest). */
+export function useRepoMultiAgentRuns(repoId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repoMultiAgentRuns(repoId),
+    queryFn: () => api.get<RepoMultiAgentRunSummary[]>(`/repos/${repoId}/multi-agent-runs`),
+    enabled: !!repoId,
+    meta: { inlineError: true },
   });
 }
 

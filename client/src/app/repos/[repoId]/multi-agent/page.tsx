@@ -14,7 +14,7 @@ export default async function MultiAgentPage({ params }: { params: Promise<{ rep
   const { repoId } = await params;
   const t = await getTranslations("runs");
   return (
-    <AppShell crumb={[{ label: t("crumb") }]}>
+    <AppShell crumb={[{ label: t("page.crumb") }]}>
       <MultiAgentView repoId={repoId} />
     </AppShell>
   );

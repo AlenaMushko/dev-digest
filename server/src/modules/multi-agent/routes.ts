@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { AgentRunEstimates, MultiAgentRun, MultiAgentRunSummary } from '@devdigest/shared';
+import { AgentRunEstimates, MultiAgentRun, MultiAgentRunSummary, RepoMultiAgentRunSummary } from '@devdigest/shared';
 import { z } from 'zod';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -11,6 +11,7 @@ import { createMultiAgentRunService } from './wiring.js';
  *   POST /pulls/:id/multi-agent-run   -> launch (1-8 agents, optional Idempotency-Key)
  *   GET  /multi-agent-runs/:id        -> one run with columns and groups
  *   GET  /pulls/:id/multi-agent-runs  -> history for a PR, newest first
+ *   GET  /repos/:id/multi-agent-runs  -> newest runs across a repo's PRs
  *   GET  /agents/run-estimates        -> estimates from comparable history
  *
  * The launch route declares NO body or header schema on purpose (D1): the
@@ -52,6 +53,15 @@ export default async function multiAgentRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(container, req);
       return service.listForPull(workspaceId, req.params.id);
+    },
+  );
+
+  app.get(
+    '/repos/:id/multi-agent-runs',
+    { schema: { params: IdParams, response: { 200: z.array(RepoMultiAgentRunSummary) } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.listForRepo(workspaceId, req.params.id);
     },
   );
 
