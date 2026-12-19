@@ -30,6 +30,7 @@ flowchart TD
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions · context"]
   CTX["/repos/:repoId/context<br/>project documents"]
+  MA["/repos/:repoId/multi-agent<br/>columns · tabs · where agents disagree"] --> MAN["/multi-agent/new<br/>configure run"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -39,9 +40,20 @@ flowchart TD
   SKILL -->|"/skills/:id/agents · /stats · /versions · /versions/:v/restore"| API
   SETTINGS -->|"/settings · /providers"| API
   CTX -->|"GET /repos/:id/context · GET|PUT /context/file · /context/usage"| API
+  MA -->|"GET /multi-agent-runs/:id (poll 4 s while running) · /pulls/:id/multi-agent-runs"| API
+  MAN -->|"GET /agents/run-estimates · POST /pulls/:id/multi-agent-run"| API
+  PR -->|"agent picker: POST /pulls/:id/multi-agent-run"| API
   AGENT -->|"GET|PUT /agents/:id/context"| API
   SKILL -->|"GET|PUT /skills/:id/context"| API
 ```
+
+**Multi-Agent Review.** The PR header's `AgentPicker` (replaces the old run dropdown) and the Configure run
+page share `useMultiAgentLaunch` (`src/lib/hooks/multi-agent.ts`): one `Idempotency-Key` per user action,
+the same key on Retry after a network failure, errors toasted from `runs.errors.*`. The results page keeps
+`pr`, `run` and `view` in the URL; the `pr` and `run` values are untrusted and a run of another PR is never
+rendered. The run is polled every 4 s while `running` (the next fetch is scheduled after the previous answer
+rendered); queued/running columns stream their live line over SSE. Learn / Turn into eval case are
+disabled placeholders.
 
 **Project Context (F002).** Hooks live in `src/lib/hooks/context.ts` (plus `useContextFiles` in
 `core.ts`).

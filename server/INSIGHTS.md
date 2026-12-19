@@ -223,6 +223,11 @@ actionable cold.
 **Rule:** ALWAYS drive the sources banner from `brief.sources[].status` (missing|stale|degraded|skipped) and keep the LLM-failure banner on `coverage.llm` — because the two causes are independent and users act on them differently.
 **Evidence:** `client/.../PrBriefCard/PrBriefCard.tsx` → `UNAVAILABLE_SOURCE_STATUSES`; test `PrBriefCard.sources.test.tsx`
 
+### 2026-12-19 — Order rows inserted in one transaction with clock_timestamp(), not defaultNow()
+**Insight:** `defaultNow()` returns the transaction start time, so child rows inserted in one `db.transaction` all get the same `ran_at` and "creation order" (request order of agents) is lost on read.
+**Rule:** ALWAYS set `ranAt: sql\`clock_timestamp()\`` on rows whose insertion order matters inside one transaction and order reads by `ran_at, id` — because the id is random.
+**Evidence:** `server/src/modules/multi-agent/repository.ts` → `createWithChildren()`; `server/src/modules/reviews/repository/run.repo.ts` → `listLinkedRuns()`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm

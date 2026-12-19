@@ -125,6 +125,11 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-19 — A locked RED test can hide a fixture bug that no correct implementation passes
+**Insight:** RED proves a test fails, not that it can pass. In `AgentPicker.test.tsx` the default POST stub wraps the body twice (`{body:{id}}`), so the navigation URL can never contain the run id; and the AC-106 cleanup test fails on a describe title in the locked picker test that names the removed component.
+**Rule:** ALWAYS dry-run each locked test against a minimal correct implementation before locking it (or have `red_check` also prove one GREEN path) — because a wrong fixture is only found at the end and needs the user's approval to fix.
+**Evidence:** `client/src/app/repos/[repoId]/pulls/[number]/_components/AgentPicker/AgentPicker.test.tsx` → `setup()`, describe "AgentPicker smoke"; `client/src/test/multi-agent-cleanup.test.ts` "AC-106"
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -178,6 +183,11 @@ actionable cold.
 **Insight:** `pnpm eval:benchmark` scores a skill with regex checks on the reply's code plus an LLM judge. The generated tests are never compiled, run or mutation-tested. Separately, `append_insight.py --help` treats `--help` as a file path and creates a file named `--help` from the template.
 **Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
 **Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
+
+### 2026-12-19 — The agent harness snapshot fails in a git worktree; the guard matches "agent-run" in Bash
+**Insight:** `scripts/agent/snapshot.py` sets `GIT_ALTERNATE_OBJECT_DIRECTORIES` to `<absolute-git-dir>/objects`; in a linked worktree that dir (`.git/worktrees/<name>/objects`) does not exist, so `snapshot take`, and the `verify`/`acceptance` steps that need it, abort. Separately, the Bash guard blocks any command whose text contains the substring `agent-run` (for example `multi-agent-run`).
+**Rule:** ALWAYS run the final harness checks from the main checkout (not a worktree) and create files that contain `agent-run` with the Write tool — because the harness cannot be edited and neither problem shows until the final gate.
+**Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; command `python3 scripts/agent/snapshot.py take --label final`
 
 ## Recurring Errors & Fixes
 
