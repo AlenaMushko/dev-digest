@@ -190,6 +190,16 @@ export function Gallery() {
               { key: "c", label: "Evals", icon: "FlaskConical" },
             ]}
           />
+          <Tabs
+            semantic
+            value={tab}
+            onChange={setTab}
+            pad="0"
+            tabs={[
+              { key: "a", label: "Semantic A" },
+              { key: "b", label: "Semantic B" },
+            ]}
+          />
         </div>
         <Dropdown
           trigger={<Button kind="secondary" iconRight="ChevronDown">Menu</Button>}

@@ -1,5 +1,4 @@
-import { reviewPullRequest, type ReviewOutcome } from '@devdigest/reviewer-core';
-import { StructuredOutputError } from '@devdigest/reviewer-core/llm/openrouter.js';
+import { reviewPullRequest, StructuredOutputError, type ReviewOutcome } from '@devdigest/reviewer-core';
 import type { LLMProvider, PrDetail, UnifiedDiff } from '@devdigest/shared';
 import type { LoadedConfig } from './config.js';
 
