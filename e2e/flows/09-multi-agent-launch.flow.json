@@ -1,0 +1,20 @@
+{
+  "name": "Launch a multi-agent review from the PR page",
+  "description": "On PR #482, open the agent picker, pick two seeded agents, launch one multi-agent run and land on the results URL. Asserts launch (HTTP 200) and navigation only; runs may end failed without a provider key, which is expected and not asserted. Creates a multi-agent run in the throw-away DB, so it sorts after the read-only flows. Run it only through `npm run e2e:hermetic` (scripts/e2e.sh refuses to start when a provider key is configured); `npm test` against a self-started stack is not guarded.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Run Review"], "label": "open the agent picker" },
+    { "cmd": ["wait", "--text", "Clear"], "label": "the picker lists the agents" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Clear"], "label": "start from an empty selection" },
+    { "cmd": ["find", "role", "checkbox", "click", "--name", "General Reviewer"], "label": "pick the first agent" },
+    { "cmd": ["find", "role", "checkbox", "click", "--name", "Security Reviewer"], "label": "pick the second agent" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Run multi-agent review (2)"], "label": "launch the run" },
+    { "cmd": ["wait", "--url", "/multi-agent?pr="], "label": "navigate to the results page" },
+    { "cmd": ["wait", "--url", "run="], "label": "the new run id is in the URL" },
+    { "cmd": ["wait", "--text", "Configure run"], "label": "the results header renders" }
+  ]
+}
