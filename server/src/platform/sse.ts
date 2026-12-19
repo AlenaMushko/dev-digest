@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { RunEvent, RunEventKind } from '@devdigest/shared';
+import { redactRunError } from '../modules/_shared/run-error-redact.js';
 
 /**
  * SSE / run-log bus.
@@ -53,7 +54,8 @@ export class RunBus {
     const e = this.emitterFor(runId);
     const next = (this.seq.get(runId) ?? 0) + 1;
     this.seq.set(runId, next);
-    const event: RunEvent = { runId, seq: next, kind, msg, t: clockTime(), data };
+    const safeMsg = kind === 'error' ? redactRunError(msg) : msg;
+    const event: RunEvent = { runId, seq: next, kind, msg: safeMsg, t: clockTime(), data };
     this.buffers.get(runId)!.push(event);
     e.emit('event', event);
     return event;
