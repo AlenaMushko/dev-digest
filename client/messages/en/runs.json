@@ -175,6 +175,7 @@
     "costPartial": "+ {known}/{total} agents with data",
     "durationUnknown": "Duration unknown",
     "noData": "No data yet",
+    "loading": "Loading estimate…",
     "scope": "Estimate based on recent runs of the selected agents",
     "approx": "≈ {value}"
   },
