@@ -14,6 +14,7 @@
     "title": "Where agents disagree",
     "onlyConflicts": "Show only conflicts",
     "empty": "No conflicts — the agents agree on every flagged location.",
+    "emptyConflicts": "No conflicts between the agents.",
     "didNotFlag": "did not flag",
     "flagged": "flagged",
     "pending": "pending",
