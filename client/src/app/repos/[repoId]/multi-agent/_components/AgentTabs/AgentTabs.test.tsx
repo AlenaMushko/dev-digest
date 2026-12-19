@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import type { AbstractIntlMessages } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -117,12 +117,12 @@ describe("AgentTabs", () => {
     mount();
     expand("SQL injection");
     fireEvent.click(screen.getByRole("button", { name: msg("runs.actions.accept") }));
-    await vi.waitFor(() => expect(fetchPosts()).toHaveLength(1));
+    await waitFor(() => expect(fetchPosts()).toHaveLength(1));
     expect(new URL(fetchPosts()[0]![0] as string).pathname).toBe("/findings/F1/accept");
     expand("Rename variable");
     const dismiss = screen.getAllByRole("button", { name: msg("runs.actions.dismiss") });
     fireEvent.click(dismiss[dismiss.length - 1]!);
-    await vi.waitFor(() => expect(fetchPosts()).toHaveLength(2));
+    await waitFor(() => expect(fetchPosts()).toHaveLength(2));
     expect(new URL(fetchPosts()[1]![0] as string).pathname).toBe("/findings/F2/dismiss");
   });
 
