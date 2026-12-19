@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
       { key: "pulls", label: "Pull Requests", icon: "GitPullRequest", href: "/repos/:repoId/pulls", gKey: "p" },
       { key: "onboarding-tour", label: "Onboarding Tour", icon: "Workflow", href: "/repos/:repoId/onboarding" },
       { key: "context", label: "Project Context", icon: "FileText", href: "/repos/:repoId/context" },
+      { key: "multi-agent", label: "Multi-Agent Review", icon: "Cpu", href: "/repos/:repoId/multi-agent" },
     ],
   },
   {
