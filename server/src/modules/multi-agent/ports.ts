@@ -1,4 +1,4 @@
-import type { MultiAgentRunStatus } from '@devdigest/shared';
+import type { FindingRecord, MultiAgentRunStatus } from '@devdigest/shared';
 import type { AgentRow } from '../../db/rows.js';
 
 /** A persisted multi_agent_runs row, as the store returns it. */
@@ -43,6 +43,24 @@ export class UniqueLaunchConflict extends Error {
   }
 }
 
+/** One linked agent run as the reviews service returns it (structural copy, no cross-module import). */
+export interface LinkedRunView {
+  run_id: string;
+  agent_id: string | null;
+  agent_name: string | null;
+  provider: string | null;
+  model: string | null;
+  status: string | null;
+  started_at: string | null;
+  error: string | null;
+  verdict: string | null;
+  score: number | null;
+  summary: string | null;
+  duration_ms: number | null;
+  cost_usd: number | null;
+  findings: FindingRecord[];
+}
+
 /** Subset of the reviews service the multi-agent module uses (T7). */
 export interface LinkedReviewRuns {
   executeLinkedRuns(
@@ -55,7 +73,7 @@ export interface LinkedReviewRuns {
     },
     logger?: unknown,
   ): Promise<void>;
-  linkedRuns(workspaceId: string, multiAgentRunId: string): Promise<unknown[]>;
+  linkedRuns(workspaceId: string, multiAgentRunId: string): Promise<LinkedRunView[]>;
   findingAttribution(
     workspaceId: string,
     multiAgentRunId: string,
