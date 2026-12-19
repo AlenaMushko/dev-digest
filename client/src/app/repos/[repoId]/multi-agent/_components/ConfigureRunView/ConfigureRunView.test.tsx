@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import type { AbstractIntlMessages } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -116,7 +116,7 @@ const box = (name: RegExp | string) => screen.getByRole("checkbox", { name });
 const runBtn = (n: number) => screen.getByRole("button", { name: runLabel(n) }) as HTMLButtonElement;
 const anyRunBtn = () => screen.getByRole("button", { name: /Run multi-agent review/ }) as HTMLButtonElement;
 const card = (name: string) => box(new RegExp(name)).closest("label") as HTMLElement;
-const waitAgents = () => vi.waitFor(() => expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0));
+const waitAgents = () => waitFor(() => expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0));
 const prSelect = () => screen.getByRole("combobox") as HTMLSelectElement;
 
 describe("ConfigureRunView PR select", () => {
@@ -124,14 +124,14 @@ describe("ConfigureRunView PR select", () => {
     setup();
     nav.search = "pr=pr1";
     mount();
-    await vi.waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
     expect(within(prSelect()).getByText(msg("runs.page.prItem", { number: 12, title: "Fix login" }))).toBeInTheDocument();
     expect(within(prSelect()).getByText(msg("runs.page.prItem", { number: 13, title: "Add cache" }))).toBeInTheDocument();
-    await vi.waitFor(() => expect(prSelect().value).toBe("pr1"));
+    await waitFor(() => expect(prSelect().value).toBe("pr1"));
     await waitAgents();
     fireEvent.click(box(/Security/));
     fireEvent.click(anyRunBtn());
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]!.path).toBe("/pulls/pr1/multi-agent-run");
   });
 
@@ -139,7 +139,7 @@ describe("ConfigureRunView PR select", () => {
     setup();
     nav.search = "pr=foreign-pr";
     mount();
-    await vi.waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
     expect(prSelect().value).not.toBe("foreign-pr");
     expect(screen.getByText(msg("runs.page.pickPrFirst"))).toBeInTheDocument();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
@@ -149,7 +149,7 @@ describe("ConfigureRunView PR select", () => {
   it("AC-46 AC-151 with no PR selected the agents area is the empty state and the button is disabled", async () => {
     setup();
     mount();
-    await vi.waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(within(prSelect()).getAllByRole("option").length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText(msg("runs.page.pickPrFirst"))).toBeInTheDocument();
     expect(anyRunBtn().disabled).toBe(true);
   });
@@ -162,7 +162,7 @@ describe("ConfigureRunView agents and estimates", () => {
     mount();
     await waitAgents();
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
-    await vi.waitFor(() => expect(within(card("Security")).getByText(/≈/)).toBeInTheDocument());
+    await waitFor(() => expect(within(card("Security")).getByText(/≈/)).toBeInTheDocument());
     expect(within(card("Security")).getByText(/Security does reviews/)).toBeInTheDocument();
     expect(within(card("Legacy")).getByText(msg("runs.estimate.noData"))).toBeInTheDocument();
     expect(document.querySelector(`[title="${msg("runs.estimate.scope")}"]`)).not.toBeNull();
@@ -193,7 +193,7 @@ describe("ConfigureRunView agents and estimates", () => {
     await waitAgents();
     fireEvent.click(box(/Security/));
     fireEvent.click(box(/Style/));
-    await vi.waitFor(() => expect(screen.getByText(msg("runs.estimate.costPartial", { known: 1, total: 2 }), { exact: false })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(msg("runs.estimate.costPartial", { known: 1, total: 2 }), { exact: false })).toBeInTheDocument());
     expect(screen.getAllByText(new RegExp(`≈\\s*${formatUsd(0.05).replace("$", "\\$")}`)).length).toBeGreaterThan(0);
   });
 
@@ -215,7 +215,7 @@ describe("ConfigureRunView agents and estimates", () => {
     fireEvent.click(box(/Security/));
     fireEvent.click(box(/Style/));
     // one noData per agent card (3) plus one for the totals
-    await vi.waitFor(() => expect(screen.getAllByText(msg("runs.estimate.noData"))).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByText(msg("runs.estimate.noData"))).toHaveLength(4));
   });
 
   it("AC-100 AC-48 shows the mode text: parallel, single agent, sequential", async () => {
@@ -224,16 +224,16 @@ describe("ConfigureRunView agents and estimates", () => {
     mount();
     await waitAgents();
     fireEvent.click(box(/Security/));
-    await vi.waitFor(() => expect(screen.getByText(msg("runs.page.singleAgent"))).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(msg("runs.page.singleAgent"))).toBeInTheDocument());
     fireEvent.click(box(/Style/));
-    await vi.waitFor(() => expect(screen.getByText(msg("runs.page.parallel", { limit: 4 }))).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(msg("runs.page.parallel", { limit: 4 }))).toBeInTheDocument());
     cleanup();
     setup({ est: estimates([], 1, 8) });
     mount();
     await waitAgents();
     fireEvent.click(box(/Security/));
     fireEvent.click(box(/Style/));
-    await vi.waitFor(() => expect(screen.getByText(msg("runs.page.sequential"))).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(msg("runs.page.sequential"))).toBeInTheDocument());
   });
 
   it("AC-49 with no agents shows noAgents with a CTA to /agents", async () => {
@@ -265,7 +265,7 @@ describe("ConfigureRunView agents and estimates", () => {
     expect(await screen.findByText(msg("runs.errors.loadFailed"))).toBeInTheDocument();
     const before = count("GET /agents/run-estimates");
     fireEvent.click(screen.getByRole("button", { name: msg("runs.errors.retry") }));
-    await vi.waitFor(() => expect(count("GET /agents/run-estimates")).toBe(before + 1));
+    await waitFor(() => expect(count("GET /agents/run-estimates")).toBe(before + 1));
   });
 
   it("AC-154 with failing estimates and a PR with 2 agents the run button stays enabled", async () => {
@@ -276,7 +276,7 @@ describe("ConfigureRunView agents and estimates", () => {
     await waitAgents();
     fireEvent.click(box(/Security/));
     fireEvent.click(box(/Style/));
-    await vi.waitFor(() => expect(count("GET /agents/run-estimates")).toBe(1));
+    await waitFor(() => expect(count("GET /agents/run-estimates")).toBe(1));
     expect(runBtn(2).disabled).toBe(false);
   });
 });
@@ -290,9 +290,9 @@ describe("ConfigureRunView launch", () => {
     fireEvent.click(box(/Security/));
     fireEvent.click(box(/Legacy/));
     fireEvent.click(runBtn(2));
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]!.body).toEqual({ agent_ids: ["a1", "a3"] });
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr1`));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr1`));
   });
 
   it("AC-96 a pending launch keeps the button disabled and sends no second request", async () => {
@@ -305,13 +305,13 @@ describe("ConfigureRunView launch", () => {
     fireEvent.click(box(/Security/));
     const btn = runBtn(1);
     fireEvent.click(btn);
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     expect(btn.disabled).toBe(true);
     fireEvent.click(btn);
     fireEvent.click(btn);
     expect(posts()).toHaveLength(1);
     release();
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalled());
+    await waitFor(() => expect(nav.push).toHaveBeenCalled());
   });
 
   it("AC-43 a 409 shows the in-progress toast and navigates to the running run", async () => {
@@ -326,6 +326,6 @@ describe("ConfigureRunView launch", () => {
     fireEvent.click(box(/Security/));
     fireEvent.click(runBtn(1));
     expect(await screen.findByText(msg("runs.errors.inProgress"))).toBeInTheDocument();
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr9`));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr9`));
   });
 });

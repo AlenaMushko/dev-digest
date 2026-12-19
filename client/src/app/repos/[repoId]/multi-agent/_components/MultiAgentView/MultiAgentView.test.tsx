@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, waitFor, act } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import type { AbstractIntlMessages } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -219,7 +219,7 @@ describe("MultiAgentView URL states", () => {
     on("GET /multi-agent-runs/mr1", () => new Promise<Out>(() => {}));
     nav0("pr=pr1&run=mr1");
     const { container } = mount();
-    await vi.waitFor(() => expect(count("GET /multi-agent-runs/mr1")).toBe(1));
+    await waitFor(() => expect(count("GET /multi-agent-runs/mr1")).toBe(1));
     expect(container.textContent?.trim().length).toBeGreaterThan(0);
     for (const k of ["runs.errors.loadFailed", "runs.page.notFound", "runs.page.noRun.title"]) {
       expect(screen.queryByText(msg(k))).toBeNull();
@@ -234,7 +234,7 @@ describe("MultiAgentView URL states", () => {
     expect(await screen.findByText(msg("runs.errors.loadFailed"))).toBeInTheDocument();
     const before = count("GET /multi-agent-runs/mr1");
     fireEvent.click(screen.getByRole("button", { name: msg("runs.errors.retry") }));
-    await vi.waitFor(() => expect(count("GET /multi-agent-runs/mr1")).toBe(before + 1));
+    await waitFor(() => expect(count("GET /multi-agent-runs/mr1")).toBe(before + 1));
   });
 
   it("AC-153 a failed run-history request shows loadFailed with a Retry that repeats it", async () => {
@@ -245,7 +245,7 @@ describe("MultiAgentView URL states", () => {
     expect(await screen.findByText(msg("runs.errors.loadFailed"))).toBeInTheDocument();
     const before = count("GET /pulls/pr1/multi-agent-runs");
     fireEvent.click(screen.getByRole("button", { name: msg("runs.errors.retry") }));
-    await vi.waitFor(() => expect(count("GET /pulls/pr1/multi-agent-runs")).toBe(before + 1));
+    await waitFor(() => expect(count("GET /pulls/pr1/multi-agent-runs")).toBe(before + 1));
   });
 });
 
@@ -332,6 +332,11 @@ describe("MultiAgentView run selector, view toggle and trace", () => {
   });
 });
 
+const until = (fn: () => void) =>
+  act(async () => {
+    await vi.waitFor(fn);
+  });
+
 describe("MultiAgentView live updates", () => {
   it("AC-65 a column flipping to done shows its findings, score and cost without a reload", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
@@ -347,10 +352,12 @@ describe("MultiAgentView live updates", () => {
     on("GET /multi-agent-runs/mr1", () => ({ body: n++ === 0 ? running : done }));
     nav0("pr=pr1&run=mr1");
     mount();
-    await vi.waitFor(() => expect(screen.getByText("Alpha")).toBeInTheDocument());
+    await until(() => expect(screen.getByText("Alpha")).toBeInTheDocument());
     expect(screen.queryByText("Null deref in login")).toBeNull();
-    await vi.advanceTimersByTimeAsync(4100);
-    await vi.waitFor(() => expect(screen.getByText("Null deref in login")).toBeInTheDocument());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4100);
+    });
+    await until(() => expect(screen.getByText("Null deref in login")).toBeInTheDocument());
     expect(screen.getByText("91")).toBeInTheDocument();
     expect(screen.getAllByText(formatUsd(0.0321)).length).toBeGreaterThan(0);
   });
@@ -364,20 +371,24 @@ describe("MultiAgentView live updates", () => {
     nav0("pr=pr1&run=mr1");
     const first = mount();
     await screen.findByText("Alpha");
-    await vi.waitFor(() => expect(FakeEventSource.all.length).toBeGreaterThan(0));
-    FakeEventSource.all[0]!.emit({ runId: "rA", seq: 1, kind: "info", msg: "stale before reload" });
+    await waitFor(() => expect(FakeEventSource.all.length).toBeGreaterThan(0));
+    act(() => {
+      FakeEventSource.all[0]!.emit({ runId: "rA", seq: 1, kind: "info", msg: "stale before reload" });
+    });
     first.unmount();
 
     FakeEventSource.all = [];
     mount();
     await screen.findByText("Alpha");
     expect(screen.getByText(/^running$/i)).toBeInTheDocument();
-    await vi.waitFor(() => expect(FakeEventSource.all.length).toBeGreaterThan(0));
+    await waitFor(() => expect(FakeEventSource.all.length).toBeGreaterThan(0));
     const es = FakeEventSource.all[FakeEventSource.all.length - 1]!;
     expect(screen.queryByText("stale before reload")).toBeNull();
-    es.emit({ runId: "rA", seq: 1, kind: "info", msg: "replayed line" });
-    es.emit({ runId: "rA", seq: 1, kind: "info", msg: "replayed line" });
-    await vi.waitFor(() => expect(screen.getAllByText("replayed line")).toHaveLength(1));
+    act(() => {
+      es.emit({ runId: "rA", seq: 1, kind: "info", msg: "replayed line" });
+      es.emit({ runId: "rA", seq: 1, kind: "info", msg: "replayed line" });
+    });
+    await waitFor(() => expect(screen.getAllByText("replayed line")).toHaveLength(1));
   });
 });
 
@@ -400,10 +411,10 @@ describe("MultiAgentView finding actions", () => {
     setup();
     on("GET /multi-agent-runs/mr1", () => ({ body: state.value }));
     await acceptF1InTabs(state);
-    await vi.waitFor(() => expect(count("POST /findings/F1/accept")).toBe(1));
-    await vi.waitFor(() => expect(accepted().length).toBeGreaterThan(0));
+    await waitFor(() => expect(count("POST /findings/F1/accept")).toBe(1));
+    await waitFor(() => expect(accepted().length).toBeGreaterThan(0));
     fireEvent.click(viewBtn("columns"));
-    await vi.waitFor(() => expect(screen.getByText("Null dereference login")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Null dereference login")).toBeInTheDocument());
     expect(accepted()).toHaveLength(1);
     expect(count("POST /findings/F2/accept")).toBe(0);
   });

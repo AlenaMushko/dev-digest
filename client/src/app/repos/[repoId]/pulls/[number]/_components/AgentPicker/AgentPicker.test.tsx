@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readdirSync, readFileSync } from "node:fs";
@@ -92,7 +92,7 @@ function guard<T extends { container: HTMLElement }>(r: T, min: number): T {
 function setup(opts: { agents?: unknown[]; est?: Out | object } = {}) {
   on("GET /agents", opts.agents ?? AGENTS);
   on("GET /agents/run-estimates", (opts.est as object) ?? EST);
-  on("POST /pulls/pr1/multi-agent-run", { body: { id: "mr1", pr_id: "pr1", status: "running" } });
+  on("POST /pulls/pr1/multi-agent-run", { id: "mr1", pr_id: "pr1", status: "running" });
 }
 function mount(props: Partial<React.ComponentProps<typeof AgentPicker>> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -114,7 +114,7 @@ const box = (name: RegExp | string) => screen.getByRole("checkbox", { name });
 const runBtn = (n: number) => screen.getByRole("button", { name: runLabel(n) }) as HTMLButtonElement;
 const row = (name: string) => box(new RegExp(name)).closest("label") as HTMLElement;
 
-describe("AgentPicker smoke (former RunReviewDropdown cases)", () => {
+describe("AgentPicker smoke (cases of the former run dropdown)", () => {
   it("AC-172 AC-38 renders the Run Review trigger", () => {
     setup();
     mount();
@@ -126,16 +126,16 @@ describe("AgentPicker smoke (former RunReviewDropdown cases)", () => {
     mount({ warnMerged: true });
     await open();
     expect(screen.getByText(msg("prReview.runReview.mergedWarning"))).toBeInTheDocument();
-    await vi.waitFor(() => expect(box(/Security/)).toBeChecked());
+    await waitFor(() => expect(box(/Security/)).toBeChecked());
     fireEvent.click(runBtn(2));
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
   });
 
   it("AC-172 AC-145 lists every workspace agent with a checkbox", async () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(3));
     for (const n of ["Security", "Style", "Legacy"]) expect(box(new RegExp(n))).toBeInTheDocument();
   });
 
@@ -153,7 +153,7 @@ describe("AgentPicker selection and estimates", () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(box(/Security/)).toBeChecked());
+    await waitFor(() => expect(box(/Security/)).toBeChecked());
     expect(box(/Style/)).toBeChecked();
     expect(box(/Legacy/)).not.toBeChecked();
     expect(within(row("Legacy")).getByText(msg("runs.picker.disabled"))).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe("AgentPicker selection and estimates", () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(within(row("Security")).getByText(/≈/)).toBeInTheDocument());
+    await waitFor(() => expect(within(row("Security")).getByText(/≈/)).toBeInTheDocument());
     expect(within(row("Security")).queryByText(msg("runs.estimate.noData"))).toBeNull();
     expect(within(row("Style")).getByText(msg("runs.estimate.noData"))).toBeInTheDocument();
   });
@@ -172,7 +172,7 @@ describe("AgentPicker selection and estimates", () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(within(row("Security")).getByText(/≈/)).toBeInTheDocument());
+    await waitFor(() => expect(within(row("Security")).getByText(/≈/)).toBeInTheDocument());
     expect(document.querySelector(`[title="${msg("runs.estimate.scope")}"]`)).not.toBeNull();
   });
 
@@ -180,7 +180,7 @@ describe("AgentPicker selection and estimates", () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(runBtn(2).disabled).toBe(false));
+    await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     fireEvent.click(box(/Legacy/));
     expect(runBtn(3).disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: msg("runs.picker.clear") }));
@@ -193,7 +193,7 @@ describe("AgentPicker selection and estimates", () => {
     setup({ agents: nine, est: { ...EST, agents: [] } });
     mount();
     await open();
-    await vi.waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
     expect(runBtn(9).disabled).toBe(true);
     fireEvent.click(box(/Agent8/));
     expect(runBtn(8).disabled).toBe(false);
@@ -203,8 +203,8 @@ describe("AgentPicker selection and estimates", () => {
     setup({ est: { status: 500, body: { error: { code: "x", message: "boom" } } } });
     mount();
     await open();
-    await vi.waitFor(() => expect(box(/Security/)).toBeChecked());
-    await vi.waitFor(() => expect(count("GET /agents/run-estimates")).toBe(1));
+    await waitFor(() => expect(box(/Security/)).toBeChecked());
+    await waitFor(() => expect(count("GET /agents/run-estimates")).toBe(1));
     expect(runBtn(2).disabled).toBe(false);
   });
 });
@@ -214,13 +214,13 @@ describe("AgentPicker launch", () => {
     setup();
     mount();
     await open();
-    await vi.waitFor(() => expect(box(/Security/)).toBeChecked());
+    await waitFor(() => expect(box(/Security/)).toBeChecked());
     fireEvent.click(box(/Legacy/));
     fireEvent.click(runBtn(3));
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]!.body).toEqual({ agent_ids: ["a1", "a2", "a3"] });
     expect(posts()[0]!.headers["idempotency-key"]).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr1`));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr1`));
   });
 
   it("AC-96 a pending launch disables the button and sends no second request", async () => {
@@ -233,16 +233,16 @@ describe("AgentPicker launch", () => {
     );
     mount();
     await open();
-    await vi.waitFor(() => expect(runBtn(2).disabled).toBe(false));
+    await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     const btn = runBtn(2);
     fireEvent.click(btn);
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     expect(btn.disabled).toBe(true);
     fireEvent.click(btn);
     fireEvent.click(btn);
     expect(posts()).toHaveLength(1);
     release();
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalled());
+    await waitFor(() => expect(nav.push).toHaveBeenCalled());
   });
 
   it("AC-43 a 409 shows the in-progress toast and navigates to the running run", async () => {
@@ -257,10 +257,10 @@ describe("AgentPicker launch", () => {
     }));
     mount();
     await open();
-    await vi.waitFor(() => expect(runBtn(2).disabled).toBe(false));
+    await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     fireEvent.click(runBtn(2));
     expect(await screen.findByText(msg("runs.errors.inProgress"))).toBeInTheDocument();
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr9`));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr9`));
   });
 
   it.each([
@@ -273,14 +273,14 @@ describe("AgentPicker launch", () => {
     routes.set("POST /pulls/pr1/multi-agent-run", () => ({ status, body: { error: { code: "e", message: "m" } } }));
     mount();
     await open();
-    await vi.waitFor(() => expect(runBtn(2).disabled).toBe(false));
+    await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     const agentsBefore = count("GET /agents");
     fireEvent.click(runBtn(2));
     expect(await screen.findByText(msg(`runs.errors.${key}`))).toBeInTheDocument();
     expect(nav.push).not.toHaveBeenCalled();
     expect(box(/Security/)).toBeChecked();
     expect(box(/Legacy/)).not.toBeChecked();
-    if (status === 404) await vi.waitFor(() => expect(count("GET /agents")).toBeGreaterThan(agentsBefore));
+    if (status === 404) await waitFor(() => expect(count("GET /agents")).toBeGreaterThan(agentsBefore));
   });
 
   it("AC-97 AC-74 a network failure offers Retry that resends with the same key; a new action gets a new key", async () => {
@@ -294,20 +294,20 @@ describe("AgentPicker launch", () => {
     });
     mount();
     await open();
-    await vi.waitFor(() => expect(runBtn(2).disabled).toBe(false));
+    await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     fireEvent.click(runBtn(2));
     expect(await screen.findByText(msg("runs.errors.network"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: msg("runs.errors.retry") }));
-    await vi.waitFor(() => expect(posts()).toHaveLength(2));
+    await waitFor(() => expect(posts()).toHaveLength(2));
     const [first, second] = posts().map((p) => p.headers["idempotency-key"]);
     expect(first).toBeTruthy();
     expect(second).toBe(first);
-    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledTimes(1));
 
     // a brand-new user action (not a retry) must not reuse the key
     await open().catch(() => {});
     fireEvent.click(runBtn(2));
-    await vi.waitFor(() => expect(posts()).toHaveLength(3));
+    await waitFor(() => expect(posts()).toHaveLength(3));
     expect(posts()[2]!.headers["idempotency-key"]).not.toBe(first);
   });
 });

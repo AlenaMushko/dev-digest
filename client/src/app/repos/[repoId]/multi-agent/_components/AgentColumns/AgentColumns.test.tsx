@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import type { AbstractIntlMessages } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -147,9 +147,11 @@ describe("AgentColumns", () => {
     expect(sourceFor("rq")).toHaveLength(1);
     expect(sourceFor("rr")).toHaveLength(1);
     expect(sourceFor("rd")).toHaveLength(0);
-    sourceFor("rr")[0]!.emit({ runId: "rr", seq: 1, kind: "info", msg: "Reading diff" });
-    sourceFor("rr")[0]!.emit({ runId: "rr", seq: 2, kind: "tool", msg: "Calling tool grep" });
-    return vi.waitFor(() => {
+    act(() => {
+      sourceFor("rr")[0]!.emit({ runId: "rr", seq: 1, kind: "info", msg: "Reading diff" });
+      sourceFor("rr")[0]!.emit({ runId: "rr", seq: 2, kind: "tool", msg: "Calling tool grep" });
+    });
+    return waitFor(() => {
       expect(screen.getByText("Calling tool grep")).toBeInTheDocument();
       expect(screen.queryByText("Reading diff")).toBeNull();
     });
@@ -161,7 +163,7 @@ describe("AgentColumns", () => {
     expect(es).toBeDefined();
     expect(es.closed).toBe(false);
     rerunWith([col({ run_id: "rr", status: "done" })]);
-    await vi.waitFor(() => expect(es.closed).toBe(true));
+    await waitFor(() => expect(es.closed).toBe(true));
   });
 
   it("AC-103 closes the connection when the page unmounts", () => {
