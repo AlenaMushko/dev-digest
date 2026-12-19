@@ -127,6 +127,13 @@
       "when": 1796844072880,
       "tag": "0017_cheerful_mach_iv",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797628563950,
+      "tag": "0018_lame_jackpot",
+      "breakpoints": true
     }
   ]
 }

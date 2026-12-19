@@ -1,0 +1,33 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for the Export Wizard. */
+export const s = {
+  overlay: { position: "fixed", inset: 0, display: "grid", placeItems: "center", zIndex: 50, padding: 28 } satisfies CSSProperties,
+  scrim: { position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" } satisfies CSSProperties,
+  dialog: { position: "relative", width: 760, maxWidth: "100%", maxHeight: "92%", background: "var(--bg-elevated)", border: "1px solid var(--border-strong)", borderRadius: 14, boxShadow: "var(--shadow-modal)", display: "flex", flexDirection: "column", overflow: "hidden" } satisfies CSSProperties,
+  head: { display: "flex", alignItems: "flex-start", gap: 14, padding: "18px 24px", borderBottom: "1px solid var(--border)" } satisfies CSSProperties,
+  title: { fontSize: 16, fontWeight: 700 } satisfies CSSProperties,
+  subtitle: { fontSize: 13, color: "var(--text-secondary)", marginTop: 2 } satisfies CSSProperties,
+  steps: { display: "flex", gap: 8, listStyle: "none", margin: 0, padding: "12px 24px", borderBottom: "1px solid var(--border)", fontSize: 13 } satisfies CSSProperties,
+  body: { flex: 1, overflow: "auto", padding: "20px 24px", display: "grid", gap: 16, alignContent: "start" } satisfies CSSProperties,
+  foot: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid var(--border)", padding: "14px 24px", background: "var(--bg-surface)" } satisfies CSSProperties,
+  group: { display: "grid", gap: 8, border: "none", margin: 0, padding: 0 } satisfies CSSProperties,
+  legend: { fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "var(--text-muted)", marginBottom: 6 } satisfies CSSProperties,
+  card: { display: "grid", gap: 4, padding: "12px 14px", border: "1px solid var(--border-strong)", borderRadius: 9, background: "var(--bg-surface)", cursor: "pointer", textAlign: "left" } satisfies CSSProperties,
+  cardOn: { borderColor: "var(--accent)", background: "var(--accent-bg, var(--bg-hover))" } satisfies CSSProperties,
+  cardOff: { opacity: 0.6, cursor: "not-allowed" } satisfies CSSProperties,
+  cardTitle: { fontSize: 14, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" } satisfies CSSProperties,
+  cardBody: { fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.45 } satisfies CSSProperties,
+  reason: { fontSize: 12, color: "var(--crit)" } satisfies CSSProperties,
+  file: { border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" } satisfies CSSProperties,
+  filePath: { display: "flex", gap: 8, alignItems: "center", padding: "8px 12px", fontSize: 12.5, background: "var(--bg-surface)", borderBottom: "1px solid var(--border)" } satisfies CSSProperties,
+  code: { margin: 0, padding: "10px 12px", fontSize: 12, maxHeight: 160, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word", color: "var(--text-secondary)" } satisfies CSSProperties,
+  editor: { width: "100%", minHeight: 220, padding: "10px 12px", fontSize: 12, border: "none", outline: "none", background: "var(--bg-elevated)", color: "var(--text-primary)", resize: "vertical" } satisfies CSSProperties,
+  row: { display: "flex", gap: 10, alignItems: "center", fontSize: 14 } satisfies CSSProperties,
+  muted: { fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.45 } satisfies CSSProperties,
+  warn: { fontSize: 13, padding: "9px 12px", borderRadius: 8, border: "1px solid var(--border-strong)", background: "var(--warn-bg)", color: "var(--text-primary)" } satisfies CSSProperties,
+  err: { fontSize: 13, padding: "9px 12px", borderRadius: 8, border: "1px solid var(--crit)", background: "var(--crit-bg)", color: "var(--text-primary)" } satisfies CSSProperties,
+  link: { color: "var(--accent)" } satisfies CSSProperties,
+  alertBox: { position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(0,0,0,0.35)", zIndex: 2 } satisfies CSSProperties,
+  alert: { width: 420, maxWidth: "90%", background: "var(--bg-elevated)", border: "1px solid var(--border-strong)", borderRadius: 12, padding: 20, display: "grid", gap: 12 } satisfies CSSProperties,
+} as const;

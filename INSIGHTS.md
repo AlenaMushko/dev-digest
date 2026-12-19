@@ -135,6 +135,11 @@ actionable cold.
 **Rule:** ALWAYS mark each PV fact as verbatim or summary-only, and confirm high-risk facts (commit SHAs, advisories) from a machine source such as `git ls-remote` or the GitHub advisories API — because a summary can omit or invent a clause.
 **Evidence:** `git ls-remote --tags https://github.com/actions/checkout.git refs/tags/v7.0.1`; `/Users/olena/.claude/plans/export-to-ci/runs/20261218-185740-d7df/artifacts/main/pv-report.md`
 
+### 2026-12-18 — Never reset an approved spec to draft to amend it; supersede it
+**Insight:** `specs.py approve` needs `Status: draft`, so flipping an approved spec/plan back to draft and re-approving "works" mechanically, but it overwrites the original `approvals.json` record that no supported command can restore (`approve` refuses non-draft, `migrate-records` only re-keys).
+**Rule:** ALWAYS put changes to an approved spec/plan into a new dir allocated by `specs.py next` with `Supersedes: <old-slug>`, copy the content with only the header changed, and approve it normally — because README rule 5 forbids in-place change and the original approval hash is unrecoverable once overwritten.
+**Evidence:** `specs/export-to-ci-r2/` (Supersedes: export-to-ci); `scripts/agent/specs.py` → `approve()`, `verify()`
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -188,6 +193,11 @@ actionable cold.
 **Insight:** `pnpm eval:benchmark` scores a skill with regex checks on the reply's code plus an LLM judge. The generated tests are never compiled, run or mutation-tested. Separately, `append_insight.py --help` treats `--help` as a file path and creates a file named `--help` from the template.
 **Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
 **Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
+
+### 2026-12-18 — Revising an approved spec or plan needs Status: draft first, and plan_lint needs the spec approved
+**Insight:** `specs.py approve` accepts only `Status: draft`, and `plan_lint.py` fails with "spec not approved and intact" while the spec hash mismatches. An edited approved document therefore has to be set back to draft by hand, then spec first, plan second, then `verify` on both. `sed '0,/re/'` is GNU-only and silently did nothing on macOS, and a stray `cat > file` without a heredoc blocks the shell on stdin until the 120 s timeout.
+**Rule:** ALWAYS flip the `Status:` header with a Python replace (asserting exactly one match), approve the spec before linting or approving the plan, and run `verify` on both afterwards — because a no-op `sed` or a half-approved pair leaves the guard rejecting every later write.
+**Evidence:** `scripts/agent/specs.py` → `approve()`; `scripts/agent/plan_lint.py specs/export-to-ci`
 
 ## Recurring Errors & Fixes
 

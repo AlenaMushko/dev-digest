@@ -18,7 +18,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+  parse: "json" | "blob" = "json"
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -59,6 +63,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (res.status === 204) return undefined as T;
+  if (parse === "blob") {
+    // Re-wrap so the Blob belongs to this realm (the browser's), whatever fetch implementation answered.
+    return new Blob([await res.arrayBuffer()], { type: res.headers.get("content-type") ?? "" }) as T;
+  }
   return (await res.json()) as T;
 }
 
@@ -68,6 +76,9 @@ export const api = {
     apiFetch<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>
     apiFetch<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
+  /** POST whose response is a binary body (e.g. the CI export ZIP). */
+  postBlob: (path: string, body?: unknown) =>
+    apiFetch<Blob>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }, "blob"),
   patch: <T>(path: string, body?: unknown) =>
     apiFetch<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => apiFetch<T>(path, { method: "DELETE" }),

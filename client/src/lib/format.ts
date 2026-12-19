@@ -70,3 +70,9 @@ export function formatRelative(iso: string, now: Date, locale: string): string {
   }
   return rtf.format(Math.round(value), "year");
 }
+
+/** Compact local date + time ("Dec 17, 2026, 10:00 AM"); "—" when unparsable. */
+export function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? NO_VALUE : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}

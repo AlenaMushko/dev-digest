@@ -19,7 +19,14 @@
       "source": "Source",
       "findings": "Findings",
       "cost": "Cost",
-      "status": "Status"
+      "status": "Status",
+      "repository": "Repository",
+      "agent": "Agent",
+      "execution": "Execution",
+      "verdict": "Verdict",
+      "publish": "Publishing",
+      "duration": "Duration",
+      "run": "Run"
     },
     "view": "View",
     "status": {
@@ -27,6 +34,57 @@
       "noFindings": "No findings",
       "failed": "Failed",
       "running": "Running"
+    },
+    "verdictHelp": "The verdict is a policy result, not a statement that there are no findings: with “Fail CI on: never” it is always pass, even when findings exist. “unknown” means the run produced no usable verdict.",
+    "verdict": {
+      "pass": "pass",
+      "fail": "fail",
+      "unknown": "unknown"
+    },
+    "execution": {
+      "completed": "Completed",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    },
+    "publish": {
+      "posted": "Posted",
+      "fallback_comment": "Posted as a comment",
+      "not_posted": "Not posted",
+      "failed": "Publishing failed"
+    },
+    "errors": {
+      "fork_pr": "Pull request from a fork — not reviewed",
+      "llm_secret_missing": "Provider API key is not set in the repository secrets — not reviewed",
+      "llm_error": "The model provider failed — not reviewed",
+      "llm_output_invalid": "The model answer could not be validated — not reviewed",
+      "node_unsupported": "Node.js 22 or newer is required — not reviewed",
+      "config_invalid": "Agent configuration on the base branch is missing or invalid — not reviewed",
+      "provider_unsupported": "Provider is not supported in CI — not reviewed",
+      "diff_unavailable": "Diff incomplete or unavailable — not reviewed",
+      "diff_too_large": "Diff too large (over 100 files or 256 KiB) — not reviewed",
+      "pr_revision_changed": "The pull request changed during the review — not reviewed",
+      "artifact_missing": "The workflow produced no result file",
+      "artifact_expired": "The result file expired on GitHub",
+      "artifact_invalid": "The result file is invalid",
+      "artifact_mismatch": "The result file does not belong to this run",
+      "event_invalid": "The workflow event could not be read — not reviewed",
+      "runner_error": "The runner failed unexpectedly — not reviewed"
+    },
+    "unattributed": "Unattributed",
+    "deleted": "{name} (deleted)",
+    "loadMore": "Load more",
+    "loading": "Loading CI runs…",
+    "errorTitle": "Could not load CI runs",
+    "prLink": "PR #{number}",
+    "noCost": "—",
+    "sync": {
+      "errorTitle": "Sync failed",
+      "code": "Error code",
+      "failedAt": "Failed at",
+      "lastSuccess": "Last successful sync",
+      "never": "never",
+      "rateLimited": "GitHub rate limit reached — sync resumes later",
+      "resetsAt": "Resets at"
     }
   },
   "exportWizard": {
@@ -68,11 +126,69 @@
       "none": "None (exit code only)"
     },
     "blockMergeTitle": "Block merge on findings",
-    "blockMergeDesc": "Requires a GitHub App — not available with PAT in local mode",
+    "blockMergeDesc": "To block merges: set “Fail CI on” on the agent’s CI tab, then add the workflow job as a required status check in branch protection or a ruleset. No GitHub App needed.",
     "installCardTitle": "Open a PR with these files",
     "installCardBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
     "ownerRepo": "owner/repo",
-    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs."
+    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs.",
+    "comingSoon": "Coming soon",
+    "edited": "edited",
+    "triggerRequired": "Select at least one trigger.",
+    "secretState": {
+      "configured": "configured",
+      "missing": "missing",
+      "unknown": "unknown"
+    },
+    "secretsLabel": "Repository secrets",
+    "githubTokenNote": "provided by the Actions runtime",
+    "secretWarning": "The provider secret is not confirmed in this repository. The workflow cannot review until you add it under Settings → Secrets and variables → Actions.",
+    "postAsHelp": "GitHub review gives a native verdict when permissions allow. PR comment posts a textual DevDigest verdict that is not a native approval.",
+    "providerUnsupported": "This agent’s provider is not supported in CI (only OpenAI and OpenRouter). Change the provider to export it.",
+    "trustNotice": "The pull_request workflow is not a tamper-proof security gate. Protect .github/workflows/** and .devdigest/** with repository rules, CODEOWNERS and required code-owner review.",
+    "installZipTitle": "Copy files as a zip",
+    "installZipBody": "Download the {count} files and add them to {repo} yourself.",
+    "docsLink": "GitHub Action setup docs",
+    "triggersLegend": "Run on pull request events",
+    "obsoleteTitle": "Remove these files by hand",
+    "obsoleteBody": "A ZIP install never deletes files. These DevDigest files are no longer part of the export:",
+    "workflowLabel": "Workflow file {path}",
+    "regenerateTitle": "Discard your workflow edits?",
+    "regenerateBody": "Changing triggers or the output mode changes the generated workflow. Your hand edits can be kept or replaced.",
+    "regenerate": "Regenerate (discard my edits)",
+    "keepEdits": "Keep my edits",
+    "reasonNoPat": "No GitHub token is configured.",
+    "stale": "The agent changed since the preview. The files were reloaded — review them and install again.",
+    "installed": "Pull request opened",
+    "installedBody": "Review and merge the pull request in {repo} to activate CI.",
+    "downloaded": "ZIP downloaded",
+    "openPr": "View pull request",
+    "close": "Close",
+    "errorTitle": "Install failed",
+    "loadingPreview": "Preparing files…",
+    "previewError": "Could not generate the preview.",
+    "retry": "Retry",
+    "workspaceRepos": "Workspace repositories",
+    "noRepos": "No repositories in this workspace yet. Add one first.",
+    "filesCount": "{count} files",
+    "replaceTitle": "Another agent already runs on this repository",
+    "replaceBody": "“{name}” is installed here. Replacing it keeps its run history but stops attributing new runs to it once yours is active.",
+    "replaceConfirm": "Replace the existing installation",
+    "branchConflictTitle": "The devdigest/ci branch has other commits",
+    "branchConflictBody": "Someone pushed to devdigest/ci. You can reuse the branch if none of those commits touched the files below.",
+    "reuseBranch": "Reuse the branch anyway",
+    "errorCodes": {
+      "snapshot_stale": "The agent changed since the preview. The files were reloaded — review them and install again.",
+      "branch_conflict_paths": "Commits on devdigest/ci changed files this export writes. Resolve them on GitHub first.",
+      "branch_moved": "devdigest/ci changed while installing. Nothing was written — try again.",
+      "owned_files_conflict": "Some files DevDigest wrote earlier were edited on the branch, so they were not deleted. Revert them or remove them by hand.",
+      "export_in_progress": "Another export for this repository is already running.",
+      "installation_exists": "Another agent already runs on this repository.",
+      "workflow_invalid": "The workflow is not valid.",
+      "provider_unsupported": "This agent’s provider is not supported in CI.",
+      "pr_create_failed": "The commit was pushed but the pull request could not be opened. Install again to retry."
+    },
+    "closeLabel": "Close",
+    "stepsLabel": "Export steps"
   },
   "ciTab": {
     "heading": "Continuous Integration",
@@ -82,7 +198,44 @@
     "update": "Update CI",
     "noRepo": "Connect a repository first",
     "empty": "Not deployed to CI yet. Use “Publish to CI” to open a PR that adds the workflow + agent config.",
-    "installed": "installed {date}"
+    "installed": "installed {date}",
+    "activeIn": "Active in {count} repos",
+    "addToCi": "Add to CI",
+    "addRepository": "+ Add repository",
+    "updateCi": "Update CI config",
+    "updating": "Updating…",
+    "updateSuccess": "All repositories were updated.",
+    "updateSummary": "{updated} of {total} updated",
+    "outdatedHint": "The agent changed since it was exported. Run “Update CI config” to open update pull requests.",
+    "manual": "Manual — install the files yourself",
+    "outdatedBadge": "Outdated",
+    "installations": "Installations",
+    "runsHeading": "Recent CI runs",
+    "noRuns": "No CI runs for this agent yet.",
+    "noInstallations": "Not deployed to CI yet. Use “Add to CI” to export this agent.",
+    "col": {
+      "repository": "Repository",
+      "target": "Target",
+      "status": "Status",
+      "agentVersion": "Agent version",
+      "format": "Workflow format",
+      "lastRun": "Last run"
+    },
+    "status": {
+      "pending_pr": "Waiting for PR merge",
+      "manual": "Manual — install the files yourself",
+      "active": "Active",
+      "outdated": "Outdated",
+      "drifted": "Drifted — files changed on the base branch",
+      "error": "Error",
+      "replaced": "Replaced",
+      "unknown": "Unknown"
+    },
+    "targetNames": {
+      "gha": "GitHub Actions"
+    },
+    "noRun": "never run",
+    "openPr": "PR #{number}"
   },
   "publishDialog": {
     "title": "Publish to CI",
@@ -102,5 +255,16 @@
   },
   "page": {
     "crumb": "CI Runs"
+  },
+  "failOn": {
+    "label": "Fail CI on",
+    "verdictHelp": "The verdict is a policy result: with “never” it is always pass, even when findings exist. Pick when a CI run should fail the check.",
+    "options": {
+      "never": "never",
+      "critical": "critical",
+      "warning": "warning",
+      "any": "any"
+    },
+    "saved": "Saved"
   }
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Octokit } from 'octokit';
 import type {
   GitHubClient,
@@ -11,10 +12,44 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  CommitFilesFastForwardPayload,
+  CommitFilesFastForwardResult,
+  BranchCommit,
+  RepoFileContent,
+  RepoAccess,
+  RepoSecretPresence,
+  WorkflowRunsPage,
+  WorkflowRunAttempt,
+  RunArtifact,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+
+/** Typed artifact-download failure the CI sync maps to `artifact_expired` / `artifact_invalid`. */
+export class GitHubArtifactError extends Error {
+  constructor(
+    readonly code: 'artifact_expired' | 'artifact_too_large',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'GitHubArtifactError';
+  }
+}
+
+const statusOf = (e: unknown): number | undefined => (e as { status?: number })?.status;
+const headerOf = (res: { headers?: Record<string, unknown> }, name: string): string | null => {
+  const v = res.headers?.[name];
+  return v == null ? null : String(v);
+};
+const rateLimitOf = (res: { headers?: Record<string, unknown> }) => {
+  const remaining = headerOf(res, 'x-ratelimit-remaining');
+  const reset = headerOf(res, 'x-ratelimit-reset');
+  return {
+    remaining: remaining == null ? null : Number(remaining),
+    reset_at: reset == null ? null : new Date(Number(reset) * 1000).toISOString(),
+  };
+};
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -116,6 +151,7 @@ export class OctokitGitHubClient implements GitHubClient {
               committed_at: c.commit.author?.date,
             })),
             linked_issue: linkedIssue,
+            base_sha: pr.base.sha,
           };
         })(),
         TIMEOUT,
@@ -148,6 +184,7 @@ export class OctokitGitHubClient implements GitHubClient {
             pull_number: n,
             body: review.body,
             event: review.event,
+            ...(review.commit_id ? { commit_id: review.commit_id } : {}),
             comments: review.comments?.map((c) => ({
               path: c.path,
               line: c.line,
@@ -242,7 +279,10 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  async openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+  async openPullRequest(
+    repo: RepoRef,
+    payload: OpenPrPayload,
+  ): Promise<{ url: string; number?: number }> {
     return withRetry(() =>
       withTimeout(
         (async () => {
@@ -254,7 +294,7 @@ export class OctokitGitHubClient implements GitHubClient {
             base: payload.base,
             body: payload.body,
           });
-          return { url: res.data.html_url };
+          return { url: res.data.html_url, number: res.data.number };
         })(),
         TIMEOUT,
       ),
@@ -329,7 +369,10 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  async findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+  async findOpenPr(
+    repo: RepoRef,
+    branch: string,
+  ): Promise<{ url: string; number?: number } | null> {
     return withRetry(() =>
       withTimeout(
         (async () => {
@@ -341,7 +384,7 @@ export class OctokitGitHubClient implements GitHubClient {
             per_page: 1,
           });
           const pr = res.data[0];
-          return pr ? { url: pr.html_url } : null;
+          return pr ? { url: pr.html_url, number: pr.number } : null;
         })(),
         TIMEOUT,
       ),
@@ -361,6 +404,355 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  // ---- Export to CI (T15) ----
+
+  /**
+   * ONE atomic commit on `payload.branch`: blobs + `sha: null` deletions in the same tree,
+   * parent = `expectedHead` (or the base head when the branch does not exist yet). The ref
+   * update is a non-force fast-forward, so a concurrent push yields `branch_moved` instead
+   * of being overwritten. Only `payload.branch` is ever touched.
+   */
+  async commitFilesFastForward(
+    repo: RepoRef,
+    payload: CommitFilesFastForwardPayload,
+  ): Promise<CommitFilesFastForwardResult> {
+    return withRetry(() =>
+      withTimeout(
+        (async (): Promise<CommitFilesFastForwardResult> => {
+          const { owner, name } = { owner: repo.owner, name: repo.name };
+          const g = this.octokit.rest.git;
+          const ref = `heads/${payload.branch}`;
+          const current = await this.getBranchHead(repo, payload.branch);
+          if (payload.expectedHead === null) {
+            if (current !== null) return { status: 'branch_exists' };
+          } else if (current !== payload.expectedHead) {
+            return { status: 'branch_moved' };
+          }
+          const parentSha =
+            payload.expectedHead ??
+            (await g.getRef({ owner, repo: name, ref: `heads/${payload.base}` })).data.object.sha;
+          const parentCommit = await g.getCommit({ owner, repo: name, commit_sha: parentSha });
+          const tree = await g.createTree({
+            owner,
+            repo: name,
+            base_tree: parentCommit.data.tree.sha,
+            tree: [
+              ...payload.files.map((f) => ({
+                path: f.path,
+                mode: '100644' as const,
+                type: 'blob' as const,
+                content: f.contents,
+              })),
+              ...payload.deletePaths.map((path) => ({
+                path,
+                mode: '100644' as const,
+                type: 'blob' as const,
+                sha: null,
+              })),
+            ],
+          });
+          const commit = await g.createCommit({
+            owner,
+            repo: name,
+            message: payload.message,
+            tree: tree.data.sha,
+            parents: [parentSha],
+          });
+          try {
+            if (payload.expectedHead === null) {
+              await g.createRef({ owner, repo: name, ref: `refs/${ref}`, sha: commit.data.sha });
+            } else {
+              await g.updateRef({ owner, repo: name, ref, sha: commit.data.sha, force: false });
+            }
+          } catch (e) {
+            if (statusOf(e) === 422) {
+              return { status: payload.expectedHead === null ? 'branch_exists' : 'branch_moved' };
+            }
+            throw e;
+          }
+          return { status: 'ok', sha: commit.data.sha };
+        })(),
+        TIMEOUT * 2,
+      ),
+    );
+  }
+
+  async getBranchHead(repo: RepoRef, branch: string): Promise<string | null> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          try {
+            const res = await this.octokit.rest.git.getRef({
+              owner: repo.owner,
+              repo: repo.name,
+              ref: `heads/${branch}`,
+            });
+            return res.data.object.sha;
+          } catch (e) {
+            if (statusOf(e) === 404) return null;
+            throw e;
+          }
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  async listBranchCommits(
+    repo: RepoRef,
+    opts: { branch: string; since: string },
+  ): Promise<BranchCommit[]> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const cmp = await this.octokit.rest.repos.compareCommitsWithBasehead({
+            owner: repo.owner,
+            repo: repo.name,
+            basehead: `${opts.since}...${opts.branch}`,
+            per_page: 100,
+          });
+          const out: BranchCommit[] = [];
+          for (const c of cmp.data.commits) {
+            const detail = await this.octokit.rest.repos.getCommit({
+              owner: repo.owner,
+              repo: repo.name,
+              ref: c.sha,
+            });
+            out.push({ sha: c.sha, paths: (detail.data.files ?? []).map((f) => f.filename) });
+          }
+          return out;
+        })(),
+        TIMEOUT * 2,
+      ),
+    );
+  }
+
+  async getFileContents(repo: RepoRef, path: string, ref: string): Promise<RepoFileContent | null> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          try {
+            const res = await this.octokit.request('GET /repos/{owner}/{repo}/contents/{path}', {
+              owner: repo.owner,
+              repo: repo.name,
+              path,
+              ref,
+              headers: { accept: 'application/vnd.github.raw+json' },
+            });
+            const data = res.data as unknown;
+            if (typeof data !== 'string' && !(data instanceof ArrayBuffer)) return null; // directory listing
+            const bytes =
+              typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+            return { sha256: createHash('sha256').update(bytes).digest('hex'), bytes };
+          } catch (e) {
+            if (statusOf(e) === 404) return null;
+            throw e;
+          }
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  async getRepoAccess(repo: RepoRef): Promise<RepoAccess> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const { data } = await this.octokit.rest.repos.get({ owner: repo.owner, repo: repo.name });
+          return {
+            full_name: data.full_name,
+            id: data.id,
+            default_branch: data.default_branch,
+            owner_type: data.owner.type === 'Organization' ? 'Organization' : 'User',
+            permissions: {
+              admin: Boolean(data.permissions?.admin),
+              maintain: Boolean(data.permissions?.maintain),
+              push: Boolean(data.permissions?.push),
+              triage: Boolean(data.permissions?.triage),
+              pull: Boolean(data.permissions?.pull),
+            },
+          } satisfies RepoAccess;
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  /** Metadata only (the value is never readable). 404 is "absent" only for user-owned repos. */
+  async getRepoSecretPresence(repo: RepoRef, name: string): Promise<RepoSecretPresence> {
+    return withRetry(() =>
+      withTimeout(
+        (async (): Promise<RepoSecretPresence> => {
+          try {
+            await this.octokit.rest.actions.getRepoSecret({
+              owner: repo.owner,
+              repo: repo.name,
+              secret_name: name,
+            });
+            return 'configured';
+          } catch (e) {
+            return statusOf(e) === 404 ? 'missing_404' : 'other';
+          }
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    opts: { workflowFile: string; createdFrom: string; page: number },
+  ): Promise<WorkflowRunsPage> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const res = await this.octokit.rest.actions.listWorkflowRuns({
+            owner: repo.owner,
+            repo: repo.name,
+            workflow_id: opts.workflowFile,
+            event: 'pull_request',
+            created: `>=${opts.createdFrom}`,
+            per_page: 100,
+            page: opts.page,
+          });
+          return {
+            runs: res.data.workflow_runs.map((r) => ({
+              id: r.id,
+              created_at: r.created_at,
+              status: r.status ?? null,
+              conclusion: r.conclusion ?? null,
+              html_url: r.html_url,
+              head_sha: r.head_sha,
+              run_attempt: r.run_attempt ?? 1,
+              pr_number: r.pull_requests?.[0]?.number ?? null,
+            })),
+            has_more: res.data.workflow_runs.length === 100 && res.data.total_count > opts.page * 100,
+            rateLimit: rateLimitOf(res as { headers?: Record<string, unknown> }),
+          };
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  async getWorkflowRunAttempt(repo: RepoRef, runId: number, attempt: number): Promise<WorkflowRunAttempt> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const { data: r } = await this.octokit.rest.actions.getWorkflowRunAttempt({
+            owner: repo.owner,
+            repo: repo.name,
+            run_id: runId,
+            attempt_number: attempt,
+          });
+          return {
+            run_attempt: r.run_attempt ?? attempt,
+            run_started_at: r.run_started_at ?? null,
+            updated_at: r.updated_at ?? null,
+            status: r.status ?? null,
+            conclusion: r.conclusion ?? null,
+            html_url: r.html_url,
+            head_sha: r.head_sha,
+            pr_number: r.pull_requests?.[0]?.number ?? null,
+          };
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  async listRunArtifacts(repo: RepoRef, runId: number, attempt: number): Promise<RunArtifact[]> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const { data } = await this.octokit.rest.actions.listWorkflowRunArtifacts({
+            owner: repo.owner,
+            repo: repo.name,
+            run_id: runId,
+            name: `devdigest-result-${attempt}`,
+            per_page: 100,
+          });
+          return data.artifacts.map((a) => ({
+            id: a.id,
+            name: a.name,
+            size_in_bytes: a.size_in_bytes,
+            expired: a.expired,
+          }));
+        })(),
+        TIMEOUT,
+      ),
+    );
+  }
+
+  /**
+   * Streams the artifact zip and aborts as soon as more than `maxBytes` arrive (the body is
+   * never buffered past the cap). 410 / expired → `GitHubArtifactError('artifact_expired')`.
+   */
+  async downloadArtifact(repo: RepoRef, artifactId: number, maxBytes: number): Promise<Uint8Array> {
+    const redirect = await withRetry(() =>
+      withTimeout(
+        this.octokit
+          .request('GET /repos/{owner}/{repo}/actions/artifacts/{artifact_id}/{archive_format}', {
+            owner: repo.owner,
+            repo: repo.name,
+            artifact_id: artifactId,
+            archive_format: 'zip',
+            request: { redirect: 'manual' },
+          })
+          .catch((e: unknown) => {
+            if (statusOf(e) === 410) throw new GitHubArtifactError('artifact_expired', 'artifact expired');
+            if (statusOf(e) === 302) return e as { status: number; headers: Record<string, string> };
+            throw e;
+          }),
+        TIMEOUT,
+      ),
+    );
+    const location = (redirect as { headers?: Record<string, string> }).headers?.location;
+    if (!location) throw new GitHubArtifactError('artifact_expired', 'artifact has no download location');
+    const res = await withTimeout(fetch(location), TIMEOUT);
+    if (res.status === 410 || res.status === 404) {
+      throw new GitHubArtifactError('artifact_expired', 'artifact expired');
+    }
+    if (!res.ok || !res.body) throw new Error(`artifact download failed with HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new GitHubArtifactError('artifact_too_large', `artifact exceeds ${maxBytes} bytes`);
+      }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) {
+      out.set(c, at);
+      at += c.byteLength;
+    }
+    return out;
+  }
+
+  async createIssueComment(repo: RepoRef, n: number, body: string): Promise<{ id: string }> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const res = await this.octokit.rest.issues.createComment({
+            owner: repo.owner,
+            repo: repo.name,
+            issue_number: n,
+            body,
+          });
+          return { id: String(res.data.id) };
+        })(),
+        TIMEOUT,
+      ),
+    );
   }
 
   async currentLogin(): Promise<string> {

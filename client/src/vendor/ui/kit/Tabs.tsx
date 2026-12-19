@@ -7,14 +7,17 @@ export function Tabs({
   value,
   onChange,
   pad = "0 28px",
+  semantic = false,
 }: {
   tabs: TabDef[];
   value: string;
   onChange: (k: string) => void;
   pad?: string;
+  /** Expose tablist / tab / aria-selected roles (opt-in so existing screens keep their button semantics). */
+  semantic?: boolean;
 }) {
   return (
-    <div style={{ display: "flex", gap: 2, padding: pad, borderBottom: "1px solid var(--border)" }}>
+    <div role={semantic ? "tablist" : undefined} style={{ display: "flex", gap: 2, padding: pad, borderBottom: "1px solid var(--border)" }}>
       {tabs.map((t) => {
         const k = typeof t === "string" ? t : t.key;
         const label = typeof t === "string" ? t : t.label;
@@ -24,6 +27,8 @@ export function Tabs({
         return (
           <button
             key={k}
+            role={semantic ? "tab" : undefined}
+            aria-selected={semantic ? on : undefined}
             onClick={() => onChange(k)}
             style={{
               display: "flex",

@@ -65,4 +65,13 @@ export const queryKeys = {
   smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
+
+  /** Export to CI: an agent's installations + runs, the wizard's preflight / preview, the sync and the runs page. */
+  agentCi: (agentId: Id) => ["agent-ci", agentId] as const,
+  ciPreflight: (agentId: Id, repo: Id) => ["ci-preflight", agentId, repo] as const,
+  ciPreview: (agentId: Id, repo: Id, triggers: readonly string[], postAs: Id, base: Id) =>
+    ["ci-preview", agentId, repo, [...triggers].join(","), postAs, base] as const,
+  ciSync: () => ["ci-sync"] as const,
+  /** Prefix of the CI Runs page (infinite list). */
+  ciRuns: () => ["ci-runs"] as const,
 };

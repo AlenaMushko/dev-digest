@@ -223,6 +223,11 @@ actionable cold.
 **Rule:** ALWAYS drive the sources banner from `brief.sources[].status` (missing|stale|degraded|skipped) and keep the LLM-failure banner on `coverage.llm` — because the two causes are independent and users act on them differently.
 **Evidence:** `client/.../PrBriefCard/PrBriefCard.tsx` → `UNAVAILABLE_SOURCE_STATUSES`; test `PrBriefCard.sources.test.tsx`
 
+### 2026-12-18 — Runner learns `ci_fail_on` before it can fail, so early failures still honour advisory mode
+**Insight:** node_unsupported and fork_pr happen before the manifest is validated, yet advisory agents (`ci_fail_on: never`) must exit 0 for them (R8).
+**Rule:** ALWAYS `peekFailOn()` the raw manifest bytes first and default to blocking only when it cannot be read — because otherwise an advisory agent would block merges on infrastructure failures.
+**Evidence:** `server/src/modules/ci/runner/config.ts` → `peekFailOn`; `runner/main.ts` → `runRunner`; test `AC-68: advisory mode still exits 0 for node_unsupported`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -285,6 +290,17 @@ actionable cold.
 **Insight:** GHSA-px8p (ZIP64 loop) is fixed in 0.8.3 and GHSA-x98h (ZIP64 entry-count DoS, high) points at the 0.8.4 release, but GHSA-3xf2-c6c2-98qc (unzipSync memory corruption, unreviewed, vendor silent) lists no patched version. A hard output cap while inflating is not documented, and `unzipSync` `filter` trusts the attacker-declared `originalSize`.
 **Rule:** ALWAYS read untrusted CI artifact zips with the streaming `Unzip`/`UnzipInflate` plus a byte counter (64 KiB) after a size check (≤ 1 MiB), and re-check the advisories before pinning — because the parser itself is the exposed surface.
 **Evidence:** `https://api.github.com/advisories/GHSA-3xf2-c6c2-98qc`; `specs/export-to-ci/spec.md` AC-103
+> **Update 2026-12-18:** measured with a 256 MiB zero bomb (262 KB zip): pushing the whole zip to `Unzip`/`UnzipInflate` in one call allocates 256 MiB before the first `ondata`, so a 64 KiB counter and `terminate()` do not bound memory; pushing 1 KiB chunks peaks at ~4.9 MiB and 256 B chunks at ~1.1 MiB. Feed the inflater at most 256 compressed bytes per push (`ARTIFACT_PUSH_CHUNK_BYTES`) and check the counter after each push. GHSA-3xf2 and GHSA-x98h name only `unzipSync`/`unzip`, which the streaming path never calls.
+
+### 2026-12-18 — red_check only accepts AssertionError/NOT_IMPLEMENTED: guard HTTP payload reads in it tests
+**Insight:** an integration test that reads `res.json().files` from a 500 error body fails with `TypeError: Cannot read properties of undefined`, which `red_check.py` classifies `wrong_reason`, not RED.
+**Rule:** ALWAYS return a response `json` from `test/helpers/ci-it.ts` → `guarded()` (Proxy that throws `AssertionError` naming the HTTP status on any non-`error` field of a >=400 body) and assert that a call exists before reading `calls.at(-1)` — because a stub that answers 500 must still produce an assertion failure.
+**Evidence:** `server/test/helpers/ci-it.ts` → `guarded`, `post`; `scripts/agent/red_check.py` → `RED_RX`
+
+### 2026-12-18 — Runner bundle: use esbuild `conditions:['browser']` + minify, and reword the OpenAI SDK import hints
+**Insight:** bundling `reviewer-core` (OpenAI SDK) with default conditions inlines node-fetch/formdata-node/web-streams-polyfill (1.7 MB) and leaves `module.exports` and quoted ``import 'openai/shims/…'`` strings that a static "built-ins only" scan (`runner/bundle.test.ts`) reads as imports.
+**Rule:** ALWAYS keep `getRunnerBundle()` on `conditions: ['browser']`, `minify: true` and the `neutralizeImportHints` plugin (Node 22 provides fetch/FormData natively) — because it yields a ~0.6 MB self-contained ESM bundle with only `node:` imports.
+**Evidence:** `server/src/modules/ci/runner/bundle.ts` → `getRunnerBundle`, `neutralizeImportHints`; test `AC-19: imports only Node built-in modules`
 
 ## Recurring Errors & Fixes
 
