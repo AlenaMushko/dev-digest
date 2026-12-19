@@ -181,7 +181,7 @@
   "picker": {
     "run": "Run multi-agent review ({count})",
     "clear": "Clear",
-    "disabled": "Select at least one agent"
+    "disabled": "Disabled"
   },
   "errors": {
     "inProgress": "A multi-agent review is already running on this PR.",

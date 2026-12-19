@@ -110,8 +110,8 @@ export function useMultiAgentLaunch(repoId: string) {
   );
 
   const send = React.useCallback(
-    async (req: { prId: string; agentIds: string[]; key: string }) => {
-      if (busy.current) return;
+    async (req: { prId: string; agentIds: string[]; key: string }): Promise<boolean> => {
+      if (busy.current) return false;
       busy.current = true;
       last.current = req;
       setCanRetry(false);
@@ -119,6 +119,7 @@ export function useMultiAgentLaunch(repoId: string) {
         const run = await mutation.mutateAsync(req);
         last.current = null;
         open(req.prId, run.id);
+        return true;
       } catch (err) {
         const key = launchErrorKey(err);
         toast.error(t(`errors.${key}`));
@@ -128,6 +129,7 @@ export function useMultiAgentLaunch(repoId: string) {
         }
         if (key === "notFound") void qc.invalidateQueries({ queryKey: queryKeys.agents() });
         setCanRetry(key === "network");
+        return false;
       } finally {
         busy.current = false;
       }
@@ -136,11 +138,10 @@ export function useMultiAgentLaunch(repoId: string) {
   );
 
   return {
+    /** Resolves true when the run was created (and navigation started). */
     launch: (prId: string, agentIds: string[]) =>
       send({ prId, agentIds, key: crypto.randomUUID() }),
-    retry: async () => {
-      if (last.current) await send(last.current);
-    },
+    retry: async () => (last.current ? send(last.current) : false),
     canRetry,
     isPending: mutation.isPending,
   };
