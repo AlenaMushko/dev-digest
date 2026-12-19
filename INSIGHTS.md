@@ -199,6 +199,11 @@ actionable cold.
 **Rule:** ALWAYS flip the `Status:` header with a Python replace (asserting exactly one match), approve the spec before linting or approving the plan, and run `verify` on both afterwards — because a no-op `sed` or a half-approved pair leaves the guard rejecting every later write.
 **Evidence:** `scripts/agent/specs.py` → `approve()`; `scripts/agent/plan_lint.py specs/export-to-ci`
 
+### 2026-12-19 — SDD runner scripts fail in a git worktree; plan greps must exclude tests
+**Insight:** `scripts/agent/snapshot.py` points `GIT_ALTERNATE_OBJECT_DIRECTORIES` at `--absolute-git-dir`/objects (the per-worktree dir), which does not exist, so `verify.py run` and `acceptance.py run` crash with "object directory ... does not exist" in an emdash worktree (objects live in `--git-common-dir`). Separately, a plan grep like `force:\s*true` over `ci/**/*.ts` also matches `rmSync(..., {force:true})` in tests.
+**Rule:** ALWAYS report the runner as BLOCKED (never bypass or edit the harness) and verify with direct commands plus `specs.py verify` / `lock_tests.py verify`; write plan greps with a non-test glob — because a mechanical expect-0 criterion otherwise fails on unrelated fs calls.
+**Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; `specs/export-to-ci-r2/plan.md` → T34.A1
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-09 — run.py writes ONE global CURRENT.json, so a concurrent session silently redirects every default --run-dir
