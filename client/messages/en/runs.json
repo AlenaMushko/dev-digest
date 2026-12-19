@@ -1,7 +1,9 @@
 {
   "viewTrace": "View trace",
   "finding": {
-    "trifecta": "trifecta"
+    "trifecta": "trifecta",
+    "accepted": "Accepted",
+    "dismissed": "Dismissed"
   },
   "column": {
     "noFindings": "No findings.",
@@ -208,6 +210,7 @@
     "running": "running",
     "done": "done",
     "failed": "failed",
-    "cancelled": "cancelled"
+    "cancelled": "cancelled",
+    "partial": "partial"
   }
 }

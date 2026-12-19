@@ -58,6 +58,8 @@ function Column({ col, onViewTrace }: { col: AgentColumn; onViewTrace: (runId: s
                 {f.title}
               </span>
               <span className="mono" style={s.location}>{`${f.file}:${f.start_line}`}</span>
+              {f.accepted_at != null && <Badge>{t("finding.accepted")}</Badge>}
+              {f.dismissed_at != null && <Badge>{t("finding.dismissed")}</Badge>}
             </div>
           ))}
       </div>

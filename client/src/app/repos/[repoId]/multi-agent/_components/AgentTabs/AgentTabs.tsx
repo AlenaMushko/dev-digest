@@ -4,7 +4,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button, CategoryTag, CircularScore, Icon, SeverityBadge } from "@devdigest/ui";
+import { Badge, Button, CategoryTag, CircularScore, Icon, SeverityBadge } from "@devdigest/ui";
 import type { AgentColumn, FindingRecord, MultiAgentRun } from "@devdigest/shared";
 import { useMultiAgentFindingAction } from "@/lib/hooks/multi-agent";
 import { NO_VALUE, formatDurationMs, formatUsd } from "@/lib/format";
@@ -40,6 +40,8 @@ function FindingItem({ finding, runId }: { finding: FindingRecord; runId: string
       <button type="button" style={s.findingHead} aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
         <SeverityBadge severity={finding.severity} />
         <span>{finding.title}</span>
+        {finding.accepted_at != null && <Badge>{t("finding.accepted")}</Badge>}
+        {finding.dismissed_at != null && <Badge>{t("finding.dismissed")}</Badge>}
       </button>
       {open && (
         <div id={bodyId} style={s.findingBody}>
