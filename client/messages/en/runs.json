@@ -201,5 +201,12 @@
     "evalSoon": "Eval (coming soon)",
     "accept": "Accept",
     "dismiss": "Dismiss"
+  },
+  "status": {
+    "queued": "queued",
+    "running": "running",
+    "done": "done",
+    "failed": "failed",
+    "cancelled": "cancelled"
   }
 }
