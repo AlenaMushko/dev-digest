@@ -1,12 +1,13 @@
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
+import type { FindingActionKind, FindingRecord, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
 import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
-import { reviewToDto } from './helpers.js';
+import { reviewToDto, findingRowToDto } from './helpers.js';
+import { redactRunError } from '../_shared/run-error-redact.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
 // './service.js' (these previously lived here; logic now in ./helpers.ts).
@@ -25,6 +26,24 @@ export type { ReviewDto, ReviewDtoFinding } from './helpers.js';
  * Also: the finding accept/dismiss actions. The bulky run execution lives in
  * run-executor; this class keeps the public method surface.
  */
+/** One run of a multi-agent run as the multi-agent module reads it. */
+export interface LinkedRunView {
+  run_id: string;
+  agent_id: string | null;
+  agent_name: string | null;
+  provider: string | null;
+  model: string | null;
+  status: string | null;
+  started_at: string | null;
+  error: string | null;
+  verdict: string | null;
+  score: number | null;
+  summary: string | null;
+  duration_ms: number | null;
+  cost_usd: number | null;
+  findings: FindingRecord[];
+}
+
 export class ReviewService {
   private repo: ReviewRepository;
   private agents: Container['agentsRepo'];
@@ -70,8 +89,73 @@ export class ReviewService {
     throw new Error('NOT_IMPLEMENTED');
   }
 
+  /** Runs of one multi-agent run in creation order, with review + findings. */
+  async linkedRuns(workspaceId: string, multiAgentRunId: string): Promise<LinkedRunView[]> {
+    const rows = await this.repo.listLinkedRuns(workspaceId, multiAgentRunId);
+    return rows.map(({ run, traceAgentName, agentName, review, findings }) => ({
+      run_id: run.id,
+      agent_id: run.agentId,
+      agent_name: traceAgentName ?? agentName,
+      provider: run.provider,
+      model: run.model,
+      status: run.status,
+      started_at: run.startedAt ? run.startedAt.toISOString() : null,
+      error: run.error,
+      verdict: review?.verdict ?? null,
+      score: review?.score ?? run.score,
+      summary: review?.summary ?? null,
+      duration_ms: run.durationMs,
+      cost_usd: run.costUsd ?? null,
+      findings: findings.map(findingRowToDto),
+    }));
+  }
+
+  /** Agent, run and multi-agent run of every finding of a multi-agent run (one query). */
+  async findingAttribution(workspaceId: string, multiAgentRunId: string) {
+    const rows = await this.repo.findingsForMultiRun(workspaceId, multiAgentRunId);
+    return rows.map((r) => ({
+      finding_id: r.findingId,
+      agent_id: r.agentId,
+      run_id: r.runId,
+      multi_agent_run_id: r.multiAgentRunId,
+    }));
+  }
+
+  /** Crash path: fail every still-running linked run. Returns how many changed. */
+  async failRunningLinkedRuns(multiAgentRunId: string, message: string): Promise<number> {
+    return this.repo.failRunningLinkedRuns(multiAgentRunId, redactRunError(message));
+  }
+
+  /** Recent finished runs of one agent configuration, newest first. */
+  async runHistory(
+    workspaceId: string,
+    agent: { id: string; provider: string; model: string },
+    limit: number,
+  ): Promise<{ duration_ms: number | null; cost_usd: number | null }[]> {
+    const rows = await this.repo.recentDoneLocalRuns(workspaceId, {
+      agentId: agent.id,
+      provider: agent.provider,
+      model: agent.model,
+      limit,
+    });
+    return rows.map((r) => ({ duration_ms: r.durationMs, cost_usd: r.costUsd }));
+  }
+
+  /** Id and number of a pull request in the workspace; null when absent. */
+  async pullSummary(workspaceId: string, prId: string): Promise<{ id: string; number: number } | null> {
+    const pull = await this.repo.getPull(workspaceId, prId);
+    return pull ? { id: pull.id, number: pull.number } : null;
+  }
+
   /** Delete a whole review run (one agent's pass) + its findings (cascade). */
   async deleteReview(workspaceId: string, reviewId: string): Promise<boolean> {
+    if ((await this.repo.reviewMultiAgentLink(workspaceId, reviewId)) != null) {
+      throw new AppError(
+        'review_in_multi_agent_run',
+        'This review belongs to a multi-agent run and cannot be deleted on its own',
+        409,
+      );
+    }
     return this.repo.deleteReview(workspaceId, reviewId);
   }
 
@@ -87,6 +171,13 @@ export class ReviewService {
 
   /** Delete one run from the history (+ its trace). */
   async deleteRun(workspaceId: string, runId: string): Promise<boolean> {
+    if ((await this.repo.runMultiAgentLink(workspaceId, runId)) != null) {
+      throw new AppError(
+        'run_in_multi_agent_run',
+        'This run belongs to a multi-agent run and cannot be deleted on its own',
+        409,
+      );
+    }
     return this.repo.deleteAgentRun(workspaceId, runId);
   }
 
