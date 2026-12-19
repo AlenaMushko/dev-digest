@@ -302,6 +302,11 @@ actionable cold.
 **Rule:** ALWAYS keep `getRunnerBundle()` on `conditions: ['browser']`, `minify: true` and the `neutralizeImportHints` plugin (Node 22 provides fetch/FormData natively) — because it yields a ~0.6 MB self-contained ESM bundle with only `node:` imports.
 **Evidence:** `server/src/modules/ci/runner/bundle.ts` → `getRunnerBundle`, `neutralizeImportHints`; test `AC-19: imports only Node built-in modules`
 
+### 2026-12-19 — Octokit decodes raw file bodies as text; read bytes with parseSuccessResponseBody:false
+**Insight:** `octokit.request('GET /contents/{path}', accept raw)` returns `response.text()` for `charset=utf-8` bodies: a BOM is dropped, invalid bytes become U+FFFD and a failed read yields `""`, so a sha256 of `res.data` is not the sha of the file on GitHub. `listBranchCommits` via compare also silently stops at `per_page`.
+**Rule:** ALWAYS pass `request: { parseSuccessResponseBody: false }` and read the body stream under a size cap when hashing or comparing GitHub file bytes, and page the compare API with a fail-closed cap — because truncation or lossy decoding hides foreign edits and falsely flags drift.
+**Evidence:** `server/src/adapters/github/octokit.ts` → `getFileContents()`, `readCapped()`, `listBranchCommits()`; tests in `octokit-ci.test.ts` (real Octokit + stubbed `request.fetch`)
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews

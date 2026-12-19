@@ -238,6 +238,11 @@ actionable cold.
 **Rule:** ALWAYS import `client/src/test/ci-fixtures.tsx`, which calls `configure({ getElementError })` to rename the error to `AssertionError`, and use `expect.fail` for missing i18n keys — because it keeps UI-RED tests classifiable without editing the harness.
 **Evidence:** `client/src/test/ci-fixtures.tsx` → `configure`, `msg`
 
+### 2026-12-19 — RTL rerender() drops providers added by a render helper
+**Insight:** a helper that wraps `ui` in `NextIntlClientProvider` inside `render(...)` (no `wrapper` option) is lost on `rerender(<X/>)`: the tree is replaced, so `useTranslations` throws "context not found". The test, not the component, is at fault.
+**Rule:** ALWAYS build test render helpers with RTL's `wrapper` option (or re-wrap the element passed to `rerender`) — because `rerender` only re-renders the root you give it.
+**Evidence:** `ExportWizard.test.tsx` → "AC-1: renders nothing while closed"; `client/src/test/ci-fixtures.tsx` → `renderIntl()`
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing

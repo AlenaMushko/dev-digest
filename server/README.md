@@ -133,6 +133,56 @@ source for the client card and the MCP `get_blast_radius` tool.
 never does. Callers are matched by symbol NAME (same-name symbols in two changed files merge); endpoints/crons are
 attributed per caller file (endpoint-looking strings in test files count too).
 
+### Export to CI routes (`modules/ci/`)
+
+Spec: `specs/export-to-ci-r2/`. Workspace-scoped: every route resolves the caller's workspace, then the agent and
+repository inside it. `routes.ts` (composition root) → `service/*` (no Drizzle, no container) → `repository/*`.
+GitHub goes through the `GitHubClient` port (`CiDeps.github()`); the PAT comes from `LocalSecretsProvider`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/agents/:id/ci/preflight` | token / repo / branch / workflow / PR / Actions permission checks, expected secret presence, existing installation, branch state. `unknown` ≠ `ok`; org secrets are never claimed as missing |
+| POST | `/agents/:id/export-ci/preview` | the 7 generated files + fingerprint, no side effects (`x-devdigest-obsolete-paths` header lists recorded paths a ZIP install must delete by hand) |
+| POST | `/agents/:id/export-ci` | opens/updates the `devdigest/ci` PR with one fast-forward commit (`force:false`, expected head, recorded obsolete paths deleted only when their content still matches) |
+| POST | `/agents/:id/export-ci/zip` | the same files as a ZIP, no GitHub write; records a `manual` installation |
+| POST | `/agents/:id/ci/update` | re-exports every live installation of the agent |
+| GET | `/agents/:id/ci` | installations + recent CI runs |
+| POST / GET | `/ci/sync` | start / read the background sync of GitHub Actions results (one per workspace; `rate_limited` leaves the cursor unchanged) |
+| GET | `/ci/runs?before=<ran_at>\|<id>` | keyset-paginated CI runs, newest first |
+
+Errors are `CiError` codes (`CI_ERROR_STATUS` in `errors.ts`): `snapshot_stale`, `installation_exists`, `branch_conflict`,
+`branch_conflict_paths`, `branch_moved`, `owned_files_conflict`, `provider_unsupported`, `workflow_invalid`, `unsafe_snapshot_path`, …
+
+**Runner** (`modules/ci/runner/`): one self-contained esbuild ESM bundle (~0.6 MB, node 22, built-ins only) built on demand
+and exported as `.devdigest/runner/agent-runner.mjs`; it is not an npm script. Behaviour: reads the **base** checkout only
+(`github.event.pull_request.base.sha`), skips fork PRs (a missing head repo counts as a fork), takes the diff from the API bound to
+head+base SHA (two identical fetches), posts the review as the `GITHUB_TOKEN`, writes `devdigest-result.json`. Exit codes: `0` pass,
+`1` only for a *completed* run whose verdict is `fail` while `ci_fail_on` is blocking (`critical`/`warning`/`any`), `2` execution failure,
+`3` fork skip; `ci_fail_on: never` is advisory (always pass). A failed review post never changes the exit code (`publish_status`).
+
+**Result ingestion** reads only `devdigest-result.json` from the Actions artifact ZIP, in memory: zip ≤ 1 MiB, exactly one entry,
+streaming inflate in 256-byte pushes, abort past 64 KiB, no `unzipSync`, no disk. This is a design bound; the tests prove chunking,
+early termination and data-descriptor / malformed-archive handling on hand-built fixtures, not a measured memory ceiling. Artifacts are
+informational data from a workflow the repository can edit (not proof of a gate). Runs are attributed to an agent by slug + config
+fingerprint + the installation's `[activated_at, superseded_at)` window; otherwise stored `unattributed`.
+
+**Known limitations:** `listBranchCommits` refuses a branch more than 250 commits ahead and reads each commit's first 300 changed files;
+the unsynced runs of a deleted agent are not ingested; AC-92 (CI runs excluded from `agentActivity`) holds only incidentally via the
+`status='done'` filter until **ID-3** adds an explicit `source='local'` filter in the skills / reviews / pulls modules (blocked, not part of this feature).
+
+**Troubleshooting:** `sync_failed` on `/ci-runs` = the PAT is missing/unreadable or GitHub rate-limited (see `last_sync_error_code`);
+`branch_conflict` = `devdigest/ci` holds foreign commits (confirm reuse or clean the branch); `provider_unsupported` = the agent's provider has no
+runner secret mapping (use an OpenAI/Anthropic/OpenRouter-backed provider the runner supports).
+
+**GitHub permissions & secrets:** the PAT needs contents + pull requests + workflows write on the target repo and Actions read for sync; the
+repository needs the provider key as a repository secret (name shown by preflight). Repository prerequisites (ID-4): required status check on the
+DevDigest job, branch protection/rulesets, CODEOWNERS for `.github/workflows/**` and `.devdigest/**`.
+
+**Manual GitHub smoke checklist (not yet run against real GitHub):** (1) preflight on a test repo shows each check; (2) export via PR creates one
+commit on `devdigest/ci` and a PR with 7 files; (3) re-export is a fast-forward, no force; (4) open a same-repo PR → job runs, review posted, artifact
+`devdigest-result-<attempt>` uploaded; (5) open a fork PR → job skipped/exit 3, no secrets used; (6) `/ci/sync` ingests the run and `/ci-runs` shows it;
+(7) download a real artifact ZIP and confirm `readArtifactZip` accepts it.
+
 ### PR Risk Brief routes (`modules/brief/`)
 
 Workspace-scoped. `routes.ts` → `BriefService` → `BriefRepository` (table `pr_brief`, one row per PR);

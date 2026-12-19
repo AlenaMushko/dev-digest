@@ -85,7 +85,7 @@ These are intentionally **not** in the starter — each milestone adds one back:
 | M3 | Intent layer · Smart Diff |
 | M4 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) |
 | M5 | Project Context Folder · Onboarding generator · PR Brief card |
-| M6 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI |
+| M6 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI _(Export to CI implemented locally, live-GitHub smoke pending; AC-92 blocked by ID-3 — see `specs/export-to-ci-r2/`)_ |
 | M7 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats |
 | M8 | Plugin export/import · Agent performance dashboard · weekly digest |
 

@@ -27,7 +27,8 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context · ci)"]
+  CIRUNS["/ci-runs<br/>CI runs"]
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions · context"]
   CTX["/repos/:repoId/context<br/>project documents"]
   SETTINGS["/settings/:section<br/>API keys · models"]
@@ -40,8 +41,17 @@ flowchart TD
   SETTINGS -->|"/settings · /providers"| API
   CTX -->|"GET /repos/:id/context · GET|PUT /context/file · /context/usage"| API
   AGENT -->|"GET|PUT /agents/:id/context"| API
+  AGENT -->|"?tab=ci: GET /agents/:id/ci · POST /agents/:id/ci/update · Export wizard: ci/preflight · export-ci(/preview|/zip)"| API
+  CIRUNS -->|"GET /ci/runs · GET|POST /ci/sync"| API
   SKILL -->|"GET|PUT /skills/:id/context"| API
 ```
+
+**Export to CI.** Hooks in `src/lib/hooks/ci.ts`. The agent editor's `?tab=ci` (`AgentEditor/_components/CiTab/`) lists
+installations, the *Fail CI on* policy (advisory vs blocking) and recent runs, and opens the four-step Export Wizard
+(`AgentEditor/../ExportWizard/`: Target → Preview → Configure → Install; focus-trapped dialog, Esc closes and restores focus). The
+Install step states the `pull_request` workflow is not a tamper-proof gate. `/ci-runs` (`src/app/ci-runs/`) is the workspace-wide table with
+keyset "load more" and a sync banner (polls every 60 s only while the page is visible). The ZIP install downloads via `postBlob`.
+Not verified: the ZIP file landing on disk in a real browser, and layouts below ~600 px (the app shell sidebar is fixed-width, as on `/agents`).
 
 **Project Context (F002).** Hooks live in `src/lib/hooks/context.ts` (plus `useContextFiles` in
 `core.ts`).
