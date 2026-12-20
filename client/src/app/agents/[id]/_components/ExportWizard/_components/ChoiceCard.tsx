@@ -46,6 +46,7 @@ export function ChoiceCard({
       style={{ ...s.card, ...(checked ? s.cardOn : null), ...(disabled ? s.cardOff : null) }}
     >
       <span style={s.cardTitle}>
+        <span aria-hidden="true" style={{ ...s.dot, ...(checked ? s.dotOn : null) }} />
         <span id={`${id}-title`}>{title}</span>
         {badge}
       </span>
