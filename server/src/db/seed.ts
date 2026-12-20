@@ -342,7 +342,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       },
     ];
 
-    const [multi] = await db
+    const [multi] = await tx
       .insert(t.multiAgentRuns)
       .values({
         workspaceId,
@@ -355,7 +355,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .returning();
     for (const p of plan) {
       const agent = byName(p.agent);
-      const [run] = await db
+      const [run] = await tx
         .insert(t.agentRuns)
         .values({
           workspaceId,
@@ -371,7 +371,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
           multiAgentRunId: multi!.id,
         })
         .returning();
-      const [review] = await db
+      const [review] = await tx
         .insert(t.reviews)
         .values({
           workspaceId,

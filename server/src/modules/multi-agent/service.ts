@@ -8,7 +8,7 @@ import {
   type RepoMultiAgentRunSummary,
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { redactText } from '../_shared/redact.js';
+import { redactRunError } from '../_shared/run-error-redact.js';
 import { ESTIMATE_WINDOW } from './constants.js';
 import { groupFindings } from './domain/grouping.js';
 import { summarizeHistory } from './domain/estimates.js';
@@ -185,7 +185,7 @@ export class MultiAgentRunService<TAgent extends AgentRef = AgentRef> {
       await this.finalizeIn(workspaceId, multiAgentRunId, log);
     } catch (err) {
       log?.error(
-        { multiAgentRunId, err: redactText((err as Error).message).text },
+        { multiAgentRunId, err: redactRunError((err as Error).message) },
         'multi-agent: finalization failed',
       );
     }
@@ -251,7 +251,7 @@ export class MultiAgentRunService<TAgent extends AgentRef = AgentRef> {
       model: r.model,
       status: columnStatus(r.status, r.started_at),
       // Provider error text can echo a secret: always masked on the way out (AC-105).
-      error: r.error == null ? null : redactText(r.error).text,
+      error: r.error == null ? null : redactRunError(r.error),
       verdict: r.verdict,
       score: r.score,
       summary: r.summary,
