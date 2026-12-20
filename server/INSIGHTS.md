@@ -223,6 +223,11 @@ actionable cold.
 **Rule:** ALWAYS drive the sources banner from `brief.sources[].status` (missing|stale|degraded|skipped) and keep the LLM-failure banner on `coverage.llm` — because the two causes are independent and users act on them differently.
 **Evidence:** `client/.../PrBriefCard/PrBriefCard.tsx` → `UNAVAILABLE_SOURCE_STATUSES`; test `PrBriefCard.sources.test.tsx`
 
+### 2026-12-19 — Order rows inserted in one transaction with clock_timestamp(), not defaultNow()
+**Insight:** `defaultNow()` returns the transaction start time, so child rows inserted in one `db.transaction` all get the same `ran_at` and "creation order" (request order of agents) is lost on read.
+**Rule:** ALWAYS set `ranAt: sql\`clock_timestamp()\`` on rows whose insertion order matters inside one transaction and order reads by `ran_at, id` — because the id is random.
+**Evidence:** `server/src/modules/multi-agent/repository.ts` → `createWithChildren()`; `server/src/modules/reviews/repository/run.repo.ts` → `listLinkedRuns()`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -327,6 +332,11 @@ actionable cold.
 **Rule:** ALWAYS size `LLM_MAX_TOKENS` for visible output plus reasoning (brief: 6000) and classify a truncated output (`finish_reason=length`) as `llm_schema`, never `llm_error` (EC-39) — because the cap is shared with hidden reasoning and a truncation is a response problem, not a provider outage.
 **Evidence:** `server/src/modules/brief/constants.ts` → `LLM_MAX_TOKENS`; `server/src/modules/brief/generate.ts` → `describeLlmFailure()`; test `brief-llm-failure.test.ts`
 > **Update 2026-12-10:** Same cause hit the Intent classifier: `reviewer-core/src/intent/classify.ts` → `classifyIntent()` had `maxTokens: 800` and failed with "OpenRouter structured output failed schema validation for IntentClassification" (HTTP 502 `intent_failed`); raising it to 6000 fixed it. ALWAYS check every `maxTokens` literal when a structured-output call fails with schema validation.
+
+### 2026-12-20 — Wrapping a block in db.transaction: a find/replace of `db.` misses multi-line `await db\n.insert(...)`
+**Insight:** moving the PR #483 fixture into `db.transaction(async (tx) => …)` by replacing `await db.` with `await tx.` left three `const [x] = await db` + newline + `.insert(...)` calls on the outer handle; they ran outside the transaction (FK to the uncommitted PR row, survive a rollback). tsc does not catch it because `db` is still in scope.
+**Rule:** ALWAYS grep the block for `await db$` as well as `db\.` after moving code into a transaction callback — because Drizzle chains are often split across lines and the outer handle compiles silently.
+**Evidence:** `server/src/db/seed.ts` → PR #483 fixture block; `awk '/await db$/' server/src/db/seed.ts`
 
 ## Session Notes
 

@@ -11,5 +11,7 @@
   "skill": "Skill",
   "conventions": "Conventions",
   "context": "Project Context",
-  "onboardingTour": "Onboarding Tour"
+  "onboardingTour": "Onboarding Tour",
+  "multiAgent": "Multi-Agent Review",
+  "multiAgentNew": "Configure run"
 }

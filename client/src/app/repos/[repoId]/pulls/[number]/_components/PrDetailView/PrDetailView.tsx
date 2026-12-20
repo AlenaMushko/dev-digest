@@ -1,6 +1,6 @@
 /* PR Detail — /repos/:repoId/pulls/:number. F2 shell extended by A2 with:
    - Findings panel (VerdictBanner + FindingCards)
-   - RunReviewDropdown (run all / a specific agent) + live SSE RunStatus
+   - AgentPicker (multi-agent run) + live SSE RunStatus
    - Basic file-by-file diff viewer in the Files tab
    Tab state lives in query (?tab). */
 "use client";
@@ -195,6 +195,15 @@ export function PrDetailView() {
 
       <div style={{ padding: "24px 32px 44px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1080, margin: "0 auto" }}>
         {tab === "overview" && <OverviewTab prId={prId} prBody={pr.body} repoId={repoId} number={Number(number)} repoFullName={repoFullName} prHeadSha={pr.head_sha} />}
+
+        {tab === "findings" && (
+          <Link
+            href={`/repos/${repoId}/multi-agent?pr=${prId}`}
+            style={{ alignSelf: "flex-end", color: "var(--accent-text)", fontSize: 13 }}
+          >
+            {t("detail.compareAgents")}
+          </Link>
+        )}
 
         {tab === "findings" && (
           <FindingsTab

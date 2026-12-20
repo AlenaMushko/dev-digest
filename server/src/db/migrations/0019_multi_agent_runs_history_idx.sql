@@ -1,0 +1,1 @@
+CREATE INDEX "multi_agent_runs_history_idx" ON "multi_agent_runs" USING btree ("workspace_id","pr_id","ran_at" DESC NULLS LAST);

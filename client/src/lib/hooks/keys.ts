@@ -65,4 +65,9 @@ export const queryKeys = {
   smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
+
+  runEstimates: () => ["run-estimates"] as const,
+  multiAgentRun: (id: Id) => ["multi-agent-run", id] as const,
+  repoMultiAgentRuns: (repoId: Id) => ["repo-multi-agent-runs", repoId] as const,
+  prMultiAgentRuns: (prId: Id) => ["pr-multi-agent-runs", prId] as const,
 };

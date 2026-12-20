@@ -195,8 +195,49 @@ export class ReviewRepository implements PromptSkillsSource {
       /** USD cost from the review engine; null = unknown / not a done run. */
       costUsd?: number | null;
     },
+    opts?: { onlyIfRunning?: boolean },
   ): Promise<void> {
-    return runRepo.completeAgentRun(this.db, runId, values);
+    return runRepo.completeAgentRun(this.db, runId, values, opts);
+  }
+
+  // ---- multi-agent linked runs --------------------------------------------
+
+  markRunStarted(runId: string, at: Date): Promise<void> {
+    return runRepo.markRunStarted(this.db, runId, at);
+  }
+
+  getRunStatus(runId: string): Promise<string | null> {
+    return runRepo.getRunStatus(this.db, runId);
+  }
+
+  runMultiAgentLink(workspaceId: string, runId: string): Promise<string | null | undefined> {
+    return runRepo.runMultiAgentLink(this.db, workspaceId, runId);
+  }
+
+  reviewMultiAgentLink(workspaceId: string, reviewId: string): Promise<string | null | undefined> {
+    return reviewRepo.reviewMultiAgentLink(this.db, workspaceId, reviewId);
+  }
+
+  listLinkedRuns(workspaceId: string, multiAgentRunId: string): Promise<runRepo.LinkedRunRow[]> {
+    return runRepo.listLinkedRuns(this.db, workspaceId, multiAgentRunId);
+  }
+
+  findingsForMultiRun(
+    workspaceId: string,
+    multiAgentRunId: string,
+  ): Promise<reviewRepo.AttributedFindingRow[]> {
+    return reviewRepo.findingsForMultiRun(this.db, workspaceId, multiAgentRunId);
+  }
+
+  failRunningLinkedRuns(multiAgentRunId: string, error: string): Promise<number> {
+    return runRepo.failRunningLinkedRuns(this.db, multiAgentRunId, error);
+  }
+
+  recentDoneLocalRuns(
+    workspaceId: string,
+    q: { agentId: string; provider: string; model: string; limit: number },
+  ): Promise<{ durationMs: number | null; costUsd: number | null }[]> {
+    return runRepo.recentDoneLocalRuns(this.db, workspaceId, q);
   }
 
   /** Record the head SHA a review ran against (PR-list freshness derivation). */

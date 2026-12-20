@@ -127,6 +127,20 @@
       "when": 1796844072880,
       "tag": "0017_cheerful_mach_iv",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797630984879,
+      "tag": "0018_multi_agent_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797775940322,
+      "tag": "0019_multi_agent_runs_history_idx",
+      "breakpoints": true
     }
   ]
 }

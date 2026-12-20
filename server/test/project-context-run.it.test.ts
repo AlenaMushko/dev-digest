@@ -199,13 +199,16 @@ d('F002 project context in review runs (Testcontainers pg)', () => {
     return { runId: run!.run_id, raw, trace: RunTrace.parse(raw) as TraceDoc };
   }
 
+  // The PR-intent classifier falls back to this injected provider when no OpenRouter key is stored
+  // (CI), so its call is in the log too. It is not a review prompt: its user message opens with "## Sources".
   const userMessages = (llm: MockLLMProvider): string[] =>
     llm.calls
       .filter((c) => c.method === 'completeStructured')
       .map((c) => {
         const m = (c.req as { messages: ChatMessage[] }).messages.find((x) => x.role === 'user')!;
         return typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-      });
+      })
+      .filter((text) => !text.startsWith('## Sources'));
   const allMessages = (llm: MockLLMProvider) =>
     llm.calls
       .filter((c) => c.method === 'completeStructured')
