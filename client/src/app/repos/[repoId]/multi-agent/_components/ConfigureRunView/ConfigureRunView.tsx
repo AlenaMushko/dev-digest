@@ -5,7 +5,8 @@
 import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Button, Checkbox, EmptyState, SelectInput } from "@devdigest/ui";
+import { Button, Checkbox, EmptyState, Icon, SelectInput } from "@devdigest/ui";
+import { agentAccent } from "@/lib/agent-palette";
 import { useAgents } from "@/lib/hooks/agents";
 import { usePulls } from "@/lib/hooks/core";
 import { useMultiAgentLaunch, useRunEstimates } from "@/lib/hooks/multi-agent";
@@ -120,23 +121,33 @@ export function ConfigureRunView({ repoId }: ConfigureRunViewProps) {
           />
         ) : (
           <div style={s.cards}>
-            {agents.map((a) => (
-              <div key={a.id} style={s.card}>
+            {agents.map((a, i) => {
+              const accent = agentAccent(i);
+              const AccentIcon = Icon[accent.icon];
+              const on = selected.has(a.id);
+              return (
+              <div key={a.id} style={s.card(on ? accent : null)}>
                 <Checkbox
                   checked={selected.has(a.id)}
                   onChange={(v) => toggle(a.id, v)}
                   label={
-                    <span style={s.cardBody}>
-                      <span style={s.name}>{a.name}</span>
-                      {a.description && <span style={s.desc}>{a.description}</span>}
-                      <span style={s.estimate} title={t("estimate.scope")}>
-                        {cardEstimate(a.id)}
+                    <span style={s.cardRow}>
+                      <span style={s.iconTile(accent)} aria-hidden="true">
+                        <AccentIcon size={16} />
+                      </span>
+                      <span style={s.cardBody}>
+                        <span style={s.name}>{a.name}</span>
+                        {a.description && <span style={s.desc}>{a.description}</span>}
+                        <span style={s.estimate} title={t("estimate.scope")}>
+                          {cardEstimate(a.id)}
+                        </span>
                       </span>
                     </span>
                   }
                 />
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

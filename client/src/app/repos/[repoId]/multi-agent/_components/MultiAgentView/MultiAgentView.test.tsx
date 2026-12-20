@@ -255,7 +255,7 @@ describe("MultiAgentView header", () => {
     nav0("pr=pr1&run=mr1");
     const { container } = mount();
     expect(await screen.findByText(/Fix login/)).toBeInTheDocument();
-    expect(screen.getByText(/#12/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /#12/ })).toBeInTheDocument();
     expect(screen.getByText(msg("runs.page.agentsCount", { count: 2 }), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(msg("runs.page.parallel", { limit: 4 }), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(msg("runs.page.costTotal", { cost: formatUsd(0.04) }), { exact: false })).toBeInTheDocument();

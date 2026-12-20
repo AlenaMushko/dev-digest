@@ -197,6 +197,15 @@ export function PrDetailView() {
         {tab === "overview" && <OverviewTab prId={prId} prBody={pr.body} repoId={repoId} number={Number(number)} repoFullName={repoFullName} prHeadSha={pr.head_sha} />}
 
         {tab === "findings" && (
+          <Link
+            href={`/repos/${repoId}/multi-agent?pr=${prId}`}
+            style={{ alignSelf: "flex-end", color: "var(--accent-text)", fontSize: 13 }}
+          >
+            {t("detail.compareAgents")}
+          </Link>
+        )}
+
+        {tab === "findings" && (
           <FindingsTab
             prId={prId}
             liveRunIds={liveRunIds}

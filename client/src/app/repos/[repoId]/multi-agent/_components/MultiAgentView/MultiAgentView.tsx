@@ -18,6 +18,7 @@ import RunTraceDrawer from "@/app/repos/[repoId]/pulls/[number]/_components/RunT
 import { AgentColumns } from "../AgentColumns";
 import { AgentTabs } from "../AgentTabs";
 import { DisagreementBlock } from "../DisagreementBlock";
+import { PrSearch } from "../PrSearch";
 import { resolveScreen } from "./helpers";
 import { s } from "./styles";
 
@@ -80,6 +81,9 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
       </Button>
     </div>
   );
+  const search = (
+    <PrSearch pulls={pulls ?? []} onSelect={(id) => router.push(`/repos/${repoId}/multi-agent?pr=${id}`)} />
+  );
   const message = (text: string) => <div style={s.state}>{text}</div>;
 
   if (screen.kind === "loading") return <div style={s.root} aria-busy="true">{message("…")}</div>;
@@ -90,6 +94,7 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
   if (screen.kind === "noPr" || screen.kind === "noRun") {
     return (
       <div style={s.root}>
+        {search}
         <EmptyState
           icon="Sparkles"
           title={t("page.noRun.title")}
@@ -132,6 +137,7 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
   return (
     <div style={s.root}>
       <div style={s.header}>
+        {search}
         <div style={s.titleRow}>
           <h1 style={s.h1}>
             <span className="mono" style={s.prNumber}>{`#${pull?.number ?? run.pr_number ?? ""}`}</span>
@@ -159,7 +165,7 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
             >
               {(history.data ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
-                  {`${new Date(r.ran_at).toLocaleString()} · ${t(`status.${r.status}`)}`}
+                  {`#${pull?.number ?? run.pr_number ?? ""} · ${new Date(r.ran_at).toLocaleString()} · ${t(`status.${r.status}`)}`}
                 </option>
               ))}
             </select>

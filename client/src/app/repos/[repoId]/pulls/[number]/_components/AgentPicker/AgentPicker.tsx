@@ -29,7 +29,7 @@ export function AgentPicker({ prId, warnMerged = false, onRunStart, onRunsStarte
   const { repoId } = useParams<{ repoId: string }>();
   const { data: agents } = useAgents();
   const { data: estimates } = useRunEstimates();
-  const launcher = useMultiAgentLaunch(repoId);
+  const launcher = useMultiAgentLaunch(repoId, { navigate: false });
 
   const [open, setOpen] = React.useState(false);
   // null = "not touched since opening": the enabled agents are checked.

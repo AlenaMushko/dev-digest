@@ -96,7 +96,8 @@ export function useMultiAgentFindingAction(multiRunId: string | null) {
  * resends the same request with the same key so a lost response cannot start
  * a second run. Errors are toasted here (the mutation opts out of the global toast).
  */
-export function useMultiAgentLaunch(repoId: string) {
+export function useMultiAgentLaunch(repoId: string, opts: { navigate?: boolean } = {}) {
+  const navigate = opts.navigate ?? true;
   const router = useRouter();
   const qc = useQueryClient();
   const t = useTranslations("runs");
@@ -116,8 +117,10 @@ export function useMultiAgentLaunch(repoId: string) {
   });
 
   const open = React.useCallback(
-    (prId: string, runId: string) => router.push(`/repos/${repoId}/multi-agent?pr=${prId}&run=${runId}`),
-    [router, repoId],
+    (prId: string, runId: string) => {
+      if (navigate) router.push(`/repos/${repoId}/multi-agent?pr=${prId}&run=${runId}`);
+    },
+    [router, repoId, navigate],
   );
 
   const send = React.useCallback(
@@ -149,7 +152,7 @@ export function useMultiAgentLaunch(repoId: string) {
   );
 
   return {
-    /** Resolves true when the run was created (and navigation started). */
+    /** Resolves true when the run was created (and navigation started, unless `navigate: false`). */
     launch: (prId: string, agentIds: string[]) =>
       send({ prId, agentIds, key: crypto.randomUUID() }),
     retry: async () => (last.current ? send(last.current) : false),

@@ -210,7 +210,7 @@ describe("AgentPicker selection and estimates", () => {
 });
 
 describe("AgentPicker launch", () => {
-  it("AC-42 AC-148 AC-74 posts the checked ids in list order (disabled included) with an Idempotency-Key, then navigates", async () => {
+  it("AC-42 AC-148 AC-74 posts the checked ids in list order (disabled included) with an Idempotency-Key, then stays on the PR page", async () => {
     setup();
     mount();
     await open();
@@ -220,7 +220,8 @@ describe("AgentPicker launch", () => {
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]!.body).toEqual({ agent_ids: ["a1", "a2", "a3"] });
     expect(posts()[0]!.headers["idempotency-key"]).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr1`));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
   it("AC-96 a pending launch disables the button and sends no second request", async () => {
@@ -242,10 +243,10 @@ describe("AgentPicker launch", () => {
     fireEvent.click(btn);
     expect(posts()).toHaveLength(1);
     release();
-    await waitFor(() => expect(nav.push).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("AC-43 a 409 shows the in-progress toast and navigates to the running run", async () => {
+  it("AC-43 a 409 shows the in-progress toast and stays on the PR page", async () => {
     setup();
     on("POST /pulls/pr1/multi-agent-run", {
       status: 409,
@@ -260,7 +261,7 @@ describe("AgentPicker launch", () => {
     await waitFor(() => expect(runBtn(2).disabled).toBe(false));
     fireEvent.click(runBtn(2));
     expect(await screen.findByText(msg("runs.errors.inProgress"))).toBeInTheDocument();
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/repos/${REPO}/multi-agent?pr=pr1&run=mr9`));
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -302,7 +303,8 @@ describe("AgentPicker launch", () => {
     const [first, second] = posts().map((p) => p.headers["idempotency-key"]);
     expect(first).toBeTruthy();
     expect(second).toBe(first);
-    await waitFor(() => expect(nav.push).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(nav.push).not.toHaveBeenCalled();
 
     // a brand-new user action (not a retry) must not reuse the key
     await open().catch(() => {});

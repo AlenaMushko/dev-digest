@@ -134,6 +134,11 @@
     "warning": "Warning",
     "suggestion": "Suggestion"
   },
+  "search": {
+    "label": "Find a pull request",
+    "placeholder": "PR number, e.g. 482",
+    "notFound": "No PR #{number} in this repo"
+  },
   "page": {
     "title": "Multi-Agent Review",
     "subtitle": "this PR through every enabled agent in parallel",
