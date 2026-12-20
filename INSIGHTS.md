@@ -125,6 +125,11 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-19 — A locked RED test can hide a fixture bug that no correct implementation passes
+**Insight:** RED proves a test fails, not that it can pass. In `AgentPicker.test.tsx` the default POST stub wraps the body twice (`{body:{id}}`), so the navigation URL can never contain the run id; and the AC-106 cleanup test fails on a describe title in the locked picker test that names the removed component.
+**Rule:** ALWAYS dry-run each locked test against a minimal correct implementation before locking it (or have `red_check` also prove one GREEN path) — because a wrong fixture is only found at the end and needs the user's approval to fix.
+**Evidence:** `client/src/app/repos/[repoId]/pulls/[number]/_components/AgentPicker/AgentPicker.test.tsx` → `setup()`, describe "AgentPicker smoke"; `client/src/test/multi-agent-cleanup.test.ts` "AC-106"
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -179,12 +184,18 @@ actionable cold.
 **Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
 **Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
 
+### 2026-12-19 — The agent harness snapshot fails in a git worktree; the guard matches "agent-run" in Bash
+**Insight:** `scripts/agent/snapshot.py` sets `GIT_ALTERNATE_OBJECT_DIRECTORIES` to `<absolute-git-dir>/objects`; in a linked worktree that dir (`.git/worktrees/<name>/objects`) does not exist, so `snapshot take`, and the `verify`/`acceptance` steps that need it, abort. Separately, the Bash guard blocks any command whose text contains the substring `agent-run` (for example `multi-agent-run`).
+**Rule:** ALWAYS run the final harness checks from the main checkout (not a worktree) and create files that contain `agent-run` with the Write tool — because the harness cannot be edited and neither problem shows until the final gate.
+**Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; command `python3 scripts/agent/snapshot.py take --label final`
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-09 — run.py writes ONE global CURRENT.json, so a concurrent session silently redirects every default --run-dir
 **Insight:** another session started its own run mid-task; `snapshot.py take`, `verify.py` and `lock_tests.py verify` with no `--run-dir` then used the other run (the `locked` check even vanished from the verify table instead of failing loudly).
 **Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
 **Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
+> **Update 2026-12-18:** the same global pointer is shared by ALL git worktrees, and `guard_agent_writes.py` takes the spec-creator/planner allowed path from its `feature_dir`. Observed 3 times while writing `specs/multi-agent-review/spec.md`: the write was denied with "may only write specs/<other-feature>/spec.md" (first eval-pipeline, then export-to-ci twice) because a session in another worktree had run `run.py new`. Impact: the spec write is blocked and each re-bind (`run.py new --feature-dir`) silently redirects the other session's guard in turn. Temporary workaround: before resuming a spec/plan agent, `cat ~/.claude/agent-runs/CURRENT.json`; if `feature_dir` is foreign, ask the user to stop the other session, then run `run.py new --feature <name> --feature-dir <dir>` and re-check the pointer; NEVER overwrite another active session's pointer and NEVER bypass the guard. Harness (run.py, guard) was deliberately not changed; a per-worktree pointer is the proper fix.
 
 ### 2026-12-12 — Eval runner: `allowedTools: []` does not remove tools; content-only cases explored the repo
 **Insight:** Context: content-only skill cases in evals/ (runClaude with no allowedTools, permissionMode "dontAsk", cwd = repo root). Mistake: the runner assumed an empty allow-list means no tools and only told the model "you have NO tools". `allowedTools` only auto-approves; read-only built-ins (Read, Glob, Artifact) still ran. Haiku tried to write the orchestrator tests into server/, read mocks.ts and spent all 7 turns with no code (0/3 with skill), and earlier reports said tools were disabled.
@@ -195,6 +206,11 @@ actionable cold.
 **Insight:** Context: evals/ unit-testing, haiku-4-5 as task and judge, `tools: []`, cases "freezes the clock" + "review orchestrator", 3 runs per config. With skill 83% vs 50% without. isReviewStale: with skill 2/3 (A1-A3 and the A4 regex 3/3; one run failed the judge because a comment restated the code, "age 0 ms, far below 7 day threshold"); without skill 0/3 (A1 and A3 pass, A2 0/3: afterEach without `vi.useRealTimers()`; A4 0/3: no comments at all; the judge never ran, so coverage is unscored). Orchestrator 3/3 in both configs (it was 0/3 with the skill while tools were on). Cost with skill: output tokens about 1.4x, duration 1.6-1.8x, with 0 tool calls, so the extra comes from longer tests and a comment above every expect.
 **Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
 **Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
+
+### 2026-12-20 — pr-self-review check:i18n resolves one translator per file, not per scope
+**Insight:** a Next page with `const t = await getTranslations("meta")` in `generateMetadata` and `const t = await getTranslations("runs")` in the component made check:i18n report two false CRITICAL "missing translation key" (it took the last `t` declaration for every `t(...)` call).
+**Rule:** ALWAYS give each `getTranslations`/`useTranslations` scope in one file its own variable name (e.g. `tm` for metadata) — because the checker is not scope-aware and a false CRITICAL blocks the push gate.
+**Evidence:** `.claude/skills/pr-self-review/scripts/run_checks.py` → `T_DECL_RX`; `client/src/app/repos/[repoId]/multi-agent/page.tsx` → `generateMetadata`
 
 ## Session Notes
 

@@ -7,7 +7,7 @@
     { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
     { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
     { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
-    { "cmd": ["wait", "--text", "Blast radius"], "label": "the Blast radius card is on the Overview tab" },
+    { "cmd": ["wait", "--text", "BLAST RADIUS"], "label": "the Blast radius card is on the Overview tab" },
     { "cmd": ["wait", "--text", "rateLimit()"], "label": "a seeded changed symbol is listed" },
     { "cmd": ["wait", "--text", "src/api/public/index.ts:23"], "label": "its caller renders as file:line" },
     { "cmd": ["wait", "--text", "GET /api/public/items"], "label": "an affected endpoint chip renders" },

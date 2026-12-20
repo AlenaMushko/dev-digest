@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { Finding } from '@devdigest/shared';
@@ -185,4 +185,52 @@ export async function setFindingDismissed(
     .where(eq(t.findings.id, findingId))
     .returning();
   return row;
+}
+
+/** Multi-agent run id of a review's run: string = linked, null = standalone, undefined = no such review. */
+export async function reviewMultiAgentLink(
+  db: Db,
+  workspaceId: string,
+  reviewId: string,
+): Promise<string | null | undefined> {
+  const [row] = await db
+    .select({ multiAgentRunId: t.agentRuns.multiAgentRunId })
+    .from(t.reviews)
+    .leftJoin(t.agentRuns, eq(t.agentRuns.id, t.reviews.runId))
+    .where(and(eq(t.reviews.id, reviewId), eq(t.reviews.workspaceId, workspaceId)));
+  return row ? (row.multiAgentRunId ?? null) : undefined;
+}
+
+export interface AttributedFindingRow {
+  findingId: string;
+  agentId: string | null;
+  runId: string;
+  multiAgentRunId: string;
+}
+
+/** Every finding of a multi-agent run with its agent, run and parent, in ONE query (AC-36). */
+export async function findingsForMultiRun(
+  db: Db,
+  workspaceId: string,
+  multiAgentRunId: string,
+): Promise<AttributedFindingRow[]> {
+  const rows = await db
+    .select({
+      findingId: t.findings.id,
+      agentId: t.reviews.agentId,
+      runId: t.agentRuns.id,
+      multiAgentRunId: t.agentRuns.multiAgentRunId,
+    })
+    .from(t.findings)
+    .innerJoin(t.reviews, eq(t.reviews.id, t.findings.reviewId))
+    .innerJoin(t.agentRuns, eq(t.agentRuns.id, t.reviews.runId))
+    .where(
+      and(
+        eq(t.reviews.workspaceId, workspaceId),
+        eq(t.agentRuns.workspaceId, workspaceId),
+        eq(t.agentRuns.multiAgentRunId, multiAgentRunId),
+      ),
+    )
+    .orderBy(asc(t.agentRuns.ranAt), asc(t.findings.id));
+  return rows.map((r) => ({ ...r, multiAgentRunId: r.multiAgentRunId! }));
 }

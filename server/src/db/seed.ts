@@ -273,6 +273,136 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!existing) await db.insert(t.agents).values(a);
   }
 
+  // ---- PR #483 + a finished multi-agent run whose agents DISAGREE ----
+  // Fixture for the grouping view: one severity+category conflict, one severity
+  // conflict, one coverage gap and one agreement. Idempotent (keyed on the PR).
+  let [pr2] = await db
+    .select()
+    .from(t.pullRequests)
+    .where(and(eq(t.pullRequests.repoId, repoId), eq(t.pullRequests.number, 483)));
+  if (!pr2) {
+    await db.transaction(async (tx) => {
+    [pr2] = await tx
+      .insert(t.pullRequests)
+      .values({
+        workspaceId,
+        repoId,
+        number: 483,
+        title: 'Forward webhooks to customer endpoints (agent disagreement demo)',
+        author: 'dev.demo',
+        branch: 'feat/webhook-forwarder',
+        base: 'main',
+        headSha: 'b2c3d4e5f6a7',
+        filesHeadSha: 'b2c3d4e5f6a7',
+        additions: 96,
+        deletions: 12,
+        filesCount: 4,
+        status: 'needs_review',
+        body: 'Fixture PR: seeded agent findings that deliberately conflict.',
+      })
+      .returning();
+    await tx.insert(t.prFiles).values([
+      { prId: pr2!.id, path: 'src/api/public/webhooks.ts', additions: 48, deletions: 6 },
+      { prId: pr2!.id, path: 'src/middleware/ratelimit.ts', additions: 22, deletions: 4 },
+      { prId: pr2!.id, path: 'src/api/users.ts', additions: 14, deletions: 2 },
+      { prId: pr2!.id, path: 'src/config.ts', additions: 12, deletions: 0 },
+    ]);
+
+    const agentRows = await tx.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
+    const byName = (n: string) => agentRows.find((a) => a.name === n)!;
+    type F = { file: string; start: number; end: number; severity: string; category: string; title: string; rationale: string };
+    const ssrf = 'Webhook forwarder fetches unvalidated user URL';
+    const bucket = 'Rate limit bucket map grows without eviction';
+    const stripe = 'Hardcoded Stripe secret key in config';
+    const plan: Array<{ agent: string; score: number; findings: F[] }> = [
+      {
+        agent: 'General Reviewer',
+        score: 70,
+        findings: [
+          { file: 'src/api/public/webhooks.ts', start: 40, end: 48, severity: 'WARNING', category: 'bug', title: ssrf, rationale: 'The target URL comes from the request body and is fetched as is.' },
+          { file: 'src/middleware/ratelimit.ts', start: 30, end: 38, severity: 'SUGGESTION', category: 'perf', title: bucket, rationale: 'Old buckets are never removed; fine for a small demo.' },
+          { file: 'src/config.ts', start: 12, end: 12, severity: 'CRITICAL', category: 'security', title: stripe, rationale: 'A literal sk_live_ key is committed.' },
+        ],
+      },
+      {
+        agent: 'Security Reviewer',
+        score: 38,
+        findings: [
+          { file: 'src/api/public/webhooks.ts', start: 41, end: 47, severity: 'CRITICAL', category: 'security', title: ssrf, rationale: 'SSRF: internal hosts and metadata endpoints are reachable.' },
+          { file: 'src/config.ts', start: 12, end: 12, severity: 'CRITICAL', category: 'security', title: stripe, rationale: 'Rotate the key and load it from the environment.' },
+        ],
+      },
+      {
+        agent: 'Performance Reviewer',
+        score: 64,
+        findings: [
+          { file: 'src/middleware/ratelimit.ts', start: 31, end: 36, severity: 'WARNING', category: 'perf', title: bucket, rationale: 'Unbounded Map: memory grows with every distinct client key.' },
+          { file: 'src/api/users.ts', start: 45, end: 52, severity: 'WARNING', category: 'perf', title: 'N+1 query in user list endpoint', rationale: 'One query per user inside a loop.' },
+        ],
+      },
+    ];
+
+    const [multi] = await tx
+      .insert(t.multiAgentRuns)
+      .values({
+        workspaceId,
+        prId: pr2!.id,
+        status: 'done',
+        completedAt: new Date(),
+        agentCount: plan.length,
+        concurrencyLimit: 3,
+      })
+      .returning();
+    for (const p of plan) {
+      const agent = byName(p.agent);
+      const [run] = await tx
+        .insert(t.agentRuns)
+        .values({
+          workspaceId,
+          agentId: agent.id,
+          prId: pr2!.id,
+          provider: agent.provider,
+          model: 'seed',
+          durationMs: 7000,
+          status: 'done',
+          findingsCount: p.findings.length,
+          score: p.score,
+          costUsd: 0.05,
+          multiAgentRunId: multi!.id,
+        })
+        .returning();
+      const [review] = await tx
+        .insert(t.reviews)
+        .values({
+          workspaceId,
+          prId: pr2!.id,
+          agentId: agent.id,
+          runId: run!.id,
+          kind: 'review',
+          verdict: p.score < 50 ? 'request_changes' : 'comment',
+          summary: `${p.agent}: ${p.findings.length} finding(s) on the webhook forwarder.`,
+          score: p.score,
+          model: 'seed',
+          headSha: 'b2c3d4e5f6a7',
+        })
+        .returning();
+      await tx.insert(t.findings).values(
+        p.findings.map((f) => ({
+          reviewId: review!.id,
+          file: f.file,
+          startLine: f.start,
+          endLine: f.end,
+          severity: f.severity,
+          category: f.category,
+          title: f.title,
+          rationale: f.rationale,
+          confidence: 0.85,
+        })),
+      );
+    }
+    });
+  }
+
   // ---- M2 demo skills (after agents: three attach to Security Reviewer) ----
   await seedSkills(db, workspaceId);
 

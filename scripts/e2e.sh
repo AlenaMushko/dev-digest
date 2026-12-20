@@ -143,6 +143,42 @@ done
 [ "$api_up" -eq 1 ] || { echo "API never became healthy on :$API_PORT"; exit 1; }
 log "API healthy"
 
+# --- credential guard (fail closed) -------------------------------------------
+# The multi-agent launch flow starts real review runs. A provider key reachable by
+# the API would turn them into paid LLM calls, so refuse to continue unless the
+# API itself reports that NO LLM provider key is configured. The API is asked
+# because it resolves every source it really uses (stored secrets, process env,
+# server/.env). Only provider NAMES are ever printed, never a value. Anything we
+# cannot prove (call failed, non-200, unexpected body) aborts the run.
+guard_no_provider_keys() {
+  local body verdict
+  body="$(curl -fsS --max-time 10 "http://localhost:${API_PORT}/settings/secrets-status" 2>/dev/null)" || {
+    echo "refusing: cannot verify that no LLM provider key is configured (secrets-status call failed)"
+    exit 1
+  }
+  verdict="$(printf '%s' "$body" | node -e '
+    let raw = "";
+    process.stdin.on("data", (c) => (raw += c));
+    process.stdin.on("end", () => {
+      try {
+        const o = JSON.parse(raw);
+        const names = ["openai", "anthropic", "openrouter"];
+        if (!o || typeof o !== "object" || names.some((n) => typeof o[n] !== "boolean")) throw new Error("shape");
+        const set = names.filter((n) => o[n]);
+        process.stdout.write(set.length ? "keys:" + set.join(",") : "none");
+      } catch {
+        process.stdout.write("invalid");
+      }
+    });
+  ' 2>/dev/null || echo invalid)"
+  case "$verdict" in
+    none) log "no LLM provider key configured - safe to run the launch flow" ;;
+    invalid) echo "refusing: secrets-status gave an unexpected answer, cannot prove no key is set"; exit 1 ;;
+    *) echo "refusing: the API has an LLM provider key configured (${verdict#keys:}); the e2e run must not make paid calls. Remove the key from this environment and retry."; exit 1 ;;
+  esac
+}
+guard_no_provider_keys
+
 # --- web on :$WEB_PORT (next dev → reads NEXT_PUBLIC_API_BASE from env) -------
 log "starting web on :$WEB_PORT"
 (cd client && pnpm exec next dev -p "$WEB_PORT") &

@@ -9,6 +9,7 @@ import type {
 } from '@devdigest/shared';
 import type { AppConfig } from './config.js';
 import type { Db, DbTx } from '../db/client.js';
+import PQueue from 'p-queue';
 import { JobRunner } from './jobs.js';
 import { runBus, type RunBus } from './sse.js';
 import { LocalSecretsProvider } from '../adapters/secrets/local.js';
@@ -25,6 +26,7 @@ import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import type { AgentSlotQueue } from '../modules/reviews/ports.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -100,6 +102,7 @@ export class Container {
   private _textFetcher?: RemoteTextFetcher;
   private _intentService?: IntentService;
   private _projectContext?: ProjectContextService;
+  private _multiAgentSlots?: AgentSlotQueue;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -116,6 +119,13 @@ export class Container {
       getToken: () => this.secrets.get('GITHUB_TOKEN'),
     });
     return this._git;
+  }
+
+  /** Process-wide slot queue capping concurrent multi-agent agent runs (G). */
+  get multiAgentSlots(): AgentSlotQueue {
+    return (this._multiAgentSlots ??= new PQueue({
+      concurrency: this.config.multiAgentGlobalConcurrency,
+    }));
   }
 
   get agentsRepo(): AgentsRepository {

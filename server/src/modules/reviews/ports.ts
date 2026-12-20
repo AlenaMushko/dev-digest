@@ -39,3 +39,8 @@ export interface ProjectContextSource {
     repo: { id: string; clonePath: string | null };
   }): Promise<{ docs: ProjectDoc[]; snapshot: ProjectContextSnapshot }>;
 }
+
+/** Process-wide slot queue limiting concurrent multi-agent agent runs. */
+export interface AgentSlotQueue {
+  add(task: () => Promise<void>): Promise<unknown>;
+}
