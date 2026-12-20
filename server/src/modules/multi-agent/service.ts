@@ -9,7 +9,6 @@ import {
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { redactText } from '../_shared/redact.js';
-import type { AgentRow } from '../../db/rows.js';
 import { ESTIMATE_WINDOW } from './constants.js';
 import { groupFindings } from './domain/grouping.js';
 import { summarizeHistory } from './domain/estimates.js';
@@ -24,6 +23,7 @@ import {
 import {
   UniqueLaunchConflict,
   type LinkedRunView,
+  type AgentRef,
   type MultiAgentDeps,
   type StoredMultiRun,
 } from './ports.js';
@@ -48,8 +48,8 @@ function asLog(x: unknown): Log | undefined {
  * the run view with deterministic grouping, and history-based estimates. It
  * reaches review data only through the `LinkedReviewRuns` port.
  */
-export class MultiAgentRunService {
-  constructor(private deps: MultiAgentDeps) {}
+export class MultiAgentRunService<TAgent extends AgentRef = AgentRef> {
+  constructor(private deps: MultiAgentDeps<TAgent>) {}
 
   // ---- launch ---------------------------------------------------------------
 
@@ -86,7 +86,7 @@ export class MultiAgentRunService {
 
     // Disabled agents are allowed: the user picked them explicitly (AC-98).
     const workspaceAgents = new Map((await agents.list(workspaceId)).map((a) => [a.id, a]));
-    const selected: AgentRow[] = [];
+    const selected: TAgent[] = [];
     for (const id of agentIds) {
       const agent = workspaceAgents.get(id);
       if (!agent) throw new AppError('agent_not_found', 'Agent not found', 404);
@@ -167,7 +167,7 @@ export class MultiAgentRunService {
     workspaceId: string,
     prId: string,
     multiAgentRunId: string,
-    jobs: { agent: AgentRow; runId: string }[],
+    jobs: { agent: TAgent; runId: string }[],
     log: Log | undefined,
   ): Promise<void> {
     try {

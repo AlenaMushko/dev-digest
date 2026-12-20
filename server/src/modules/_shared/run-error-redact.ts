@@ -2,7 +2,7 @@ import { redactText } from './redact.js';
 
 /** Header / token values that the shared secret patterns do not know. */
 const HEADER_VALUE_RES: readonly RegExp[] = [
-  /(\bauthorization\s*:\s*)(?:bearer\s+)?[^\s;,]+/gi,
+  /(\bauthorization\s*:\s*)(?:[a-z]+\s+)?[^\s;,]+/gi,
   /(\bbearer\s+)[^\s;,]+/gi,
   /(\bx-api-key\s*:\s*)[^\s;,]+/gi,
 ];

@@ -1,5 +1,11 @@
 import type { FindingRecord, MultiAgentRunStatus } from '@devdigest/shared';
-import type { AgentRow } from '../../db/rows.js';
+
+/** What the module needs from an agent; the composition root supplies the full row type. */
+export interface AgentRef {
+  id: string;
+  provider: string;
+  model: string;
+}
 
 /** A persisted multi_agent_runs row, as the store returns it. */
 export interface StoredMultiRun {
@@ -68,14 +74,14 @@ export interface LinkedRunView {
 }
 
 /** Subset of the reviews service the multi-agent module uses (T7). */
-export interface LinkedReviewRuns {
+export interface LinkedReviewRuns<TAgent extends AgentRef = AgentRef> {
   executeLinkedRuns(
     input: {
       workspaceId: string;
       prId: string;
       multiAgentRunId: string;
       perRunLimit: number;
-      jobs: { agent: AgentRow; runId: string }[];
+      jobs: { agent: TAgent; runId: string }[];
     },
     logger?: unknown,
   ): Promise<void>;
@@ -94,14 +100,14 @@ export interface LinkedReviewRuns {
 }
 
 /** Agents lookup port. */
-export interface AgentDirectory {
-  list(workspaceId: string): Promise<AgentRow[]>;
+export interface AgentDirectory<TAgent extends AgentRef = AgentRef> {
+  list(workspaceId: string): Promise<TAgent[]>;
 }
 
-export interface MultiAgentDeps {
+export interface MultiAgentDeps<TAgent extends AgentRef = AgentRef> {
   store: MultiAgentRunStore;
-  reviews: LinkedReviewRuns;
-  agents: AgentDirectory;
+  reviews: LinkedReviewRuns<TAgent>;
+  agents: AgentDirectory<TAgent>;
   limits: { perRun: number; global: number };
   now: () => Date;
   logger?: unknown;

@@ -91,6 +91,7 @@ export const multiAgentRuns = pgTable(
     runningPrUq: uniqueIndex('multi_agent_runs_running_pr_uq')
       .on(t.prId)
       .where(sql`${t.status} = 'running'`),
+    historyIdx: index('multi_agent_runs_history_idx').on(t.workspaceId, t.prId, t.ranAt.desc()),
     wsIdemUq: uniqueIndex('multi_agent_runs_ws_idem_uq')
       .on(t.workspaceId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),

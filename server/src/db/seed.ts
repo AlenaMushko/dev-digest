@@ -281,7 +281,8 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     .from(t.pullRequests)
     .where(and(eq(t.pullRequests.repoId, repoId), eq(t.pullRequests.number, 483)));
   if (!pr2) {
-    [pr2] = await db
+    await db.transaction(async (tx) => {
+    [pr2] = await tx
       .insert(t.pullRequests)
       .values({
         workspaceId,
@@ -300,14 +301,14 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
         body: 'Fixture PR: seeded agent findings that deliberately conflict.',
       })
       .returning();
-    await db.insert(t.prFiles).values([
+    await tx.insert(t.prFiles).values([
       { prId: pr2!.id, path: 'src/api/public/webhooks.ts', additions: 48, deletions: 6 },
       { prId: pr2!.id, path: 'src/middleware/ratelimit.ts', additions: 22, deletions: 4 },
       { prId: pr2!.id, path: 'src/api/users.ts', additions: 14, deletions: 2 },
       { prId: pr2!.id, path: 'src/config.ts', additions: 12, deletions: 0 },
     ]);
 
-    const agentRows = await db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
+    const agentRows = await tx.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
     const byName = (n: string) => agentRows.find((a) => a.name === n)!;
     type F = { file: string; start: number; end: number; severity: string; category: string; title: string; rationale: string };
     const ssrf = 'Webhook forwarder fetches unvalidated user URL';
@@ -385,7 +386,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
           headSha: 'b2c3d4e5f6a7',
         })
         .returning();
-      await db.insert(t.findings).values(
+      await tx.insert(t.findings).values(
         p.findings.map((f) => ({
           reviewId: review!.id,
           file: f.file,
@@ -399,6 +400,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
         })),
       );
     }
+    });
   }
 
   // ---- M2 demo skills (after agents: three attach to Security Reviewer) ----
