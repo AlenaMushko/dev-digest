@@ -36,6 +36,7 @@ const DIFF = `diff --git a/src/config.ts b/src/config.ts
    redisUrl: x,`;
 
 const REVIEW = { verdict: 'comment', summary: 'ok', score: 90, findings: [] };
+const INTENT = { intent: 'x', in_scope: [], out_of_scope: [], risk_areas: [], confidence: 0.5 };
 
 /** LLM whose calls stay pending until released; `autoRelease` makes it answer at once. */
 class DeferredLLM {
@@ -54,7 +55,23 @@ class DeferredLLM {
   async embed() {
     return [];
   }
-  completeStructured(req: { model: string; schema: { parse(x: unknown): unknown } }) {
+  completeStructured(req: {
+    model: string;
+    schema: { parse(x: unknown): unknown; safeParse(x: unknown): { success: boolean } };
+  }) {
+    // The PR-intent classifier falls back to this provider when no OpenRouter key is stored (CI).
+    // It is not a run of the agents under test: answer it at once and keep it out of the counters.
+    if (!req.schema.safeParse(REVIEW).success) {
+      return Promise.resolve({
+        data: req.schema.parse(INTENT),
+        model: req.model,
+        tokensIn: 1,
+        tokensOut: 1,
+        costUsd: 0,
+        raw: JSON.stringify(INTENT),
+        attempts: 1,
+      });
+    }
     this.started.push(req.model);
     this.inFlight++;
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
