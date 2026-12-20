@@ -40,6 +40,9 @@ const EnvSchema = z.object({
   // Only honoured when NODE_ENV=development AND the API is bound to loopback —
   // see `promptLogVerbose` below.
   PROMPT_LOG_VERBOSE: z.string().optional(),
+  // Multi-agent review limits: L agents per run, G agents per process.
+  MULTI_AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(4),
+  MULTI_AGENT_GLOBAL_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(8),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -84,6 +87,10 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Max concurrent agent runs inside one multi-agent run. */
+  multiAgentConcurrency: number;
+  /** Process-wide cap on concurrent multi-agent agent runs. */
+  multiAgentGlobalConcurrency: number;
 };
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -119,5 +126,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    multiAgentConcurrency: parsed.MULTI_AGENT_CONCURRENCY,
+    multiAgentGlobalConcurrency: parsed.MULTI_AGENT_GLOBAL_CONCURRENCY,
   };
 }

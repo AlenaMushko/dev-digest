@@ -12,5 +12,7 @@
   "conventions": "Conventions",
   "context": "Project Context",
   "onboardingTour": "Onboarding Tour",
-  "ciRuns": "CI Runs"
+  "ciRuns": "CI Runs",
+  "multiAgent": "Multi-Agent Review",
+  "multiAgentNew": "Configure run"
 }

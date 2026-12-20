@@ -140,6 +140,11 @@ actionable cold.
 **Rule:** ALWAYS put changes to an approved spec/plan into a new dir allocated by `specs.py next` with `Supersedes: <old-slug>`, copy the content with only the header changed, and approve it normally — because README rule 5 forbids in-place change and the original approval hash is unrecoverable once overwritten.
 **Evidence:** `specs/export-to-ci-r2/` (Supersedes: export-to-ci); `scripts/agent/specs.py` → `approve()`, `verify()`
 
+### 2026-12-19 — A locked RED test can hide a fixture bug that no correct implementation passes
+**Insight:** RED proves a test fails, not that it can pass. In `AgentPicker.test.tsx` the default POST stub wraps the body twice (`{body:{id}}`), so the navigation URL can never contain the run id; and the AC-106 cleanup test fails on a describe title in the locked picker test that names the removed component.
+**Rule:** ALWAYS dry-run each locked test against a minimal correct implementation before locking it (or have `red_check` also prove one GREEN path) — because a wrong fixture is only found at the end and needs the user's approval to fix.
+**Evidence:** `client/src/app/repos/[repoId]/pulls/[number]/_components/AgentPicker/AgentPicker.test.tsx` → `setup()`, describe "AgentPicker smoke"; `client/src/test/multi-agent-cleanup.test.ts` "AC-106"
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -204,6 +209,11 @@ actionable cold.
 **Rule:** ALWAYS report the runner as BLOCKED (never bypass or edit the harness) and verify with direct commands plus `specs.py verify` / `lock_tests.py verify`; write plan greps with a non-test glob — because a mechanical expect-0 criterion otherwise fails on unrelated fs calls.
 **Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; `specs/export-to-ci-r2/plan.md` → T34.A1
 
+### 2026-12-19 — The agent harness snapshot fails in a git worktree; the guard matches "agent-run" in Bash
+**Insight:** `scripts/agent/snapshot.py` sets `GIT_ALTERNATE_OBJECT_DIRECTORIES` to `<absolute-git-dir>/objects`; in a linked worktree that dir (`.git/worktrees/<name>/objects`) does not exist, so `snapshot take`, and the `verify`/`acceptance` steps that need it, abort. Separately, the Bash guard blocks any command whose text contains the substring `agent-run` (for example `multi-agent-run`).
+**Rule:** ALWAYS run the final harness checks from the main checkout (not a worktree) and create files that contain `agent-run` with the Write tool — because the harness cannot be edited and neither problem shows until the final gate.
+**Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; command `python3 scripts/agent/snapshot.py take --label final`
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-09 — run.py writes ONE global CURRENT.json, so a concurrent session silently redirects every default --run-dir
@@ -211,6 +221,8 @@ actionable cold.
 **Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
 **Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
 > **Update 2026-12-18:** the artifact-write guard (`scripts/agent/guard_agent_writes.py`) restricts only subagents (implementation-planner, spec-creator); the main session writes plan.md/spec.md without a bound run. Switching CURRENT.json to write as the main session was unnecessary and redirected the parallel feature's pointer; switch it only for a guarded subagent, restore it right after, and pass --run-dir explicitly.
+
+> **Update 2026-12-18:** the same global pointer is shared by ALL git worktrees, and `guard_agent_writes.py` takes the spec-creator/planner allowed path from its `feature_dir`. Observed 3 times while writing `specs/multi-agent-review/spec.md`: the write was denied with "may only write specs/<other-feature>/spec.md" (first eval-pipeline, then export-to-ci twice) because a session in another worktree had run `run.py new`. Impact: the spec write is blocked and each re-bind (`run.py new --feature-dir`) silently redirects the other session's guard in turn. Temporary workaround: before resuming a spec/plan agent, `cat ~/.claude/agent-runs/CURRENT.json`; if `feature_dir` is foreign, ask the user to stop the other session, then run `run.py new --feature <name> --feature-dir <dir>` and re-check the pointer; NEVER overwrite another active session's pointer and NEVER bypass the guard. Harness (run.py, guard) was deliberately not changed; a per-worktree pointer is the proper fix.
 
 ### 2026-12-12 — Eval runner: `allowedTools: []` does not remove tools; content-only cases explored the repo
 **Insight:** Context: content-only skill cases in evals/ (runClaude with no allowedTools, permissionMode "dontAsk", cwd = repo root). Mistake: the runner assumed an empty allow-list means no tools and only told the model "you have NO tools". `allowedTools` only auto-approves; read-only built-ins (Read, Glob, Artifact) still ran. Haiku tried to write the orchestrator tests into server/, read mocks.ts and spent all 7 turns with no code (0/3 with skill), and earlier reports said tools were disabled.
@@ -246,6 +258,16 @@ actionable cold.
 **Insight:** ports 3000/3001/3100/3101 were held by other worktrees' `next dev` and API. Our `next dev` died with `EADDRINUSE` in the log while `curl /health` returned 200 from the foreign API, and the browser showed code without our feature (no CI tab).
 **Rule:** ALWAYS check the owner before trusting a local server: `lsof -a -p <pid> -d cwd -Fn` must point into the current worktree — because a 200 from the right port proves nothing about whose code is running. Stop only PIDs verified this way, never a broad `pkill -f`.
 **Evidence:** `lsof -iTCP:<port> -sTCP:LISTEN -P`; `client.log` `EADDRINUSE`; free ports used: web 3200, API 3201
+
+### 2026-12-20 — pr-self-review check:i18n resolves one translator per file, not per scope
+**Insight:** a Next page with `const t = await getTranslations("meta")` in `generateMetadata` and `const t = await getTranslations("runs")` in the component made check:i18n report two false CRITICAL "missing translation key" (it took the last `t` declaration for every `t(...)` call).
+**Rule:** ALWAYS give each `getTranslations`/`useTranslations` scope in one file its own variable name (e.g. `tm` for metadata) — because the checker is not scope-aware and a false CRITICAL blocks the push gate.
+**Evidence:** `.claude/skills/pr-self-review/scripts/run_checks.py` → `T_DECL_RX`; `client/src/app/repos/[repoId]/multi-agent/page.tsx` → `generateMetadata`
+
+### 2026-12-20 — Token-economy rules: one canonical section, enforced by scripts, not repeated per role
+**Insight:** Context: adding token-saving rules to a harness that already had pieces of them (CONTEXT.md §3-4 compact results and progressive loading, implementers' targeted checks, planner single-agent default, `session_report.py` tokens by role). Mistake risk: restating the rules in every agent file and skill makes them drift and costs tokens on every spawn; and prose rules without a check are skipped (spec-creator has no Bash, so it cannot self-run a validator).
+**Rule:** ALWAYS put a workflow-wide rule once in `.claude/agents/CONTEXT.md` §9, give a role file only its own one-line delta plus a pointer, and back it with a deterministic check run by the main session (`specs.py check`, `plan_lint.py` notes, `red_check.py` duplicate warning, `session_report.py` role share and cost) — because a rule an agent cannot execute and nobody verifies is not enforced. Check the agent's `tools` before telling it to run a script.
+**Evidence:** .claude/agents/CONTEXT.md §9; scripts/agent/specs.py `spec_check`; scripts/agent/tests/test_economy.py; cost per role stays `null` until scripts/agent/tariffs.json has a sourced tariff.
 
 ## Session Notes
 

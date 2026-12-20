@@ -1,5 +1,6 @@
 import type { RunEventKind, RunLogLine } from '@devdigest/shared';
 import type { RunBus } from './sse.js';
+import { redactRunError } from '../modules/_shared/run-error-redact.js';
 
 /**
  * Structured run logger — the SINGLE sink for everything a run does.
@@ -48,8 +49,12 @@ export class RunLogger {
 
   /** Publish one event to every target run's stream + mirror to stdout. */
   event(kind: RunEventKind, msg: string, data?: unknown): void {
-    for (const runId of this.runIds) this.bus.publish(runId, kind, msg, data);
-    this.base?.[LEVEL[kind]]({ ...this.ctx, runIds: this.runIds, kind, ...(data !== undefined ? { data } : {}) }, msg);
+    let published = kind === 'error' ? redactRunError(msg) : msg;
+    for (const runId of this.runIds) published = this.bus.publish(runId, kind, msg, data).msg;
+    this.base?.[LEVEL[kind]](
+      { ...this.ctx, runIds: this.runIds, kind, ...(data !== undefined ? { data } : {}) },
+      published,
+    );
   }
 
   info(msg: string, data?: unknown): void {

@@ -74,4 +74,8 @@ export const queryKeys = {
   ciSync: () => ["ci-sync"] as const,
   /** Prefix of the CI Runs page (infinite list). */
   ciRuns: () => ["ci-runs"] as const,
+  runEstimates: () => ["run-estimates"] as const,
+  multiAgentRun: (id: Id) => ["multi-agent-run", id] as const,
+  repoMultiAgentRuns: (repoId: Id) => ["repo-multi-agent-runs", repoId] as const,
+  prMultiAgentRuns: (prId: Id) => ["pr-multi-agent-runs", prId] as const,
 };

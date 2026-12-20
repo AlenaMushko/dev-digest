@@ -1,7 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
+import type { FindingRow } from '../../../db/rows.js';
 
 // ---- in-flight / history --------------------------------------------------
 
@@ -158,6 +159,8 @@ export async function completeAgentRun(
     /** USD cost from the review engine; null = unknown / not a done run. */
     costUsd?: number | null;
   },
+  /** `onlyIfRunning`: first terminal write wins (linked runs, D6). */
+  opts: { onlyIfRunning?: boolean } = {},
 ): Promise<void> {
   await db
     .update(t.agentRuns)
@@ -173,7 +176,11 @@ export async function completeAgentRun(
       error: values.error ?? null,
       costUsd: values.costUsd ?? null,
     })
-    .where(eq(t.agentRuns.id, runId));
+    .where(
+      opts.onlyIfRunning
+        ? and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running'))
+        : eq(t.agentRuns.id, runId),
+    );
 }
 
 /** Persist the WHOLE run log as ONE document. PK = runId → agent_runs. */
@@ -204,4 +211,133 @@ export function withRunCost(trace: RunTrace, costUsd: number | null | undefined)
     ...trace,
     stats: { ...trace.stats, cost_usd: costUsd ?? trace.stats.cost_usd ?? null },
   };
+}
+
+// ---- multi-agent linked runs ----------------------------------------------
+
+/** Stamp the moment a linked run left the queue. */
+export async function markRunStarted(db: Db, runId: string, at: Date): Promise<void> {
+  await db.update(t.agentRuns).set({ startedAt: at }).where(eq(t.agentRuns.id, runId));
+}
+
+/** Current stored status of a run; null when the run does not exist. */
+export async function getRunStatus(db: Db, runId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ status: t.agentRuns.status })
+    .from(t.agentRuns)
+    .where(eq(t.agentRuns.id, runId));
+  return row ? (row.status ?? null) : null;
+}
+
+/** Multi-agent run id of a run: string = linked, null = standalone, undefined = no such run. */
+export async function runMultiAgentLink(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<string | null | undefined> {
+  const [row] = await db
+    .select({ multiAgentRunId: t.agentRuns.multiAgentRunId })
+    .from(t.agentRuns)
+    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.workspaceId, workspaceId)));
+  return row ? row.multiAgentRunId : undefined;
+}
+
+export interface LinkedRunRow {
+  run: typeof t.agentRuns.$inferSelect;
+  /** Name captured in the run trace at run time; null when no trace exists. */
+  traceAgentName: string | null;
+  /** Current agent name; null when the agent was deleted. */
+  agentName: string | null;
+  review: { id: string; verdict: string | null; summary: string | null; score: number | null } | null;
+  findings: FindingRow[];
+}
+
+/**
+ * Runs linked to a multi-agent run, in creation order (agent_runs ⟕ agents ⟕
+ * run_traces ⟕ reviews ⟕ findings). Workspace-scoped.
+ */
+export async function listLinkedRuns(
+  db: Db,
+  workspaceId: string,
+  multiAgentRunId: string,
+): Promise<LinkedRunRow[]> {
+  const rows = await db
+    .select({
+      run: t.agentRuns,
+      agentName: t.agents.name,
+      traceAgentName: sql<string | null>`${t.runTraces.trace}->'config'->>'agent'`,
+      reviewId: t.reviews.id,
+      verdict: t.reviews.verdict,
+      summary: t.reviews.summary,
+      reviewScore: t.reviews.score,
+    })
+    .from(t.agentRuns)
+    .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
+    .leftJoin(t.runTraces, eq(t.runTraces.runId, t.agentRuns.id))
+    .leftJoin(
+      t.reviews,
+      and(
+        eq(t.reviews.runId, t.agentRuns.id),
+        eq(t.reviews.workspaceId, t.agentRuns.workspaceId),
+        eq(t.reviews.kind, 'review'),
+      ),
+    )
+    .where(
+      and(
+        eq(t.agentRuns.workspaceId, workspaceId),
+        eq(t.agentRuns.multiAgentRunId, multiAgentRunId),
+      ),
+    )
+    .orderBy(asc(t.agentRuns.ranAt), asc(t.agentRuns.id));
+  const reviewIds = rows.map((r) => r.reviewId).filter((id): id is string => id != null);
+  const findings =
+    reviewIds.length > 0
+      ? await db.select().from(t.findings).where(inArray(t.findings.reviewId, reviewIds))
+      : [];
+  return rows.map((r) => ({
+    run: r.run,
+    traceAgentName: r.traceAgentName ?? null,
+    agentName: r.agentName ?? null,
+    review: r.reviewId
+      ? { id: r.reviewId, verdict: r.verdict, summary: r.summary, score: r.reviewScore }
+      : null,
+    findings: r.reviewId ? findings.filter((f) => f.reviewId === r.reviewId) : [],
+  }));
+}
+
+/** Mark every still-running run of a multi-agent run failed (crash path). */
+export async function failRunningLinkedRuns(
+  db: Db,
+  multiAgentRunId: string,
+  error: string,
+): Promise<number> {
+  const rows = await db
+    .update(t.agentRuns)
+    .set({ status: 'failed', error })
+    .where(and(eq(t.agentRuns.multiAgentRunId, multiAgentRunId), eq(t.agentRuns.status, 'running')))
+    .returning({ id: t.agentRuns.id });
+  return rows.length;
+}
+
+/** Most recent finished standalone runs of one agent configuration (estimates). */
+export async function recentDoneLocalRuns(
+  db: Db,
+  workspaceId: string,
+  q: { agentId: string; provider: string; model: string; limit: number },
+): Promise<{ durationMs: number | null; costUsd: number | null }[]> {
+  return db
+    .select({ durationMs: t.agentRuns.durationMs, costUsd: t.agentRuns.costUsd })
+    .from(t.agentRuns)
+    .where(
+      and(
+        eq(t.agentRuns.workspaceId, workspaceId),
+        eq(t.agentRuns.status, 'done'),
+        eq(t.agentRuns.source, 'local'),
+        eq(t.agentRuns.agentId, q.agentId),
+        eq(t.agentRuns.provider, q.provider),
+        eq(t.agentRuns.model, q.model),
+      ),
+    )
+    .orderBy(desc(t.agentRuns.ranAt))
+    .limit(q.limit);
 }

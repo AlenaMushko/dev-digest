@@ -38,9 +38,7 @@
     }
   },
   "runReview": {
-    "runAll": "Run all enabled agents",
     "configureAgents": "Configure agents…",
-    "running": "Running…",
     "runReview": "Run Review",
     "mergedWarning": "Already merged — review is informational",
     "mergedTooltip": "This PR is already merged; running a review won’t affect the merged code."
@@ -272,6 +270,7 @@
     }
   },
   "detail": {
+    "compareAgents": "Compare agents side by side →",
     "loadErrorTitle": "Couldn't load this pull request",
     "loadErrorBody": "PR #{number} could not be loaded.",
     "deleteRunConfirm": "Delete this run from history? (its logs are removed too)",

@@ -183,6 +183,31 @@ commit on `devdigest/ci` and a PR with 7 files; (3) re-export is a fast-forward,
 `devdigest-result-<attempt>` uploaded; (5) open a fork PR → job skipped/exit 3, no secrets used; (6) `/ci/sync` ingests the run and `/ci-runs` shows it;
 (7) download a real artifact ZIP and confirm `readArtifactZip` accepts it.
 
+### Multi-agent review routes (`modules/multi-agent/`)
+
+Workspace-scoped. `routes.ts` → `MultiAgentRunService` → `MultiAgentRepository` (table `multi_agent_runs`;
+child `agent_runs` rows carry `multi_agent_run_id`). The service reaches review data only through the
+`LinkedReviewRuns` port (`ReviewService`). The parent and all children are inserted in one transaction;
+execution starts after it commits, through the existing `ReviewRunExecutor` (no second executor).
+
+| Method | Path | Response | Errors |
+|--------|------|----------|--------|
+| POST | `/pulls/:id/multi-agent-run` | body `{ agent_ids: uuid[1..8] }`, optional `Idempotency-Key` header (1-128 of `A-Za-z0-9_-`) → `MultiAgentRun` (`status: running`, columns `queued|running` in request order) | 400 `invalid_multi_agent_request` / `invalid_idempotency_key`, 404 (PR / `agent_not_found`), 409 `multi_agent_run_in_progress` (+ `details.multi_agent_run_id`), 422 `idempotency_key_reused`, 429 (10/min) |
+| GET | `/multi-agent-runs/:id` | `MultiAgentRun`: columns, deterministic `groups` (complete-link on path + overlapping lines + title Jaccard ≥ 0.5), `ungrouped_finding_ids`, `total_cost_usd` + `cost_status` (`complete|partial|unknown`), `elapsed_ms` | 404 |
+| GET | `/pulls/:id/multi-agent-runs` | `MultiAgentRunSummary[]`, newest first | 404 |
+| GET | `/agents/run-estimates` | `AgentRunEstimates`: per agent, the mean duration and cost of its last 10 comparable `done` local runs (`null`, never 0, without data) plus the limits | — |
+
+- The launch route declares no body/header schema on purpose: the service validates and answers 400 with the
+  spec's codes (a route-level Zod schema would answer 422).
+- Concurrency: `MULTI_AGENT_CONCURRENCY` (L, per run) and `MULTI_AGENT_GLOBAL_CONCURRENCY` (G, per process;
+  one shared `p-queue`, FIFO). One API instance per database is assumed. A queued run is a stored
+  `running` row with `started_at` null.
+- Idempotency and the single running run per PR are enforced by partial unique indexes; a unique violation
+  is resolved by re-reading the key first, then the running run.
+- Deleting a linked run or review answers 409 (`run_in_multi_agent_run` / `review_in_multi_agent_run`).
+- Boot: after the stale-run reaper, runs still `running` are finalized from their agent runs with
+  `recovered_at` set (never `completed_at`).
+
 ### PR Risk Brief routes (`modules/brief/`)
 
 Workspace-scoped. `routes.ts` → `BriefService` → `BriefRepository` (table `pr_brief`, one row per PR);
@@ -301,6 +326,7 @@ sequenceDiagram
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` | — | optional, per-provider; also settable via Settings UI |
 | `GITHUB_TOKEN` | — | optional; PAT with repo scope (`GITHUB_PAT` accepted as a fallback) |
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
+| `MULTI_AGENT_CONCURRENCY` / `MULTI_AGENT_GLOBAL_CONCURRENCY` | `4` / `8` | agents running at once within one multi-agent run (1-8) / across the whole process (1-32) |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |

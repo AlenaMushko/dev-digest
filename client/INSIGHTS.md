@@ -243,6 +243,11 @@ actionable cold.
 **Rule:** ALWAYS build test render helpers with RTL's `wrapper` option (or re-wrap the element passed to `rerender`) — because `rerender` only re-renders the root you give it.
 **Evidence:** `ExportWizard.test.tsx` → "AC-1: renders nothing while closed"; `client/src/test/ci-fixtures.tsx` → `renderIntl()`
 
+### 2026-12-19 — Schedule polling from an effect when a test fakes setTimeout and uses vi.waitFor
+**Insight:** with `vi.useFakeTimers({toFake:["setTimeout",…]})`, `vi.waitFor` advances fake time 50 ms per check and TanStack Query reaches React only after a few checks (~150 ms fake). A `refetchInterval: 4000` starts when the response lands in the cache, so the first poll fires at ~4050 ms and a test asserting "no second fetch at +3900 ms after waitFor" fails.
+**Rule:** ALWAYS poll with `useEffect(() => { const t = setTimeout(refetch, 4000); return () => clearTimeout(t) }, [running, dataUpdatedAt, errorUpdatedAt])` when a locked test asserts exact poll timing — because the timer then starts after the result rendered, which also avoids overlapping requests.
+**Evidence:** `client/src/lib/hooks/multi-agent.ts` → `useMultiAgentRun()`; test `client/src/lib/hooks/multi-agent.test.ts` "AC-62"
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing
