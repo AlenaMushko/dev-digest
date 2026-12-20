@@ -209,6 +209,8 @@ export const PrDetail = PrMeta.extend({
   files: z.array(PrFile),
   commits: z.array(PrCommit),
   linked_issue: IssueMeta.nullish(),
+  /** Base-branch commit the PR was compared against (CI runner revision check, AC-105). */
+  base_sha: z.string().nullish(),
 });
 export type PrDetail = z.infer<typeof PrDetail>;
 

@@ -106,6 +106,8 @@ export interface GitHubReviewPayload {
   body: string;
   event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
   comments?: { path: string; line: number; body: string }[];
+  /** Head SHA the review is pinned to (CI runner: the event head SHA, AC-105). */
+  commit_id?: string;
 }
 
 /** Create one standalone inline review comment (or a reply to a thread). */
@@ -142,6 +144,85 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** Fast-forward-only commit onto one branch (never forced, spec AC-36 / AC-47). */
+export interface CommitFilesFastForwardPayload {
+  branch: string;
+  /** Base branch to fork from when `branch` does not exist yet. */
+  base: string;
+  /** Head the caller inspected; null = the branch must not exist yet. */
+  expectedHead: string | null;
+  message: string;
+  files: CommitFile[];
+  /** Paths removed in the same atomic commit. */
+  deletePaths: string[];
+}
+export type CommitFilesFastForwardResult =
+  | { status: 'ok'; sha: string }
+  | { status: 'branch_moved' | 'branch_exists' };
+
+export interface BranchCommit {
+  sha: string;
+  /** Paths touched by the commit. */
+  paths: string[];
+}
+
+export interface RepoFileContent {
+  sha256: string;
+  bytes: Uint8Array;
+}
+
+export interface RepoAccess {
+  full_name: string;
+  id: number;
+  default_branch: string;
+  owner_type: 'User' | 'Organization';
+  permissions: { admin: boolean; maintain: boolean; push: boolean; triage: boolean; pull: boolean };
+}
+
+/** `missing_404` is "absent" only for user-owned repositories; `other` = unknown. */
+export type RepoSecretPresence = 'configured' | 'missing_404' | 'other';
+
+export interface RateLimitInfo {
+  remaining: number | null;
+  /** ISO time the limit resets (from `x-ratelimit-reset` / `retry-after`). */
+  reset_at: string | null;
+}
+
+export interface WorkflowRunSummary {
+  id: number;
+  created_at: string;
+  status: string | null;
+  conclusion: string | null;
+  html_url: string;
+  head_sha: string;
+  /** Latest attempt number (`run_attempt`). */
+  run_attempt: number;
+  pr_number: number | null;
+}
+export interface WorkflowRunsPage {
+  runs: WorkflowRunSummary[];
+  has_more: boolean;
+  rateLimit: RateLimitInfo | null;
+}
+
+export interface WorkflowRunAttempt {
+  run_attempt: number;
+  run_started_at: string | null;
+  updated_at: string | null;
+  status: string | null;
+  conclusion: string | null;
+  html_url: string;
+  head_sha: string;
+  pr_number: number | null;
+}
+
+export interface RunArtifact {
+  id: number;
+  name: string;
+  size_in_bytes: number;
+  expired: boolean;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -154,7 +235,7 @@ export interface GitHubClient {
     n: number,
     input: CreateReviewCommentInput,
   ): Promise<PrReviewComment>;
-  openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }>;
+  openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string; number?: number }>;
   /**
    * Commit `files` onto `branch` as ONE atomic commit (Git Data API: blobs →
    * tree → commit → ref). Creates the branch from `base` if missing, else
@@ -162,7 +243,41 @@ export interface GitHubClient {
    */
   commitFiles(repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }>;
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
-  findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
+  findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string; number?: number } | null>;
+  /**
+   * Export to CI. One atomic commit (blobs → tree → commit → ref) that adds
+   * `files`, removes `deletePaths` and moves `branch` only as a fast-forward
+   * from `expectedHead` (`branch_moved` / `branch_exists` leave it unchanged).
+   */
+  commitFilesFastForward(
+    repo: RepoRef,
+    payload: CommitFilesFastForwardPayload,
+  ): Promise<CommitFilesFastForwardResult>;
+  /** Head SHA of `branch`, null when it does not exist. */
+  getBranchHead(repo: RepoRef, branch: string): Promise<string | null>;
+  /** Commits on `branch` after `since` (oldest first) with the paths each touched. */
+  listBranchCommits(
+    repo: RepoRef,
+    opts: { branch: string; since: string },
+  ): Promise<BranchCommit[]>;
+  /** File bytes + SHA-256 at `ref`, null when absent. */
+  getFileContents(repo: RepoRef, path: string, ref: string): Promise<RepoFileContent | null>;
+  getRepoAccess(repo: RepoRef): Promise<RepoAccess>;
+  /** Secret-presence metadata only; the value is never readable. */
+  getRepoSecretPresence(repo: RepoRef, name: string): Promise<RepoSecretPresence>;
+  listWorkflowRuns(
+    repo: RepoRef,
+    opts: { workflowFile: string; createdFrom: string; page: number },
+  ): Promise<WorkflowRunsPage>;
+  getWorkflowRunAttempt(repo: RepoRef, runId: number, attempt: number): Promise<WorkflowRunAttempt>;
+  /** Artifacts of the run named `devdigest-result-<attempt>` (association by name, PV-8). */
+  listRunArtifacts(repo: RepoRef, runId: number, attempt: number): Promise<RunArtifact[]>;
+  /**
+   * Download an artifact zip. Throws a typed `artifact_expired` error on 410 /
+   * expired and `artifact_too_large` above `maxBytes`.
+   */
+  downloadArtifact(repo: RepoRef, artifactId: number, maxBytes: number): Promise<Uint8Array>;
+  createIssueComment(repo: RepoRef, n: number, body: string): Promise<{ id: string }>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;

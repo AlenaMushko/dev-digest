@@ -7,11 +7,12 @@ export interface EditorTab {
   icon: IconName;
 }
 
-/** Editor tabs (M2 adds Skills; Evals / Stats / CI come in later milestones). */
+/** Editor tabs: Config, Skills, Context and CI (Export to CI, spec export-to-ci AC-86). */
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
   { key: "skills", labelKey: "editor.tabs.skills", icon: "Sparkles" },
   { key: "context", labelKey: "editor.tabs.context", icon: "FileText" },
+  { key: "ci", labelKey: "editor.tabs.ci", icon: "Workflow" },
 ];
 
 /** `?tab=` values the editor accepts; anything else falls back to `DEFAULT_TAB`. */

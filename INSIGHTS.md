@@ -125,6 +125,21 @@ actionable cold.
 **Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
 > **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
 
+### 2026-12-18 — Planner that only reads loses everything at its turn cap
+**Insight:** implementation-planner (40 turns) spent all turns on Read/Grep for a 112-AC spec, hit the cap with 0 edits and no `plan.md`; the work was lost and the agent had to be resumed.
+**Rule:** ALWAYS tell a single-file-writing agent to write a draft of its output file by ~60% of its turn budget and refine it with Edit, and put a code map from the spec in its prompt — because a capped agent returns nothing if the file does not exist yet.
+**Evidence:** `specs/export-to-ci/` held only `spec.md` after planner run a4607cb860e6175b7 (40/40 turns, 0 edits)
+
+### 2026-12-18 — Fetch-tool summaries of long docs pages are not evidence
+**Insight:** a web-fetch pass over docs.github.com returned model-extracted summaries for pages over ~40k characters (continue-on-error, fine-grained permissions); one first pass even claimed a section was missing that the verbatim text contained, and subagents warned the quote-length cap conflicts with verbatim requests.
+**Rule:** ALWAYS mark each PV fact as verbatim or summary-only, and confirm high-risk facts (commit SHAs, advisories) from a machine source such as `git ls-remote` or the GitHub advisories API — because a summary can omit or invent a clause.
+**Evidence:** `git ls-remote --tags https://github.com/actions/checkout.git refs/tags/v7.0.1`; `/Users/olena/.claude/plans/export-to-ci/runs/20261218-185740-d7df/artifacts/main/pv-report.md`
+
+### 2026-12-18 — Never reset an approved spec to draft to amend it; supersede it
+**Insight:** `specs.py approve` needs `Status: draft`, so flipping an approved spec/plan back to draft and re-approving "works" mechanically, but it overwrites the original `approvals.json` record that no supported command can restore (`approve` refuses non-draft, `migrate-records` only re-keys).
+**Rule:** ALWAYS put changes to an approved spec/plan into a new dir allocated by `specs.py next` with `Supersedes: <old-slug>`, copy the content with only the header changed, and approve it normally — because README rule 5 forbids in-place change and the original approval hash is unrecoverable once overwritten.
+**Evidence:** `specs/export-to-ci-r2/` (Supersedes: export-to-ci); `scripts/agent/specs.py` → `approve()`, `verify()`
+
 ### 2026-12-19 — A locked RED test can hide a fixture bug that no correct implementation passes
 **Insight:** RED proves a test fails, not that it can pass. In `AgentPicker.test.tsx` the default POST stub wraps the body twice (`{body:{id}}`), so the navigation URL can never contain the run id; and the AC-106 cleanup test fails on a describe title in the locked picker test that names the removed component.
 **Rule:** ALWAYS dry-run each locked test against a minimal correct implementation before locking it (or have `red_check` also prove one GREEN path) — because a wrong fixture is only found at the end and needs the user's approval to fix.
@@ -184,6 +199,16 @@ actionable cold.
 **Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
 **Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
 
+### 2026-12-18 — Revising an approved spec or plan needs Status: draft first, and plan_lint needs the spec approved
+**Insight:** `specs.py approve` accepts only `Status: draft`, and `plan_lint.py` fails with "spec not approved and intact" while the spec hash mismatches. An edited approved document therefore has to be set back to draft by hand, then spec first, plan second, then `verify` on both. `sed '0,/re/'` is GNU-only and silently did nothing on macOS, and a stray `cat > file` without a heredoc blocks the shell on stdin until the 120 s timeout.
+**Rule:** ALWAYS flip the `Status:` header with a Python replace (asserting exactly one match), approve the spec before linting or approving the plan, and run `verify` on both afterwards — because a no-op `sed` or a half-approved pair leaves the guard rejecting every later write.
+**Evidence:** `scripts/agent/specs.py` → `approve()`; `scripts/agent/plan_lint.py specs/export-to-ci`
+
+### 2026-12-19 — SDD runner scripts fail in a git worktree; plan greps must exclude tests
+**Insight:** `scripts/agent/snapshot.py` points `GIT_ALTERNATE_OBJECT_DIRECTORIES` at `--absolute-git-dir`/objects (the per-worktree dir), which does not exist, so `verify.py run` and `acceptance.py run` crash with "object directory ... does not exist" in an emdash worktree (objects live in `--git-common-dir`). Separately, a plan grep like `force:\s*true` over `ci/**/*.ts` also matches `rmSync(..., {force:true})` in tests.
+**Rule:** ALWAYS report the runner as BLOCKED (never bypass or edit the harness) and verify with direct commands plus `specs.py verify` / `lock_tests.py verify`; write plan greps with a non-test glob — because a mechanical expect-0 criterion otherwise fails on unrelated fs calls.
+**Evidence:** `scripts/agent/snapshot.py` → `_tree_once()`; `specs/export-to-ci-r2/plan.md` → T34.A1
+
 ### 2026-12-19 — The agent harness snapshot fails in a git worktree; the guard matches "agent-run" in Bash
 **Insight:** `scripts/agent/snapshot.py` sets `GIT_ALTERNATE_OBJECT_DIRECTORIES` to `<absolute-git-dir>/objects`; in a linked worktree that dir (`.git/worktrees/<name>/objects`) does not exist, so `snapshot take`, and the `verify`/`acceptance` steps that need it, abort. Separately, the Bash guard blocks any command whose text contains the substring `agent-run` (for example `multi-agent-run`).
 **Rule:** ALWAYS run the final harness checks from the main checkout (not a worktree) and create files that contain `agent-run` with the Write tool — because the harness cannot be edited and neither problem shows until the final gate.
@@ -195,6 +220,8 @@ actionable cold.
 **Insight:** another session started its own run mid-task; `snapshot.py take`, `verify.py` and `lock_tests.py verify` with no `--run-dir` then used the other run (the `locked` check even vanished from the verify table instead of failing loudly).
 **Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
 **Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
+> **Update 2026-12-18:** the artifact-write guard (`scripts/agent/guard_agent_writes.py`) restricts only subagents (implementation-planner, spec-creator); the main session writes plan.md/spec.md without a bound run. Switching CURRENT.json to write as the main session was unnecessary and redirected the parallel feature's pointer; switch it only for a guarded subagent, restore it right after, and pass --run-dir explicitly.
+
 > **Update 2026-12-18:** the same global pointer is shared by ALL git worktrees, and `guard_agent_writes.py` takes the spec-creator/planner allowed path from its `feature_dir`. Observed 3 times while writing `specs/multi-agent-review/spec.md`: the write was denied with "may only write specs/<other-feature>/spec.md" (first eval-pipeline, then export-to-ci twice) because a session in another worktree had run `run.py new`. Impact: the spec write is blocked and each re-bind (`run.py new --feature-dir`) silently redirects the other session's guard in turn. Temporary workaround: before resuming a spec/plan agent, `cat ~/.claude/agent-runs/CURRENT.json`; if `feature_dir` is foreign, ask the user to stop the other session, then run `run.py new --feature <name> --feature-dir <dir>` and re-check the pointer; NEVER overwrite another active session's pointer and NEVER bypass the guard. Harness (run.py, guard) was deliberately not changed; a per-worktree pointer is the proper fix.
 
 ### 2026-12-12 — Eval runner: `allowedTools: []` does not remove tools; content-only cases explored the repo
@@ -207,6 +234,31 @@ actionable cold.
 **Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
 **Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
 
+### 2026-12-18 — Agent write guard blocks spec-creator until the run is bound to the feature dir
+**Insight:** spec-creator was refused with "BLOCKED by agent write guard" (only another feature's `spec.md` was writable) because no run was bound to the new feature.
+**Rule:** ALWAYS run `python3 scripts/agent/run.py new --feature <slug> --feature-dir specs/<slug>` before spawning spec-creator or implementation-planner — because the guard allows writes only inside the bound feature dir.
+**Evidence:** `scripts/agent/run.py new`, `guard_agent_writes.py`
+
+### 2026-12-18 — Editing an approved spec breaks approval; re-approve from draft and check exit codes
+**Insight:** a point edit to an approved `spec.md` makes `specs.py verify` fail (sha256 mismatch) and blocks the planner hook; `specs.py approve --by-user` refuses unless `Status: draft`. Piping approve/verify through `| tail` in an `&&` chain swallowed the failure and a commit was made before approval succeeded.
+**Rule:** ALWAYS set `Status: draft`, run `approve --by-user`, then `verify`, and only then commit, without piping those commands through `tail` — because the pipe hides their non-zero exit codes.
+**Evidence:** `scripts/agent/specs.py` → `approve`, `verify`
+
+### 2026-12-18 — plan_lint rejects brace paths, hand-written Spec header and cmd lines outside the catalog
+**Insight:** a planner-written plan.md failed `plan_lint` with 25 errors: `{a,b}` and `...`/`*` paths in `Files owned` are not expanded, so later `modify:` tasks never match the earlier `create:`; the `Spec:` header must be the bare path; `cmd:` accepts only `typecheck|unit|lint|contracts|integration|locked [pkg]`; a research or docs task outside Wave 0 must still cover an AC; an AC with no `test:` line needs one even when blocked.
+**Rule:** ALWAYS run `python3 scripts/agent/plan_lint.py <feature-dir>` (directory, not plan.md) right after the planner writes the plan and list every file literally — because the lint matches path strings exactly and the planner does not run it itself.
+**Evidence:** `scripts/agent/plan_lint.py` → `parse_tasks()`, `lint()`; `specs/export-to-ci/plan.md` T12/T16
+
+### 2026-12-20 — A shared dev DB across worktrees silently skips new migrations
+**Insight:** a Postgres container reused by another branch held a foreign migration with a later `created_at` than our `0018` (`_journal.json` `when`). Drizzle applies only migrations newer than the last applied timestamp, so `db:migrate` printed "migrations applied" but skipped 0018, and `GET /agents/:id/ci` returned 500 (`column "workspace_id" does not exist`).
+**Rule:** ALWAYS run a worktree's manual smoke against its own fresh Postgres container (own name and port) — because a DB used by another branch can hold migrations our journal does not know, and Drizzle skips by timestamp without an error.
+**Evidence:** `server/src/db/migrate.ts` → `migrate()`; `drizzle.__drizzle_migrations` (row 19 `created_at` > journal 0018 `when`); `docker run --name devdigest-ci-pg -p 127.0.0.1:5470:5432 pgvector/pgvector:pg16`
+
+### 2026-12-20 — Another worktree's dev servers can occupy ports and answer your health checks
+**Insight:** ports 3000/3001/3100/3101 were held by other worktrees' `next dev` and API. Our `next dev` died with `EADDRINUSE` in the log while `curl /health` returned 200 from the foreign API, and the browser showed code without our feature (no CI tab).
+**Rule:** ALWAYS check the owner before trusting a local server: `lsof -a -p <pid> -d cwd -Fn` must point into the current worktree — because a 200 from the right port proves nothing about whose code is running. Stop only PIDs verified this way, never a broad `pkill -f`.
+**Evidence:** `lsof -iTCP:<port> -sTCP:LISTEN -P`; `client.log` `EADDRINUSE`; free ports used: web 3200, API 3201
+
 ### 2026-12-20 — pr-self-review check:i18n resolves one translator per file, not per scope
 **Insight:** a Next page with `const t = await getTranslations("meta")` in `generateMetadata` and `const t = await getTranslations("runs")` in the component made check:i18n report two false CRITICAL "missing translation key" (it took the last `t` declaration for every `t(...)` call).
 **Rule:** ALWAYS give each `getTranslations`/`useTranslations` scope in one file its own variable name (e.g. `tm` for metadata) — because the checker is not scope-aware and a false CRITICAL blocks the push gate.
@@ -218,5 +270,7 @@ actionable cold.
 **Evidence:** .claude/agents/CONTEXT.md §9; scripts/agent/specs.py `spec_check`; scripts/agent/tests/test_economy.py; cost per role stays `null` until scripts/agent/tariffs.json has a sourced tariff.
 
 ## Session Notes
+
+- 2026-12-18 — export-to-ci planning: plan approved (arch review PASS after D3 fix) and PV-1..PV-9 researched, T11 not started; see "plan_lint rejects brace paths, hand-written Spec header and cmd lines outside the catalog"
 
 ## Open Questions

@@ -16,6 +16,15 @@ import type {
   PrReviewComment,
   OpenPrPayload,
   CommitFilesPayload,
+  CommitFilesFastForwardPayload,
+  CommitFilesFastForwardResult,
+  BranchCommit,
+  RepoFileContent,
+  RepoAccess,
+  RepoSecretPresence,
+  WorkflowRunsPage,
+  WorkflowRunAttempt,
+  RunArtifact,
   IssueMeta,
   GitClient,
   CloneOptions,
@@ -184,6 +193,7 @@ export class MockGitHubClient implements GitHubClient {
         { sha: 'a1b2c3d4', message: 'Add limiter', author: 'marisa.koch', committed_at: null },
       ],
       linked_issue: null,
+      base_sha: 'b0a1c2d3e4f5061728394a5b6c7d8e9f00112233',
     };
     return { ...base, ...this.opts.detail };
   }
@@ -218,9 +228,9 @@ export class MockGitHubClient implements GitHubClient {
     };
   }
 
-  async openPullRequest(_repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+  async openPullRequest(_repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string; number?: number }> {
     this.openedPrs.push(payload);
-    return { url: 'https://github.com/mock/mock/pull/1' };
+    return { url: 'https://github.com/mock/mock/pull/1', number: 1 };
   }
 
   async commitFiles(_repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }> {
@@ -228,13 +238,85 @@ export class MockGitHubClient implements GitHubClient {
     return { branch: payload.branch };
   }
 
-  async findOpenPr(_repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+  async findOpenPr(_repo: RepoRef, branch: string): Promise<{ url: string; number?: number } | null> {
     const pr = this.openedPrs.find((p) => p.head === branch);
-    return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
+    return pr ? { url: 'https://github.com/mock/mock/pull/1', number: 1 } : null;
   }
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  // ---- Export to CI (T15): deterministic in-memory behaviour ----
+  public fastForwardCommits: CommitFilesFastForwardPayload[] = [];
+  public issueComments: { n: number; body: string }[] = [];
+  private branchHeads = new Map<string, string>();
+
+  async commitFilesFastForward(
+    _repo: RepoRef,
+    payload: CommitFilesFastForwardPayload,
+  ): Promise<CommitFilesFastForwardResult> {
+    const current = this.branchHeads.get(payload.branch) ?? null;
+    if (payload.expectedHead === null && current !== null) return { status: 'branch_exists' };
+    if (payload.expectedHead !== null && current !== payload.expectedHead) return { status: 'branch_moved' };
+    this.fastForwardCommits.push(payload);
+    const sha = String(this.fastForwardCommits.length).padStart(40, '0');
+    this.branchHeads.set(payload.branch, sha);
+    return { status: 'ok', sha };
+  }
+
+  async getBranchHead(_repo: RepoRef, branch: string): Promise<string | null> {
+    return this.branchHeads.get(branch) ?? null;
+  }
+
+  async listBranchCommits(_repo: RepoRef, _opts: { branch: string; since: string }): Promise<BranchCommit[]> {
+    return [];
+  }
+
+  async getFileContents(_repo: RepoRef, _path: string, _ref: string): Promise<RepoFileContent | null> {
+    return null;
+  }
+
+  async getRepoAccess(repo: RepoRef): Promise<RepoAccess> {
+    return {
+      full_name: `${repo.owner}/${repo.name}`,
+      id: 1,
+      default_branch: 'main',
+      owner_type: 'User',
+      permissions: { admin: true, maintain: true, push: true, triage: true, pull: true },
+    };
+  }
+
+  async getRepoSecretPresence(_repo: RepoRef, _name: string): Promise<RepoSecretPresence> {
+    return 'configured';
+  }
+
+  async listWorkflowRuns(
+    _repo: RepoRef,
+    _opts: { workflowFile: string; createdFrom: string; page: number },
+  ): Promise<WorkflowRunsPage> {
+    return { runs: [], has_more: false, rateLimit: null };
+  }
+
+  async getWorkflowRunAttempt(
+    _repo: RepoRef,
+    runId: number,
+    _attempt: number,
+  ): Promise<WorkflowRunAttempt> {
+    throw new Error(`MockGitHubClient: no workflow run ${runId} scripted`);
+  }
+
+  async listRunArtifacts(_repo: RepoRef, _runId: number, _attempt: number): Promise<RunArtifact[]> {
+    return [];
+  }
+
+  async downloadArtifact(_repo: RepoRef, artifactId: number, _maxBytes: number): Promise<Uint8Array> {
+    throw new Error(`MockGitHubClient: no artifact ${artifactId} scripted`);
+  }
+
+  async createIssueComment(_repo: RepoRef, n: number, body: string): Promise<{ id: string }> {
+    this.issueComments.push({ n, body });
+    return { id: `mock-comment-${this.issueComments.length}` };
   }
 
   async currentLogin(): Promise<string> {

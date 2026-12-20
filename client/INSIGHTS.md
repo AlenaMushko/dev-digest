@@ -164,6 +164,11 @@ actionable cold.
 **Rule:** ALWAYS build caller links with `blast.index_sha` (no sha → plain text) and resolve the card state via `resolveBlastState()` where `degraded:true` always wins over "no callers" — because the sha identifies the tree the lines belong to and an incomplete index proves nothing.
 **Evidence:** `BlastRadiusCard/helpers.ts` → `callerHref()`, `resolveBlastState()` | test `BlastRadiusCard.test.tsx` "degraded … never 'no callers'"
 
+### 2026-12-18 — Opt-in ARIA on shared `Tabs`; CI tables glue cell text, so word-boundary assertions need separators
+**Insight:** adding `role="tab"` to the shared `vendor/ui` `Tabs` broke three existing tests that look tabs up by `button`; and `row.textContent` concatenates cells without spaces, so `/\b2\b/` only matches a number that has a space or punctuation next to it.
+**Rule:** ALWAYS gate new ARIA semantics on a shared primitive behind an opt-in prop (`Tabs semantic`), and put a real text space/separator after numeric cells that tests match with `\b` — because default-on roles change every consumer and cell text is otherwise glued.
+**Evidence:** `client/src/vendor/ui/kit/Tabs.tsx` → `semantic`; `client/src/app/agents/[id]/_components/AgentEditor/_components/CiTab/_components/InstallationsTable.tsx`
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client
@@ -227,6 +232,16 @@ actionable cold.
 **Insight:** In hook tests with `vi.useFakeTimers()`, after `advanceTimersByTimeAsync(pollMs)` the refetch has fired (request count is right) but `result.current.data` is still the old value: notifyManager delivers to React through a real `setTimeout(0)` that fake timers don't flush; an extra `advanceTimersByTimeAsync(0)` does not help either.
 **Rule:** ALWAYS assert polled data with `await vi.waitFor(() => expect(...))` and keep request-count assertions synchronous — because the count proves the interval, waitFor absorbs the delivery tick.
 **Evidence:** `client/src/lib/hooks/brief.test.ts` "AC-48 polls GET every 2 s…"
+
+### 2026-12-18 — Testing Library "element not found" is not a RED assertion for red_check
+**Insight:** against a `return null` stub every `getBy*` throws `TestingLibraryElementError`, and `red_check.py` marks such tests `wrong_reason` (it matches only `AssertionError|NOT_IMPLEMENTED`); `msg()` helpers that `throw new Error` hit the same.
+**Rule:** ALWAYS import `client/src/test/ci-fixtures.tsx`, which calls `configure({ getElementError })` to rename the error to `AssertionError`, and use `expect.fail` for missing i18n keys — because it keeps UI-RED tests classifiable without editing the harness.
+**Evidence:** `client/src/test/ci-fixtures.tsx` → `configure`, `msg`
+
+### 2026-12-19 — RTL rerender() drops providers added by a render helper
+**Insight:** a helper that wraps `ui` in `NextIntlClientProvider` inside `render(...)` (no `wrapper` option) is lost on `rerender(<X/>)`: the tree is replaced, so `useTranslations` throws "context not found". The test, not the component, is at fault.
+**Rule:** ALWAYS build test render helpers with RTL's `wrapper` option (or re-wrap the element passed to `rerender`) — because `rerender` only re-renders the root you give it.
+**Evidence:** `ExportWizard.test.tsx` → "AC-1: renders nothing while closed"; `client/src/test/ci-fixtures.tsx` → `renderIntl()`
 
 ### 2026-12-19 — Schedule polling from an effect when a test fakes setTimeout and uses vi.waitFor
 **Insight:** with `vi.useFakeTimers({toFake:["setTimeout",…]})`, `vi.waitFor` advances fake time 50 ms per check and TanStack Query reaches React only after a few checks (~150 ms fake). A `refetchInterval: 4000` starts when the response lands in the cache, so the first poll fires at ~4050 ms and a test asserting "no second fetch at +3900 ms after waitFor" fails.
