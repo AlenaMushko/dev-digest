@@ -207,6 +207,11 @@ actionable cold.
 **Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
 **Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
 
+### 2026-12-20 — pr-self-review check:i18n resolves one translator per file, not per scope
+**Insight:** a Next page with `const t = await getTranslations("meta")` in `generateMetadata` and `const t = await getTranslations("runs")` in the component made check:i18n report two false CRITICAL "missing translation key" (it took the last `t` declaration for every `t(...)` call).
+**Rule:** ALWAYS give each `getTranslations`/`useTranslations` scope in one file its own variable name (e.g. `tm` for metadata) — because the checker is not scope-aware and a false CRITICAL blocks the push gate.
+**Evidence:** `.claude/skills/pr-self-review/scripts/run_checks.py` → `T_DECL_RX`; `client/src/app/repos/[repoId]/multi-agent/page.tsx` → `generateMetadata`
+
 ## Session Notes
 
 ## Open Questions

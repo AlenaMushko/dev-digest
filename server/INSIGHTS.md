@@ -333,6 +333,11 @@ actionable cold.
 **Evidence:** `server/src/modules/brief/constants.ts` → `LLM_MAX_TOKENS`; `server/src/modules/brief/generate.ts` → `describeLlmFailure()`; test `brief-llm-failure.test.ts`
 > **Update 2026-12-10:** Same cause hit the Intent classifier: `reviewer-core/src/intent/classify.ts` → `classifyIntent()` had `maxTokens: 800` and failed with "OpenRouter structured output failed schema validation for IntentClassification" (HTTP 502 `intent_failed`); raising it to 6000 fixed it. ALWAYS check every `maxTokens` literal when a structured-output call fails with schema validation.
 
+### 2026-12-20 — Wrapping a block in db.transaction: a find/replace of `db.` misses multi-line `await db\n.insert(...)`
+**Insight:** moving the PR #483 fixture into `db.transaction(async (tx) => …)` by replacing `await db.` with `await tx.` left three `const [x] = await db` + newline + `.insert(...)` calls on the outer handle; they ran outside the transaction (FK to the uncommitted PR row, survive a rollback). tsc does not catch it because `db` is still in scope.
+**Rule:** ALWAYS grep the block for `await db$` as well as `db\.` after moving code into a transaction callback — because Drizzle chains are often split across lines and the outer handle compiles silently.
+**Evidence:** `server/src/db/seed.ts` → PR #483 fixture block; `awk '/await db$/' server/src/db/seed.ts`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"
