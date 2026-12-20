@@ -32,7 +32,7 @@ const tr = createTranslator({
 const msg = (key: string, vars?: Record<string, string | number>) => (tr as (k: string, v?: unknown) => string)(key, vars);
 const runLabel = (n: number) => new RegExp(`Run multi-agent review \\(${n}\\)`);
 
-type Req = { method: string; path: string; body: any; headers: Record<string, string> };
+type Req = { method: string; path: string; body: unknown; headers: Record<string, string> };
 type Out = { status?: number; body?: unknown } | Error;
 const routes = new Map<string, (r: Req) => Out | Promise<Out>>();
 const calls: Req[] = [];
