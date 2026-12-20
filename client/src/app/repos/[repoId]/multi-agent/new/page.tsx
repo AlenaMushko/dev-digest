@@ -7,8 +7,8 @@ import { ConfigureRunView } from "../_components/ConfigureRunView";
    client view (PR select, agent cards, estimates, launch) lives in
    _components/ConfigureRunView. */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta");
-  return { title: t("multiAgentNew") };
+  const tm = await getTranslations("meta");
+  return { title: tm("multiAgentNew") };
 }
 
 export default async function ConfigureRunPage({ params }: { params: Promise<{ repoId: string }> }) {

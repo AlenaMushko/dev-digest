@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { PANEL_WIDTH } from "./constants";
 
 export const s = {
+  dimmed: { opacity: 0.6 } satisfies CSSProperties,
   root: { position: "relative", display: "inline-block" } satisfies CSSProperties,
   panel: {
     position: "absolute",

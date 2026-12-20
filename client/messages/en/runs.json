@@ -140,6 +140,7 @@
     "notFound": "No PR #{number} in this repo"
   },
   "page": {
+    "loading": "Loading…",
     "title": "Multi-Agent Review",
     "subtitle": "this PR through every enabled agent in parallel",
     "selectPr": "Select PR",

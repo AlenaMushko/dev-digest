@@ -6,8 +6,8 @@ import { MultiAgentView } from "./_components/MultiAgentView";
 /* Route: /repos/:repoId/multi-agent (Multi-Agent Review results). Thin server
    entry; the client view lives in _components/MultiAgentView. */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta");
-  return { title: t("multiAgent") };
+  const tm = await getTranslations("meta");
+  return { title: tm("multiAgent") };
 }
 
 export default async function MultiAgentPage({ params }: { params: Promise<{ repoId: string }> }) {

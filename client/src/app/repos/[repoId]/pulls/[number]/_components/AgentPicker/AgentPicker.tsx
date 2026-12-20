@@ -82,7 +82,7 @@ export function AgentPicker({ prId, warnMerged = false, onRunStart, onRunsStarte
     <div ref={rootRef} style={s.root}>
       <span
         title={warnMerged ? tp("runReview.mergedTooltip") : undefined}
-        style={warnMerged ? { opacity: 0.6 } : undefined}
+        style={warnMerged ? s.dimmed : undefined}
       >
         <Button
           kind="primary"

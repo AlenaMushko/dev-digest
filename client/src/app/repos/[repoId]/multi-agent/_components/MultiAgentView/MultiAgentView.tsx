@@ -86,10 +86,10 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
   );
   const message = (text: string) => <div style={s.state}>{text}</div>;
 
-  if (screen.kind === "loading") return <div style={s.root} aria-busy="true">{message("…")}</div>;
+  if (screen.kind === "loading") return <div style={s.root} aria-busy="true">{message(t("page.loading"))}</div>;
   if (screen.kind === "notFound") return <div style={s.root}>{message(t("page.notFound"))}</div>;
   if (screen.kind === "noPr" && (latest.isPending || newest)) {
-    return <div style={s.root} aria-busy="true">{message("…")}</div>;
+    return <div style={s.root} aria-busy="true">{message(t("page.loading"))}</div>;
   }
   if (screen.kind === "noPr" || screen.kind === "noRun") {
     return (
@@ -113,7 +113,7 @@ export function MultiAgentView({ repoId }: MultiAgentViewProps) {
     return <div style={s.root}>{missing ? message(t("page.notFound")) : retry(runQuery.refetch)}</div>;
   }
   const run = runQuery.data;
-  if (!run) return <div style={s.root} aria-busy="true">{message("…")}</div>;
+  if (!run) return <div style={s.root} aria-busy="true">{message(t("page.loading"))}</div>;
   // An explicit `run` of another PR must never render (the id is untrusted input).
   if (run.pr_id !== prId) return <div style={s.root}>{message(t("page.notFound"))}</div>;
 

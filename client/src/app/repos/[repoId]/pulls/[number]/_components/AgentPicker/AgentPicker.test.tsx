@@ -8,7 +8,6 @@ import { join } from "node:path";
 import type { AbstractIntlMessages } from "next-intl";
 import { ToastProvider } from "@/lib/toast";
 
-const REPO = "11111111-1111-4111-8111-111111111111";
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace }),

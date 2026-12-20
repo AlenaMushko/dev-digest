@@ -10,12 +10,9 @@ import { agentAccent } from "@/lib/agent-palette";
 import { useAgents } from "@/lib/hooks/agents";
 import { usePulls } from "@/lib/hooks/core";
 import { useMultiAgentLaunch, useRunEstimates } from "@/lib/hooks/multi-agent";
-import { estimateTotals, runMode } from "@/lib/multi-agent";
+import { MAX_AGENTS, estimateTotals, runMode } from "@/lib/multi-agent";
 import { formatDurationMs, formatUsd } from "@/lib/format";
 import { s } from "./styles";
-
-/** Most agents one multi-agent run accepts. */
-const MAX_AGENTS = 8;
 
 export type ConfigureRunViewProps = { repoId: string };
 

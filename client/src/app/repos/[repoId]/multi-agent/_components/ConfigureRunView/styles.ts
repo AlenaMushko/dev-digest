@@ -13,7 +13,7 @@ export const s = {
     padding: "12px 14px",
     borderRadius: 9,
     border: "1px solid " + (accent ? accent.color : "var(--border)"),
-    background: accent ? `rgba(${accent.rgb}, 0.08)` : "var(--bg-elevated)",
+    background: accent ? accent.tint(0.08) : "var(--bg-elevated)",
     ...(accent ? ({ "--accent": accent.color } as CSSProperties) : {}),
   }),
   iconTile: (accent: AgentAccent): CSSProperties => ({
@@ -25,7 +25,7 @@ export const s = {
     justifyContent: "center",
     borderRadius: 8,
     color: accent.color,
-    background: `rgba(${accent.rgb}, 0.14)`,
+    background: accent.tint(0.14),
   }),
   cardRow: { display: "flex", alignItems: "flex-start", gap: 12, minWidth: 0 } satisfies CSSProperties,
   cardBody: { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 } satisfies CSSProperties,

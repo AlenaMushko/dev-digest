@@ -1,6 +1,9 @@
 import type { AgentRunEstimate, CostStatus } from "@devdigest/shared";
 import { ApiError } from "./api";
 
+/** Most agents one multi-agent run accepts. */
+export const MAX_AGENTS = 8;
+
 /** Estimated totals of the selected agents; unknown parts are never zero-filled. */
 export function estimateTotals(input: {
   agents: AgentRunEstimate[];
