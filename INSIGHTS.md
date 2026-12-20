@@ -212,6 +212,11 @@ actionable cold.
 **Rule:** ALWAYS give each `getTranslations`/`useTranslations` scope in one file its own variable name (e.g. `tm` for metadata) — because the checker is not scope-aware and a false CRITICAL blocks the push gate.
 **Evidence:** `.claude/skills/pr-self-review/scripts/run_checks.py` → `T_DECL_RX`; `client/src/app/repos/[repoId]/multi-agent/page.tsx` → `generateMetadata`
 
+### 2026-12-20 — Token-economy rules: one canonical section, enforced by scripts, not repeated per role
+**Insight:** Context: adding token-saving rules to a harness that already had pieces of them (CONTEXT.md §3-4 compact results and progressive loading, implementers' targeted checks, planner single-agent default, `session_report.py` tokens by role). Mistake risk: restating the rules in every agent file and skill makes them drift and costs tokens on every spawn; and prose rules without a check are skipped (spec-creator has no Bash, so it cannot self-run a validator).
+**Rule:** ALWAYS put a workflow-wide rule once in `.claude/agents/CONTEXT.md` §9, give a role file only its own one-line delta plus a pointer, and back it with a deterministic check run by the main session (`specs.py check`, `plan_lint.py` notes, `red_check.py` duplicate warning, `session_report.py` role share and cost) — because a rule an agent cannot execute and nobody verifies is not enforced. Check the agent's `tools` before telling it to run a script.
+**Evidence:** .claude/agents/CONTEXT.md §9; scripts/agent/specs.py `spec_check`; scripts/agent/tests/test_economy.py; cost per role stays `null` until scripts/agent/tariffs.json has a sourced tariff.
+
 ## Session Notes
 
 ## Open Questions
