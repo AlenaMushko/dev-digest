@@ -237,6 +237,16 @@ actionable cold.
 **Rule:** ALWAYS run `python3 scripts/agent/plan_lint.py <feature-dir>` (directory, not plan.md) right after the planner writes the plan and list every file literally — because the lint matches path strings exactly and the planner does not run it itself.
 **Evidence:** `scripts/agent/plan_lint.py` → `parse_tasks()`, `lint()`; `specs/export-to-ci/plan.md` T12/T16
 
+### 2026-12-20 — A shared dev DB across worktrees silently skips new migrations
+**Insight:** a Postgres container reused by another branch held a foreign migration with a later `created_at` than our `0018` (`_journal.json` `when`). Drizzle applies only migrations newer than the last applied timestamp, so `db:migrate` printed "migrations applied" but skipped 0018, and `GET /agents/:id/ci` returned 500 (`column "workspace_id" does not exist`).
+**Rule:** ALWAYS run a worktree's manual smoke against its own fresh Postgres container (own name and port) — because a DB used by another branch can hold migrations our journal does not know, and Drizzle skips by timestamp without an error.
+**Evidence:** `server/src/db/migrate.ts` → `migrate()`; `drizzle.__drizzle_migrations` (row 19 `created_at` > journal 0018 `when`); `docker run --name devdigest-ci-pg -p 127.0.0.1:5470:5432 pgvector/pgvector:pg16`
+
+### 2026-12-20 — Another worktree's dev servers can occupy ports and answer your health checks
+**Insight:** ports 3000/3001/3100/3101 were held by other worktrees' `next dev` and API. Our `next dev` died with `EADDRINUSE` in the log while `curl /health` returned 200 from the foreign API, and the browser showed code without our feature (no CI tab).
+**Rule:** ALWAYS check the owner before trusting a local server: `lsof -a -p <pid> -d cwd -Fn` must point into the current worktree — because a 200 from the right port proves nothing about whose code is running. Stop only PIDs verified this way, never a broad `pkill -f`.
+**Evidence:** `lsof -iTCP:<port> -sTCP:LISTEN -P`; `client.log` `EADDRINUSE`; free ports used: web 3200, API 3201
+
 ## Session Notes
 
 - 2026-12-18 — export-to-ci planning: plan approved (arch review PASS after D3 fix) and PV-1..PV-9 researched, T11 not started; see "plan_lint rejects brace paths, hand-written Spec header and cmd lines outside the catalog"
