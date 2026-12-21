@@ -11,7 +11,7 @@ describe("normalizeEol", () => {
 describe("utf8ByteLength / toKiB", () => {
   it("counts bytes, not characters", () => {
     expect(utf8ByteLength("abc")).toBe(3);
-    expect(utf8ByteLength("щ")).toBe(2);
+    expect(utf8ByteLength("é")).toBe(2);
   });
   it("rounds to one decimal", () => {
     expect(toKiB(65536)).toBe(64);

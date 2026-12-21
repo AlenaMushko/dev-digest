@@ -20,12 +20,12 @@ describe('readContainedTextHashed', () => {
   });
 
   it('returns text and the SHA-256 hex of the same bytes', async () => {
-    const bytes = Buffer.from('# Привіт\r\n', 'utf8');
+    const bytes = Buffer.from('# Héllo\r\n', 'utf8');
     await writeFile(join(clone, 'docs', 'a.md'), bytes);
     const res = await readContainedTextHashed(clone, 'docs/a.md', { maxBytes: 1024 });
     expect(res).toEqual({
       ok: true,
-      text: '# Привіт\r\n',
+      text: '# Héllo\r\n',
       hash: createHash('sha256').update(bytes).digest('hex'),
     });
   });

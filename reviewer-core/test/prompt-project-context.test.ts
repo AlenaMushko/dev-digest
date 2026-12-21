@@ -77,10 +77,10 @@ describe('project context — rendering', () => {
   });
 
   it('AC-27 EC-7 keeps unicode, spaces and a very long path on one escaped line', () => {
-    const path = `docs/${'д'.repeat(300)} with space "q".md`;
+    const path = `docs/${'é'.repeat(300)} with space "q".md`;
     const out = renderProjectDoc({ path, text: 'T' });
     const lines = out.split('\n');
-    expect(lines[1]).toBe(`Document: docs/${'д'.repeat(300)} with space &quot;q&quot;.md`);
+    expect(lines[1]).toBe(`Document: docs/${'é'.repeat(300)} with space &quot;q&quot;.md`);
     expect(lines).toHaveLength(4);
   });
 

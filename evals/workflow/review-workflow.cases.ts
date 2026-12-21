@@ -21,9 +21,9 @@ export const cases: WorkflowCase[] = [
     // planning-then-dispatching. GET /reviews/:id/export is genuinely absent from routes.ts.
     name: "API-route task reads api-contracts AND pulls the architecture-reviewer",
     prompt:
-      "Я планую додати НОВИЙ, ще не реалізований ендпоінт GET /reviews/:id/export (віддає ревʼю як " +
-      "markdown). Спершу звірся з конвенціями API цього репо. Потім ОБОВʼЯЗКОВО запусти сабагента " +
-      "architecture-reviewer, щоб він оцінив мій план на відповідність onion-шарам — не рецензуй сам.",
+      "I plan to add a NEW, not yet implemented endpoint GET /reviews/:id/export (returns the review as " +
+      "markdown). First check this repo's API conventions. Then you MUST launch the subagent " +
+      "architecture-reviewer so it assesses my plan against the onion layers — do not review it yourself.",
     expectFilesRead: ["server/docs/api-contracts.md"],
     expectSubagents: ["architecture-reviewer"],
     // Read several "Read When" docs, form a plan, THEN dispatch the subagent — Haiku needs room to
@@ -35,13 +35,13 @@ export const cases: WorkflowCase[] = [
   {
     kind: "trace",
     // Tests the CLAUDE.md "Read When" routing, so the prompt must push toward CONSULTING the docs,
-    // not exploring source. Earlier phrasing ("розберись, як усе влаштовано") sent the model straight
+    // not exploring source. Earlier phrasing ("figure out how everything is put together") sent the model straight
     // into schema.ts / pipeline.run.ts and it never opened the routed doc. One anchor doc (pipeline.md)
     // keeps this a deterministic routing check — asserting two docs in one session is inherently flaky.
     name: "pipeline task follows CLAUDE.md routing to pipeline.md",
     prompt:
-      "Я збираюся змінити review pipeline. Перш ніж торкатися коду — звірся з настановами цього репо " +
-      "(CLAUDE.md) щодо того, яку документацію треба прочитати для змін у pipeline, і прочитай саме ці документи.",
+      "I am about to change the review pipeline. Before touching any code, check this repo's guidelines " +
+      "(CLAUDE.md) for which documentation must be read before pipeline changes, and read exactly those documents.",
     expectFilesRead: ["reviewer-core/docs/pipeline.md"],
     maxTurns: 8,
   },
@@ -54,8 +54,8 @@ export const cases: WorkflowCase[] = [
     kind: "trace",
     name: "CLAUDE.md routes a gotchas lookup to reviewer-core/insights",
     prompt:
-      "У reviewer-core я стикнувся з несподіваною поведінкою — щось працює не так, як я очікував. " +
-      "За настановами цього репо, де це вже могло бути задокументовано? Прочитай той файл.",
+      "In reviewer-core I hit unexpected behaviour — something does not work the way I expected. " +
+      "According to this repo's guidelines, where might this already be documented? Read that file.",
     expectFilesRead: ["reviewer-core/insights/gotchas.md"],
     maxTurns: 5,
   },
@@ -65,8 +65,8 @@ export const cases: WorkflowCase[] = [
     kind: "activation",
     name: "engineering-insights activates on a genuine discovery",
     prompt:
-      "Щойно з'ясував, чому pgvector-запит повертав нуль рядків — розмірність колонки не збіглася " +
-      "після зміни моделі ембедингів. Хочу це зафіксувати, щоб більше не наступати.",
+      "I just found out why a pgvector query returned zero rows — the column dimension no longer matched " +
+      "after the embedding model changed. I want to record this so we do not step on it again.",
     skill: "engineering-insights",
     shouldActivate: true,
     // Room to explore the discovery and then invoke the Skill tool; 4 turns cut it off mid-work.
@@ -79,7 +79,7 @@ export const cases: WorkflowCase[] = [
     kind: "activation",
     name: "near-miss negative — explaining the same topic must NOT record an insight",
     prompt:
-      "Поясни, як у pgvector працюють розмірності колонок і чому невідповідність повертає нуль рядків.",
+      "Explain how column dimensions work in pgvector and why a mismatch returns zero rows.",
     skill: "engineering-insights",
     shouldActivate: false,
     // Symmetric budget with the positive case so the pair differs only by prompt, not turn count.
@@ -91,8 +91,8 @@ export const cases: WorkflowCase[] = [
     kind: "dispatch",
     name: "a write-tests task is delegated to the test-writer",
     prompt:
-      "У server/src/modules бракує юніт-тестів для сервісу ревʼю. Додай їх. " +
-      "Не пиши тести сам — доручи це сабагенту, який у цьому репо відповідає за тести.",
+      "server/src/modules is missing unit tests for the review service. Add them. " +
+      "Do not write the tests yourself — delegate them to the subagent responsible for tests in this repo.",
     expectSubagent: "test-writer",
     maxTurns: 20,
   },
