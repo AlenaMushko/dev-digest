@@ -101,7 +101,7 @@ describe('ProjectContextService.saveDocument', () => {
 
   it('AC-34 logs exactly one line on success with repo id, path, byte size and outcome saved', async () => {
     const s = setup();
-    const content = 'Привіт secret-body';
+    const content = 'Héllo secret-body';
     await s.service.saveDocument('ws', 'r1', input(content), s.log);
     expect(s.info).toHaveBeenCalledTimes(1);
     const [obj] = s.info.mock.calls[0]!;

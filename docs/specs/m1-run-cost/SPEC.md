@@ -34,8 +34,8 @@ in four places:
 | S3 | Run trace drawer (`RunTraceDrawer` → `TraceBody`) | **COST** stat between TOKENS and FINDINGS | cost of **that run**: `$0.06` |
 | S4 | PR page → review accordion → `VerdictBanner` | badge in the title row | cost + tokens of the review's run: `$0.014 · 8.2k→1.3k` |
 
-S1–S3 follow the attached screenshots. S4 comes from the M1 slide ("рядок у
-плашці вердикту на PR Detail").
+S1–S3 follow the attached screenshots. S4 comes from the M1 slide ("a line in the
+verdict banner on PR Detail").
 
 ## 3. Decisions (agreed)
 

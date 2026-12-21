@@ -80,8 +80,8 @@ describe('classifyFile (AD4 rules)', () => {
   });
 
   it('handles unicode, no-extension and empty paths', () => {
-    expect(classifyFile('src/ключ/файл.ts')).toBe('core');
-    expect(classifyFile('docs/файл')).toBe('docs');
+    expect(classifyFile('src/clé/café.ts')).toBe('core');
+    expect(classifyFile('docs/café')).toBe('docs');
     expect(classifyFile('Dockerfile')).toBe('core');
     expect(classifyFile('')).toBe('core');
   });

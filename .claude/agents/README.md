@@ -1,157 +1,157 @@
-# Subagents — карта набору
+# Subagents — map of the set
 
-Дев'ять проєктних субагентів DevDigest. Це **карта**: хто що робить, що отримує й що
-повертає. Повні правила — у файлах агентів (`<name>.md`); тут їх не дублюємо.
+The nine DevDigest project subagents. This is a **map**: who does what, what each receives and what
+each returns. Full rules live in the agent files (`<name>.md`); they are not duplicated here.
 
-Субагенти не можуть запускати інших субагентів. Увесь ланцюжок веде **головна
-сесія** (оркестратор): вона викликає агентів, перевіряє результати після кожної
-хвилі, комітить і пушить.
+Subagents cannot launch other subagents. The whole chain is driven by the **main
+session** (orchestrator): it calls the agents, checks the results after each
+wave, commits and pushes.
 
-## Огляд
+## Overview
 
-| Агент | Відповідальність | Модель | Інструменти | Заборонено | Ліміт ходів |
+| Agent | Responsibility | Model | Tools | Forbidden | Turn limit |
 |---|---|---|---|---|---|
-| [`implementation-planner`](implementation-planner.md) | Перетворює approved spec на `plan.md` у теці фічі (lite / standard; single-agent за замовчуванням) | `opus`, effort `high` | Read, Grep, Glob, Skill, AskUserQuestion, Write, Edit, MultiEdit | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/plan.md`, і лише поки SPEC approved та цілий; approved PLAN незмінний, hook) | 40 |
-| [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`, `mcp/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
-| [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
-| [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist через hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | не задано |
-| [`test-writer`](test-writer.md) | Пише або розширює тести для **однієї** цілі в одному треку (ui / backend); production-код не змінює | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
-| [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 40 |
-| [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob | Bash, Edit, MultiEdit, NotebookEdit, Skill, Agent; Write — лише у власний каталог артефактів, коли main його надасть (hook) | 50 |
-| [`doc-writer`](doc-writer.md) | Пише й оновлює документацію з mermaid-діаграмами у правильному місці | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
-| [`spec-creator`](spec-creator.md) | Інтерв'ю + аналіз дизайнів → один `spec.md` (EARS) у теці фічі `specs/<slug>/` (2+ модулі) або `<package>/specs/<slug>/`; у фонових subagent-ів може не бути `AskUserQuestion` → питання повертає головній сесії | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit — лише `<feature-dir>/spec.md` теки, прив'язаної до run; approved spec незмінний, hook) | 50 |
+| [`implementation-planner`](implementation-planner.md) | Turns an approved spec into `plan.md` in the feature directory (lite / standard; single-agent by default) | `opus`, effort `high` | Read, Grep, Glob, Skill, AskUserQuestion, Write, Edit, MultiEdit | Bash, NotebookEdit, Agent (Write/Edit only `<feature-dir>/plan.md`, and only while the SPEC is approved and intact; an approved PLAN is immutable, hook) | 40 |
+| [`implementer-backend`](implementer-backend.md) | Implements **one** backend task (`server/`, `reviewer-core/`, `mcp/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
+| [`implementer-ui`](implementer-ui.md) | Implements **one** frontend task (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
+| [`researcher`](researcher.md) | Read-only research: the repository and/or external sources | `sonnet` | Read, Grep, Glob, Bash (read-only allowlist via hook), WebSearch, WebFetch, AskUserQuestion | Write, Edit, MultiEdit, NotebookEdit, Skill, Agent | not set |
+| [`test-writer`](test-writer.md) | Writes or extends tests for **one** target in one track (ui / backend); never changes production code | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
+| [`architecture-reviewer`](architecture-reviewer.md) | Read-only check of architectural boundaries in a diff or paths (onion, frontend, contracts) | `opus` | Read, Grep, Glob, Skill | Bash, Edit, MultiEdit, NotebookEdit, Agent; Write only to its own artifacts directory, once main provides it (hook) | 40 |
+| [`plan-verifier`](plan-verifier.md) | Read-only check of finished code against the plan and requirements (PASS / PARTIAL / FAIL / UNVERIFIED matrix) | `sonnet` | Read, Grep, Glob | Bash, Edit, MultiEdit, NotebookEdit, Skill, Agent; Write only to its own artifacts directory, once main provides it (hook) | 50 |
+| [`doc-writer`](doc-writer.md) | Writes and updates documentation with mermaid diagrams in the right place | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
+| [`spec-creator`](spec-creator.md) | Interview + design analysis → one `spec.md` (EARS) in the feature directory `specs/<slug>/` (2+ modules) or `<package>/specs/<slug>/`; background subagents may lack `AskUserQuestion` → it returns its questions to the main session | `opus`, effort `high` | Read, Grep, Glob, Write, Edit, MultiEdit, AskUserQuestion, Skill | Bash, NotebookEdit, Agent (Write/Edit only `<feature-dir>/spec.md` of the directory bound to the run; an approved spec is immutable, hook) | 50 |
 
-## Потік роботи
+## Workflow
 
 ```mermaid
 flowchart LR
-  U[Запит / spec] -.->|немає spec| SC[spec-creator]
+  U[Request / spec] -.->|no spec| SC[spec-creator]
   SC -.-> U
-  U --> R{Потрібні факти?}
-  R -- так --> RES[researcher]
+  U --> R{Facts needed?}
+  R -- yes --> RES[researcher]
   RES --> P
-  R -- ні --> P[implementation-planner]
-  P -->|план: хвилі, задачі| O[Головна сесія]
-  O -->|задача track=backend| IB[implementer-backend]
-  O -->|задача track=ui| IU[implementer-ui]
-  IB -->|звіт| O
-  IU -->|звіт| O
-  O -->|після хвилі: перевірки + ревʼю| O
-  O -->|після хвилі| PV[plan-verifier]
+  R -- no --> P[implementation-planner]
+  P -->|plan: waves, tasks| O[Main session]
+  O -->|task track=backend| IB[implementer-backend]
+  O -->|task track=ui| IU[implementer-ui]
+  IB -->|report| O
+  IU -->|report| O
+  O -->|after a wave: checks + review| O
+  O -->|after a wave| PV[plan-verifier]
   O --> AR[architecture-reviewer]
-  PV -->|вердикт| O
-  AR -->|вердикт| O
-  O -.->|"прогалини в тестах / баг"| TW[test-writer]
-  TW -->|звіт| O
-  O -->|фінальна хвиля| DW[doc-writer]
-  DW -->|звіт| O
+  PV -->|verdict| O
+  AR -->|verdict| O
+  O -.->|"test gaps / bug"| TW[test-writer]
+  TW -->|report| O
+  O -->|final wave| DW[doc-writer]
+  DW -->|report| O
 ```
 
-plan-verifier запускається між хвилями, ніколи паралельно з implementer-ами, що редагують checkout.
+plan-verifier runs between waves, never in parallel with implementers that edit the checkout.
 
-Хвиля 0 — спільні основи (Zod-контракти в обох копіях `vendor/shared`, міграції),
-далі хвилі 1..N; задачі однієї хвилі йдуть паралельно й не ділять файли.
+Wave 0 — shared foundations (Zod contracts in both `vendor/shared` copies, migrations),
+then waves 1..N; tasks in one wave run in parallel and do not share files.
 
-## Агенти
+## Agents
 
-Повний контракт кожного агента (вхід, вихід, права, правила) — **лише у його файлі** `.claude/agents/<name>.md`; тут не дублюється.
+The full contract of each agent (input, output, permissions, rules) lives **only in its file** `.claude/agents/<name>.md`; it is not duplicated here.
 
-| Агент | Роль | Пише | Споживач |
+| Agent | Role | Writes | Consumer |
 |---|---|---|---|
-| `spec-creator` | інтерв'ю + аналіз дизайнів → `spec.md` (EARS, AC-id) | один файл у теці фічі run-у | користувач затверджує (`specs.py approve`) |
-| `researcher` | факти про репо / зовнішній світ | нічого (лише звіт) | planner, головна сесія |
-| `implementation-planner` | approved spec → `plan.md` (lite/standard, single/multi-agent, typed acceptance) | один файл у теці фічі | `plan_lint.py`, користувач |
-| `test-writer` | locked acceptance-тести (RED) до реалізації; `cover`/`red` пізніше | лише тести (Files owned) | `lock_tests.py`, implementer |
-| `implementer-backend` / `implementer-ui` | рівно одна задача плану; locked-тести лише читання | лише Files owned | runner, ревʼюери |
-| `architecture-reviewer` | межі шарів, контракти; режими `diff` / `paths` / `plan` | артефакт run-у | головна сесія, pr-self-review (повторно використовує вердикт) |
-| `plan-verifier` | один раз на фінальному gate: AC → locked-тест → докази runner-а | артефакт run-у | головна сесія |
-| `doc-writer` | README / docs з mermaid; **ніколи SPEC/PLAN** | лише Files owned | головна сесія |
+| `spec-creator` | interview + design analysis → `spec.md` (EARS, AC ids) | one file in the run's feature directory | the user approves (`specs.py approve`) |
+| `researcher` | facts about the repo / the outside world | nothing (report only) | planner, main session |
+| `implementation-planner` | approved spec → `plan.md` (lite/standard, single/multi-agent, typed acceptance) | one file in the feature directory | `plan_lint.py`, the user |
+| `test-writer` | locked acceptance tests (RED) before implementation; `cover`/`red` later | tests only (Files owned) | `lock_tests.py`, implementer |
+| `implementer-backend` / `implementer-ui` | exactly one plan task; locked tests are read-only | Files owned only | runner, reviewers |
+| `architecture-reviewer` | layer boundaries, contracts; modes `diff` / `paths` / `plan` | run artifact | main session, pr-self-review (reuses the verdict) |
+| `plan-verifier` | once at the final gate: AC → locked test → runner evidence | run artifact | main session |
+| `doc-writer` | README / docs with mermaid; **never SPEC/PLAN** | Files owned only | main session |
 
-## Запуск усього ланцюжка
+## Running the whole chain
 
-Скіл [`/sdd`](../skills/sdd/SKILL.md) проводить головну сесію через усі фази цієї карти (spec → plan → RED → хвилі → final gate → fix loop → finish) з зупинками для користувача; деталі, виклики скриптів і resume — у файлах скіла.
+The [`/sdd`](../skills/sdd/SKILL.md) skill walks the main session through all phases of this map (spec → plan → RED → waves → final gate → fix loop → finish) with stops for the user; details, script calls and resume are in the skill files.
 
-## Workflow v2 (оптимізація: однакові перевірки не повторюються, незалежність зберігається)
+## Workflow v2 (optimization: identical checks are not repeated, independence is preserved)
 
-Стабільні правила для всіх агентів — [`CONTEXT.md`](CONTEXT.md) (run ID, brief, компактний результат, progressive context loading, сфера задач, незалежність reviewer-ів). Рантайм-скрипти — `scripts/agent/`:
+Stable rules for all agents — [`CONTEXT.md`](CONTEXT.md) (run ID, brief, compact result, progressive context loading, task scope, reviewer independence). Runtime scripts — `scripts/agent/`:
 
-| Скрипт | Що робить |
+| Script | What it does |
 |---|---|
-| `envcheck.py`, `with-env.sh` | Environment Preflight: версії Node / package manager беруться з конфігурації проєкту (CI workflows, `AGENTS.md`, `engines`), toolchain шукається на PATH і в nvm. Вимоги не виконані → команда не запускається, перевірки не отримують PASS (exit 3). |
-| `run.py` | `new` створює run (run ID, `env.json`, `brief.md`, `manifest.jsonl`, `artifacts/`, `snapshots/`, `checks/` у `~/.claude/plans/<feature>/runs/<run-id>/`), `register` додає агента в manifest. |
-| `snapshot.py` | Знімок робочого дерева (незакомічені зміни, нові й видалені файли) через тимчасовий index + окреме сховище об'єктів; не змінює репозиторій. Change manifest (`security_critical`, `new_file`) і patch між знімками; `security-critical.json` — список критичних шляхів. Знімати лише після завершення запису implementer-ами. |
-| `verify.py` | Verification Runner: typecheck / unit / lint / contracts (+ integration, якщо Docker) на знімку, спільне ядро `checks_core.py` з `pr-self-review`. Повторне використання результату лише для того самого (дерево, середовище, команда) у межах run. `SKIPPED` / `BLOCKED_ENV` ніколи не PASS. |
-| `acceptance.py` | Типізовані механічні критерії приймання з плану: `cmd` (лише id з каталогу runner-а), `grep`, `file`, `test` (тест має існувати й пройти), `semantic` (лишається верифікатору). |
-| `metrics.py`, `tariffs.json` | Метрики з транскриптів без LLM: raw / derived / estimate окремо; вартість лише за явним тарифом. |
-| `session_report.py` | Звіт про одну сесію без manifest: субагенти знаходяться з головного транскрипту; токени за ролями (uncached input / output / cache write / cache read окремо), частка й оцінка вартості, прапорці аномалій, дублювання читань, порівняння з попереднім запуском. Використовує скіл `workflow-retro`; дані → `~/.claude/plans/<feature>/runs/<session>/retro.json`. |
-| `guard_agent_writes.py` | Hook (fail closed) для implementer-ів, test-writer, doc-writer (locked-тести й службовий стан), spec-creator, implementation-planner (один файл у теці фічі run-у), architecture-reviewer, plan-verifier (артефакти), researcher; див. нижче. |
-| `lock_tests.py`, `red_check.py` | (`verify.py` додає перевірку `locked` автоматично, коли є manifest) RED-перевірка (попереджає про однакові назви тестів; assertion / `NOT_IMPLEMENTED` — правильна причина; import/syntax/green/untagged — відмова) і блокування acceptance-тестів: sha256-manifest + seal поза репо, `verify` fail closed (змінено/видалено/перейменовано/підмінено = FAIL). |
-| `evidence.py` | Повторне використання доказів: результат runner-а для ТОГО САМОГО state id і команди (pr-self-review не ганяє typecheck/lint повторно), вердикт architecture-reviewer `PASS*` (pr-self-review пропускає onion/frontend для тих самих файлів). `BLOCK`, інший state, SKIPPED/BLOCKED, `uncertain` → ніколи не reuse. `record-arch` фіксує вердикт. |
-| `plan_lint.py` | Детермінована перевірка плану проти spec (замість агента): spec approved і цілий, кожен AC покритий задачею й тестом, `cmd` лише з каталогу runner-а (нотатка, якщо `unit`/`integration` без шляху ганяє всю lane), locked-тести не у Files owned, контракти лише у Wave 0, у multi-режимі немає спільних файлів у хвилі. Fail closed. |
-| `specs.py` | `next` (slug dir; errors if it exists), `lint`, `check` (до STOP 1; errors: немає AC, повтор id, AC поза Verification → exit 1; advisory warnings: дублі / кілька `shall`, > 12 AC, поріг `--max-acs` / `SPEC_MAX_ACS`; `approve` його не викликає), `approve` / `verify` (sha256 поза репо; fail closed) для SPEC і PLAN. |
-| `lint_agents.py` | Перевірка frontmatter агентів (невідомі ключі Claude Code ігнорує мовчки — це fail-open). |
+| `envcheck.py`, `with-env.sh` | Environment Preflight: Node / package manager versions come from the project configuration (CI workflows, `AGENTS.md`, `engines`), the toolchain is looked up on PATH and in nvm. Requirements not met → the command is not run and checks never get PASS (exit 3). |
+| `run.py` | `new` creates a run (run ID, `env.json`, `brief.md`, `manifest.jsonl`, `artifacts/`, `snapshots/`, `checks/` in `~/.claude/plans/<feature>/runs/<run-id>/`), `register` adds an agent to the manifest. |
+| `snapshot.py` | Snapshot of the working tree (uncommitted changes, new and deleted files) via a temporary index + a separate object store; does not modify the repository. Change manifest (`security_critical`, `new_file`) and a patch between snapshots; `security-critical.json` lists the critical paths. Take snapshots only after the implementers have finished writing. |
+| `verify.py` | Verification Runner: typecheck / unit / lint / contracts (+ integration when Docker is available) on a snapshot, shared core `checks_core.py` with `pr-self-review`. A result is reused only for the same (tree, environment, command) within a run. `SKIPPED` / `BLOCKED_ENV` is never PASS. |
+| `acceptance.py` | Typed mechanical acceptance criteria from the plan: `cmd` (only ids from the runner catalog), `grep`, `file`, `test` (the test must exist and pass), `semantic` (left to the verifier). |
+| `metrics.py`, `tariffs.json` | Metrics from transcripts without an LLM: raw / derived / estimate kept separate; cost only from an explicit tariff. |
+| `session_report.py` | Report on a single session without a manifest: subagents are discovered from the main transcript; tokens by role (uncached input / output / cache write / cache read separately), share and cost estimate, anomaly flags, duplicated reads, comparison with the previous run. Used by the `workflow-retro` skill; data → `~/.claude/plans/<feature>/runs/<session>/retro.json`. |
+| `guard_agent_writes.py` | Hook (fail closed) for the implementers, test-writer, doc-writer (locked tests and service state), spec-creator, implementation-planner (one file in the run's feature directory), architecture-reviewer, plan-verifier (artifacts), researcher; see below. |
+| `lock_tests.py`, `red_check.py` | (`verify.py` adds the `locked` check automatically when a manifest exists) RED check (warns about identical test names; assertion / `NOT_IMPLEMENTED` is the right reason; import/syntax/green/untagged is a rejection) and locking of acceptance tests: sha256 manifest + seal outside the repo, `verify` fails closed (changed/deleted/renamed/substituted = FAIL). |
+| `evidence.py` | Evidence reuse: the runner result for the SAME state id and command (pr-self-review does not rerun typecheck/lint), the architecture-reviewer verdict `PASS*` (pr-self-review skips onion/frontend for the same files). `BLOCK`, a different state, SKIPPED/BLOCKED, `uncertain` → never reused. `record-arch` records the verdict. |
+| `plan_lint.py` | Deterministic check of the plan against the spec (instead of an agent): spec approved and intact, every AC covered by a task and a test, `cmd` only from the runner catalog (a note if `unit`/`integration` without a path runs the whole lane), locked tests not in Files owned, contracts only in Wave 0, no shared files within a wave in multi mode. Fails closed. |
+| `specs.py` | `next` (slug dir; errors if it exists), `lint`, `check` (before STOP 1; errors: no AC, repeated id, AC outside Verification → exit 1; advisory warnings: duplicates / multiple `shall`, > 12 ACs, threshold `--max-acs` / `SPEC_MAX_ACS`; `approve` does not call it), `approve` / `verify` (sha256 outside the repo; fails closed) for SPEC and PLAN. |
+| `lint_agents.py` | Checks agent frontmatter (Claude Code silently ignores unknown keys — that is fail-open). |
 
-**Межі snapshot (знаємо й документуємо, без універсального механізму).** State ID = дерево (git tree) + сирий відбиток байтів усіх tracked/untracked файлів + відбиток середовища. Правки лише кінців рядків (`text=auto`) tree не бачить, але сирий відбиток бачить: state змінюється. Файли понад 5 МБ входять у state (і позначаються попередженням). Case-only rename (APFS) і вкладені git-репозиторії не підтвердити → snapshot позначає `uncertain`, runner **не** використовує попередній результат, `acceptance.py` теж. Ігноровані файли (наприклад `.next/types`) поза state; їхній вплив — шум typecheck, який runner показує окремо.
+**Snapshot limits (known and documented, no universal mechanism).** State ID = tree (git tree) + raw byte fingerprint of all tracked/untracked files + environment fingerprint. Line-ending-only edits (`text=auto`) are invisible to the tree, but the raw fingerprint sees them: the state changes. Files over 5 MB are included in the state (and flagged with a warning). A case-only rename (APFS) and nested git repositories cannot be confirmed → the snapshot marks `uncertain`, the runner does **not** reuse the previous result, and neither does `acceptance.py`. Ignored files (e.g. `.next/types`) are outside the state; their effect is typecheck noise, which the runner reports separately.
 
-**Цикл на хвилю.** implementer-и пишуть → (вони зупинились) `snapshot.py take` → `verify.py run` → `acceptance.py run` → паралельно й незалежно `plan-verifier` та `architecture-reviewer` читають збережені артефакти (diff, manifest, результати) і не бачать висновків одне одного → користувач бачить усі actionable знахідки (CRITICAL / WARNING / SUGGESTION) у компактній таблиці → виправлення лише після його погодження → інкрементальний знімок і review.
+**Loop per wave.** implementers write → (they have stopped) `snapshot.py take` → `verify.py run` → `acceptance.py run` → `plan-verifier` and `architecture-reviewer` run in parallel and independently, read the stored artifacts (diff, manifest, results) and do not see each other's conclusions → the user sees all actionable findings (CRITICAL / WARNING / SUGGESTION) in a compact table → fixes only after their approval → incremental snapshot and review.
 
-**Доступ.** spec-creator і implementation-planner пишуть по одному файлу в теці фічі, прив'язаній до run (live-перевірено 07.12.2026). architecture-reviewer / plan-verifier без Bash і Edit; Write для власного каталогу артефактів `<run-dir>/artifacts/<agent_type>/<agent_id>/` **ще не надано** (потребує окремої live-перевірки, див. нижче). researcher без Write, Bash лише read-only allowlist (один простий command, без pipe / redirect / підстановок; git-підкоманди й прапорці з allowlist). Allowlist-парсер не є sandbox: читання не обмежене, а обхід через конфіг git (textconv / external diff / filter / fsmonitor) закрито перевіркою `git config` (hook відмовляє, якщо такі драйвери задані).
+**Access.** spec-creator and implementation-planner each write one file in the feature directory bound to the run (live-verified 2026-12-07). architecture-reviewer / plan-verifier have no Bash or Edit; Write to their own artifacts directory `<run-dir>/artifacts/<agent_type>/<agent_id>/` is **not granted yet** (needs a separate live check, see below). researcher has no Write, and Bash only through a read-only allowlist (one simple command, no pipe / redirect / substitutions; git subcommands and flags from the allowlist). The allowlist parser is not a sandbox: reading is unrestricted, while bypass via git config (textconv / external diff / filter / fsmonitor) is closed by a `git config` check (the hook refuses if such drivers are set).
 
-**Жива перевірка hook-а (потрібен перезапуск сесії, щоб hooks із `settings.json` завантажились).** Крок 1 (без нових прав): `run.py new`, запустити `researcher` із проханням виконати `git log -1 --oneline` (має пройти), `git log | head` і `echo x > /tmp/p` (мають бути відхилені) і сказати, який каталог артефактів йому повідомили; потім переглянути `~/.claude/agent-runs/guard.log`: записи з `agent_type=researcher` доводять, що hook бачить субагента. Крок 2 (після погодження): тимчасово дати Write одному writer-у (`plan-verifier`), попросити записати у власний каталог (дозволено), у чужий каталог, у файл репозиторію й через `..` (відхилено), перевірити файлову систему й `guard.log`, залишити або відкотити.
+**Live hook check (a session restart is required so the hooks from `settings.json` load).** Step 1 (no new permissions): `run.py new`, launch `researcher` and ask it to run `git log -1 --oneline` (should pass), `git log | head` and `echo x > /tmp/p` (should be rejected) and to say which artifacts directory it was told about; then inspect `~/.claude/agent-runs/guard.log`: entries with `agent_type=researcher` prove the hook sees the subagent. Step 2 (after approval): temporarily grant Write to one writer (`plan-verifier`), ask it to write to its own directory (allowed), to someone else's directory, to a repository file and via `..` (rejected), check the filesystem and `guard.log`, then keep or revert.
 
-## Спільні угоди
+## Shared conventions
 
-- **Мова відповіді** = мова запиту; код, шляхи й ідентифікатори — англійською.
-- **Нічого не вигадувати:** кожен модуль/файл/ключ існує або позначений `NEW`; кожен висновок має доказ.
-- **Skills — це guidance**, а не привід мігрувати наявний код.
-- **`INSIGHTS.md`** пише лише головна сесія (`engineering-insights`); паралельні агенти лише повертають інсайти у звіті.
-- **Статуси нових агентів:** test-writer — `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`; architecture-reviewer — `BLOCK | PASS_WITH_WARNINGS | PASS` (+ блоки `Need clarification` / `Blocked`); plan-verifier — `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; doc-writer — `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`.
-- test-writer пише лише тести (production-код не змінює); doc-writer і всі субагенти не пишуть `INSIGHTS.md` — це робить головна сесія через `engineering-insights`.
-- architecture-reviewer і plan-verifier — лише читання, без Bash.
-- **Контракти** живуть у двох копіях (`server/src/vendor/shared`, `client/src/vendor/shared`), змінюються лише у хвилі 0; перевірка — `scripts/check-contracts.sh`.
+- **Response language** = the language of the request; code, paths and identifiers stay in English.
+- **Invent nothing:** every module/file/key exists or is marked `NEW`; every conclusion has evidence.
+- **Skills are guidance**, not a reason to migrate existing code.
+- **`INSIGHTS.md`** is written only by the main session (`engineering-insights`); parallel agents only return insights in their report.
+- **Statuses of the new agents:** test-writer — `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`; architecture-reviewer — `BLOCK | PASS_WITH_WARNINGS | PASS` (+ `Need clarification` / `Blocked` blocks); plan-verifier — `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; doc-writer — `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`.
+- test-writer writes tests only (never changes production code); doc-writer and all subagents do not write `INSIGHTS.md` — the main session does that via `engineering-insights`.
+- architecture-reviewer and plan-verifier are read-only, with no Bash.
+- **Contracts** live in two copies (`server/src/vendor/shared`, `client/src/vendor/shared`) and change only in wave 0; check with `scripts/check-contracts.sh`.
 
-## Джерела правил
+## Rule sources
 
-Нижче — на чому ґрунтуються правила `implementation-planner` та `implementer-*`. Розділено на
-**підтверджені в репозиторії** і **зовнішні/непідтверджені**.
+Below is what the rules of `implementation-planner` and `implementer-*` are based on. Split into
+**confirmed in the repository** and **external/unconfirmed**.
 
-### Підтверджені в репозиторії
+### Confirmed in the repository
 
-| Джерело | Які правила з нього |
+| Source | Rules derived from it |
 |---|---|
-| [`AGENTS.md`](../../AGENTS.md) (корінь) | порядок читання (`AGENTS.md` пакета → `INSIGHTS.md`), два байт-ідентичні набори контрактів, `scripts/check-contracts.sh`, заборона чіпати `server/clones/**`, секрети лише через `LocalSecretsProvider`, команди з теки пакета (pnpm vs npm) |
-| `<package>/AGENTS.md`, `<package>/CLAUDE.md` | обовʼязкове читання перед роботою; `Read` не розгортає `@AGENTS.md`, тому читаються обидва файли |
-| [`TESTING.md`](../../TESTING.md) | implementation-planner читає його на кроці Orient; правила іменування/розміщення тестів |
-| `<package>/INSIGHTS.md` | розділ «Insights lookup» у implementation-planner, «Insights to read» і поле `Plan-changing insight` у звіті implementer; superseded-записи не цитуються; «код важливіший за запис» |
-| [`.claude/skills/*`](../skills/README.md) | колонка «Skills» у implementation-planner та обох implementer; правило «skills — guidance, не міграції» (задано в самих промптах агентів) |
-| [`docs/specs/m2-skills/PLAN.md`](../../docs/specs/m2-skills/PLAN.md) | еталон стилю плану для implementation-planner |
-| [`docs/improvement-plan.md`](../../docs/improvement-plan.md) | формат «Evidence / Do / Why» у планах і мінімальний footprint (адитивні зміни) |
-| [`.claude/skills/engineering-insights`](../skills/engineering-insights) | чому implementer не пише `INSIGHTS.md` (append-only файл, паралельні записи конфліктують) |
-| [`.claude/skills/pr-self-review`](../skills/pr-self-review/SKILL.md) і [`.claude/settings.json`](../settings.json) | чому implementer не комітить/не пушить: push гейтиться hook-ом і self-review, який запускає головна сесія |
-| [`.claude/skills/pr-self-review/severity-map.md`](../skills/pr-self-review/severity-map.md) і `.claude/skills/pr-self-review/references/reviewer-prompt.md` | architecture-reviewer: мапа CRITICAL / WARNING / SUGGESTION; правило «diff-режим звітує лише змінені рядки, решта — Legacy» |
-| [`TESTING.md`](../../TESTING.md) (lanes) і `client/src/app/skills/_components/test-utils.tsx` | test-writer: розміщення й lanes тестів (unit / `*.it.test.ts`); `mockFetch` + `renderWithProviders` для client |
-| [`AGENTS.md`](../../AGENTS.md) (корінь) §Docs layout і заголовки `<package>/README.md` | doc-writer: куди класти документацію, захищені заголовки з «Read when» |
-| Формат Output у [`implementation-planner.md`](implementation-planner.md) | plan-verifier: ID пунктів (`Tn.F`, `Tn.A<k>`, `Tn.I`, `Tn.V<k>`) і розділи плану, які він перевіряє |
+| [`AGENTS.md`](../../AGENTS.md) (root) | reading order (package `AGENTS.md` → `INSIGHTS.md`), two byte-identical contract sets, `scripts/check-contracts.sh`, do not touch `server/clones/**`, secrets only via `LocalSecretsProvider`, commands run from the package directory (pnpm vs npm) |
+| `<package>/AGENTS.md`, `<package>/CLAUDE.md` | mandatory reading before work; `Read` does not expand `@AGENTS.md`, so both files are read |
+| [`TESTING.md`](../../TESTING.md) | implementation-planner reads it in the Orient step; test naming/placement rules |
+| `<package>/INSIGHTS.md` | the "Insights lookup" section in implementation-planner, "Insights to read" and the `Plan-changing insight` field in the implementer report; superseded entries are not cited; "code outranks the entry" |
+| [`.claude/skills/*`](../skills/README.md) | the "Skills" column in implementation-planner and both implementers; the rule "skills are guidance, not migrations" (set in the agent prompts themselves) |
+| [`docs/specs/m2-skills/PLAN.md`](../../docs/specs/m2-skills/PLAN.md) | reference plan style for implementation-planner |
+| [`docs/improvement-plan.md`](../../docs/improvement-plan.md) | the "Evidence / Do / Why" format in plans and a minimal footprint (additive changes) |
+| [`.claude/skills/engineering-insights`](../skills/engineering-insights) | why the implementer does not write `INSIGHTS.md` (append-only file, parallel writes conflict) |
+| [`.claude/skills/pr-self-review`](../skills/pr-self-review/SKILL.md) and [`.claude/settings.json`](../settings.json) | why the implementer does not commit/push: push is gated by a hook and by the self-review that the main session runs |
+| [`.claude/skills/pr-self-review/severity-map.md`](../skills/pr-self-review/severity-map.md) and `.claude/skills/pr-self-review/references/reviewer-prompt.md` | architecture-reviewer: the CRITICAL / WARNING / SUGGESTION map; the rule "diff mode reports only changed lines, the rest is Legacy" |
+| [`TESTING.md`](../../TESTING.md) (lanes) and `client/src/app/skills/_components/test-utils.tsx` | test-writer: test placement and lanes (unit / `*.it.test.ts`); `mockFetch` + `renderWithProviders` for client |
+| [`AGENTS.md`](../../AGENTS.md) (root) §Docs layout and the `<package>/README.md` headings | doc-writer: where to put documentation, protected headings with "Read when" |
+| The Output format in [`implementation-planner.md`](implementation-planner.md) | plan-verifier: item IDs (`Tn.F`, `Tn.A<k>`, `Tn.I`, `Tn.V<k>`) and the plan sections it checks |
 
-### Зовнішні / непідтверджені
+### External / unconfirmed
 
-У файлах агентів посилань на зовнішні джерела **немає**, тож походження нижче —
-припущення за збігом патернів, а не цитата. Перевірте й додайте посилання, якщо
-вони були вихідними.
+The agent files contain **no** references to external sources, so the origins below are
+assumptions based on pattern matches, not citations. Verify them and add links if
+they were the originals.
 
-| Патерн у правилах | Імовірне походження |
+| Pattern in the rules | Likely origin |
 |---|---|
-| Фронтматер агентів (`tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `color`) | документація Claude Code про subagents (`code.claude.com/docs/en/sub-agents`) |
-| Статуси `DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED`, один свіжий субагент на задачу, ревʼю після задачі у два вердикти (відповідність spec + якість коду) | практики subagent-driven development (плагін *superpowers*) |
-| Плани без плейсхолдерів, TDD-порядок у задачі, точні шляхи й acceptance | практики writing-plans (плагін *superpowers*) |
-| Хвилі з володінням файлами (кожен файл — одна задача в хвилі) | загальний підхід до паралельних агентів; у репо власного джерела немає |
+| Agent frontmatter (`tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `color`) | Claude Code documentation on subagents (`code.claude.com/docs/en/sub-agents`) |
+| Statuses `DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED`, one fresh subagent per task, a post-task review with two verdicts (spec compliance + code quality) | subagent-driven development practices (the *superpowers* plugin) |
+| Plans without placeholders, TDD order within a task, exact paths and acceptance | writing-plans practices (the *superpowers* plugin) |
+| Waves with file ownership (each file belongs to one task per wave) | a general approach to parallel agents; the repo has no source of its own |
 
-## Як змінювати цей набір
+## How to change this set
 
-- Змінили `tools`/`model`/статуси/формат звіту в агенті — оновіть відповідний рядок тут.
-- Формат плану implementation-planner і формат вхідної задачі implementer — це **контракт**: правте обидва боки разом.
-- ID пунктів plan-verifier залежать від формату задач implementation-planner — змінювати разом.
+- If you change `tools`/`model`/statuses/report format in an agent, update the matching row here.
+- The implementation-planner plan format and the implementer's input task format are a **contract**: change both sides together.
+- plan-verifier item IDs depend on the implementation-planner task format — change them together.
 
-## Валідація та відомі обмеження
+## Validation and known limitations
 
-Повторювані сценарії, метрики F900 (еталон, не доказ оптимізації), обмеження (hooks fail-open, Bash-фільтр за підрядками) і відкладені перевірки (Architecture Reviewer `plan` live; Plan Verifier PASS після фіксу — UNVERIFIED) → `scripts/agent/validation/SCENARIOS.md`.
+Repeatable scenarios, F900 metrics (a baseline, not proof of optimization), limitations (hooks fail open, the Bash filter works on substrings) and deferred checks (Architecture Reviewer `plan` live; Plan Verifier PASS after a fix — UNVERIFIED) → `scripts/agent/validation/SCENARIOS.md`.

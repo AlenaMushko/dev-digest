@@ -15,7 +15,7 @@ describe('readContainedText', () => {
     clone = join(base, 'clone');
     await mkdir(join(clone, 'docs'), { recursive: true });
     await writeFile(join(base, 'secret.md'), '# secret outside the clone\n');
-    await writeFile(join(clone, 'docs', 'ok.md'), '# Привіт\nbody\n');
+    await writeFile(join(clone, 'docs', 'ok.md'), '# Héllo\nbody\n');
     await writeFile(join(clone, 'docs', 'big.md'), 'x'.repeat(65));
     await writeFile(join(clone, 'docs', 'bin.md'), Buffer.from([0x23, 0x20, 0xff, 0xfe, 0xc3, 0x28]));
     await symlink(join(base, 'secret.md'), join(clone, 'docs', 'evil.md'));
@@ -27,7 +27,7 @@ describe('readContainedText', () => {
   });
 
   it('AC-25 reads a regular file inside the clone', async () => {
-    expect(await readContainedText(clone, 'docs/ok.md', opts)).toEqual({ ok: true, text: '# Привіт\nbody\n' });
+    expect(await readContainedText(clone, 'docs/ok.md', opts)).toEqual({ ok: true, text: '# Héllo\nbody\n' });
   });
 
   it('AC-25 refuses a path escaping the clone, an absolute path and a NUL byte', async () => {

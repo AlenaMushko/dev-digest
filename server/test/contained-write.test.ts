@@ -44,13 +44,13 @@ describe('writeContainedText', () => {
 
   it('AC-23 overwrites an existing file keeping mode 0640, via a non-.md temp that is gone afterwards', async () => {
     let during: string[] = [];
-    const res = await writeContainedText(clone, 'docs/ok.md', enc('# new Привіт\n'), {
+    const res = await writeContainedText(clone, 'docs/ok.md', enc('# new Héllo\n'), {
       beforeRename: async () => {
         during = await readdir(join(clone, 'docs'));
       },
     });
     expect(res).toEqual({ ok: true });
-    expect(await readFile(join(clone, 'docs', 'ok.md'), 'utf8')).toBe('# new Привіт\n');
+    expect(await readFile(join(clone, 'docs', 'ok.md'), 'utf8')).toBe('# new Héllo\n');
     expect((await stat(join(clone, 'docs', 'ok.md'))).mode & 0o777).toBe(0o640);
     const temps = during.filter((n) => n !== 'ok.md');
     expect(temps).toHaveLength(1);
